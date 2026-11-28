@@ -44,7 +44,7 @@ export function isHospitalTransportUnit(v: Vehicle): boolean {
   return ['RTW', 'ITW'].includes(typeToken(v));
 }
 
-export function isActionUnit(v: Vehicle): boolean {
+export function isActionUnit(v: Pick<Vehicle, 'game_vehicle_id'>): boolean {
   return idOf(v).startsWith(ACTION_PREFIX);
 }
 

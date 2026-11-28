@@ -56,6 +56,29 @@ describe('Session-Statistik', () => {
     expect(formatStatisticDuration(model.averageEventDurationMs)).toBe('45 Min.');
   });
 
+  it('lässt mehrfach alarmierbare Einheiten aus den häufig alarmierten Fahrzeugen', () => {
+    const dispatch = (game_vehicle_id: string, vehicle_name: string) =>
+      ({ event_id: 1, game_vehicle_id, vehicle_name, mode: null, created_at: '2026-08-09 12:05:00' });
+    const model = buildSessionStatistics({
+      session: { token: 'mehrfach', created_at: '2026-08-09 12:00:00', generated_at: '2026-08-09 13:00:00' },
+      events: [],
+      dispatches: [
+        dispatch('ASF', 'Abschleppwagen'),
+        dispatch('ASF', 'Abschleppwagen'),
+        dispatch('FuSTW', 'Streifenwagen'),
+        dispatch('FuSTW', 'Streifenwagen'),
+        dispatch('FS_LST_Sperrung', 'Straßensperrung'),
+        dispatch('FS_LST_Sperrung', 'Straßensperrung'),
+        dispatch('1_HLF_1', '1-HLF-1'),
+      ],
+      status_history: [],
+      log_count: 0,
+    });
+
+    expect(model.vehicles.map((item) => item.label)).toEqual(['1-HLF-1']);
+    expect(model.dispatchCount).toBe(7);
+  });
+
   it('teilt kurze Sitzungen in mehrere Zeitfenster auf', () => {
     const data: SessionStatisticsResponse = {
       session: { token: 'kurz', created_at: '2026-08-09 20:17:00', generated_at: '2026-08-09 20:47:00' },

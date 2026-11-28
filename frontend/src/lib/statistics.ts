@@ -1,4 +1,4 @@
-import { eventCategory, type EventCategory } from './classify';
+import { eventCategory, isActionUnit, isHiddenUnit, type EventCategory } from './classify';
 import type { MapBounds, SessionStatisticsResponse } from './types';
 
 export interface StatisticValue {
@@ -93,6 +93,8 @@ export function buildSessionStatistics(data: SessionStatisticsResponse): Session
   const vehicleCounts = new Map<string, { label: string; value: number }>();
 
   for (const dispatch of data.dispatches) {
+    // Pooled and action units can be alarmed any number of times, so they would always top the ranking.
+    if (isHiddenUnit(dispatch) || isActionUnit(dispatch)) continue;
     const key = dispatch.game_vehicle_id || dispatch.vehicle_name;
     const current = vehicleCounts.get(key);
     vehicleCounts.set(key, {
