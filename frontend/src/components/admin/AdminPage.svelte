@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import AdminDownloads from './AdminDownloads.svelte';
   import AdminLog from './AdminLog.svelte';
   import AdminMetrics from './AdminMetrics.svelte';
   import AdminMods from './AdminMods.svelte';
@@ -10,6 +11,7 @@
 
   const tabs = [
     { id: 'mods', label: 'Mods' },
+    { id: 'downloads', label: 'Downloads' },
     { id: 'sessions', label: 'Sitzungen' },
     { id: 'metrics', label: 'Messwerte' },
     { id: 'log', label: 'Adapter-Log' },
@@ -102,6 +104,8 @@
   {#if key}
     {#if tab === 'mods'}
       <AdminMods {key} />
+    {:else if tab === 'downloads'}
+      <AdminDownloads {key} />
     {:else if tab === 'sessions'}
       <AdminSessions {key} />
     {:else if tab === 'metrics'}

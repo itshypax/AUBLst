@@ -337,3 +337,51 @@ CREATE TABLE IF NOT EXISTS session_log (
   INDEX idx_session_log_session (session_id, created_at),
   INDEX idx_session_log_created (created_at)
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS mod_channels (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  mod_id VARCHAR(64) NOT NULL,
+  name VARCHAR(40) NOT NULL,
+  is_public TINYINT(1) NOT NULL DEFAULT 0,
+  code_hash CHAR(64) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_mod_channel (mod_id, name),
+  UNIQUE KEY uniq_mod_channel_code (code_hash)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS mod_versions (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  channel_id INT NOT NULL,
+  mod_id VARCHAR(64) NOT NULL,
+  version VARCHAR(32) NOT NULL,
+  folder VARCHAR(255) NOT NULL,
+  base_folder VARCHAR(255) NOT NULL,
+  base_label VARCHAR(60) NOT NULL,
+  notes TEXT NOT NULL,
+  manifest LONGBLOB NOT NULL,
+  mod_hashes MEDIUMTEXT NOT NULL,
+  file_count INT NOT NULL DEFAULT 0,
+  total_bytes BIGINT NOT NULL DEFAULT 0,
+  download_bytes BIGINT NOT NULL DEFAULT 0,
+  status ENUM('draft','published','withdrawn') NOT NULL DEFAULT 'draft',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  published_at TIMESTAMP NULL DEFAULT NULL,
+  UNIQUE KEY uniq_mod_version (mod_id, version),
+  INDEX idx_mod_version_channel (channel_id, status, published_at),
+  CONSTRAINT fk_mod_version_channel FOREIGN KEY (channel_id) REFERENCES mod_channels(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS mod_files (
+  sha256 CHAR(64) PRIMARY KEY,
+  size BIGINT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS mod_uploads (
+  sha256 CHAR(64) PRIMARY KEY,
+  size BIGINT NOT NULL,
+  chunk_size INT NOT NULL,
+  received TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;

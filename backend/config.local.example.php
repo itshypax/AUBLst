@@ -11,5 +11,10 @@ define('ENABLE_REALTIME_STREAM', true);
 define('ENABLE_ANONYMOUS_METRICS', true);
 // Zentrale unter /admin/; leer lassen, um sie abzuschalten.
 define('OPERATOR_KEY', '');
+// Mod-Download: Speicher außerhalb des Document Root, den dl.aublst.de ausliefert,
+// und ein langer Zufallswert für die Links (z. B. openssl rand -hex 32). Leer: aus.
+define('MOD_STORE_DIR', '');
+define('DL_BASE_URL', 'https://dl.aublst.de');
+define('DL_SIGNING_KEY', '');
 // Zeitzone für alle Zeitstempel (PHP und Datenbankverbindung).
 define('APP_TIMEZONE', 'Europe/Berlin');

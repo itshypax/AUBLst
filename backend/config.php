@@ -29,6 +29,11 @@ if (!defined('AUTH_BLOCK_SECONDS')) define('AUTH_BLOCK_SECONDS', max(60, (int)(g
 if (!defined('ENABLE_ANONYMOUS_METRICS')) define('ENABLE_ANONYMOUS_METRICS', env_flag('ENABLE_ANONYMOUS_METRICS', true));
 // Schlüssel für die Zentrale unter /admin/. Leer: Zentrale aus.
 if (!defined('OPERATOR_KEY')) define('OPERATOR_KEY', trim((string)(getenv('OPERATOR_KEY') ?: '')));
+// Mod-Download: Dateispeicher außerhalb des Document Root, den dl.aublst.de
+// ausliefert, und der Schlüssel für die signierten Links. Leer: Download aus.
+if (!defined('MOD_STORE_DIR')) define('MOD_STORE_DIR', rtrim((string)(getenv('MOD_STORE_DIR') ?: ''), '/\\'));
+if (!defined('DL_BASE_URL')) define('DL_BASE_URL', rtrim((string)(getenv('DL_BASE_URL') ?: 'https://dl.aublst.de'), '/'));
+if (!defined('DL_SIGNING_KEY')) define('DL_SIGNING_KEY', (string)(getenv('DL_SIGNING_KEY') ?: ''));
 if (!defined('ENABLE_REALTIME_STREAM')) define('ENABLE_REALTIME_STREAM', env_flag('ENABLE_REALTIME_STREAM', true));
 if (!defined('STATE_CACHE_SECONDS')) define('STATE_CACHE_SECONDS', max(0, (int)(getenv('STATE_CACHE_SECONDS') ?: 5)));
 if (!defined('SESSION_TTL_SECONDS')) define('SESSION_TTL_SECONDS', max(900, (int)(getenv('SESSION_TTL_SECONDS') ?: 3600)));
