@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Vehicle } from './types';
-import { alarmGroups, alarmVehicleCount, eventCategory, hasLoeschzug, isHospitalTransportUnit, loeschzugFor, sortVehiclesByAlarmPriority, stationColumnsMixed, vehicleDisplayName, vehicleDisplayNameForIdentifier, vehicleTypeLabel } from './classify';
+import { alarmGroups, mainTab, station, alarmVehicleCount, eventCategory, hasLoeschzug, isHospitalTransportUnit, loeschzugFor, sortVehiclesByAlarmPriority, stationColumnsMixed, vehicleDisplayName, vehicleDisplayNameForIdentifier, vehicleTypeLabel } from './classify';
 
 function vehicle(id: number, type: string): Vehicle {
   return {
@@ -139,11 +139,17 @@ describe('Fahrzeugliste ohne Tabtrennung', () => {
     expect(columns[1].map((group) => group.label)).toEqual(['Wache 2', 'Rettungswache 6']);
     expect(columns[1].map(ids)).toEqual([['32_NEF_A'], ['36_NEF_A', '6_RTW_A']]);
     expect(columns[2].map((group) => group.label)).toEqual(['Wache 5']);
-    expect(columns[2].map(ids)).toEqual([['5_ITW_A', '35_NEF_A']]);
+    expect(columns[2].map(ids)).toEqual([['5_ITW_A']]);
     expect(columns[3].map((group) => group.label)).toEqual(['Wache 4', 'Rettungswache 7']);
-    expect(columns[3].map(ids)).toEqual([['34_NEF_A'], ['37_NEF_A', '7_RTW_B']]);
+    expect(columns[3].map(ids)).toEqual([['34_NEF_A', '35_NEF_A'], ['37_NEF_A', '7_RTW_B']]);
     expect(alarmGroups([unit(1, '36_NEF_A'), unit(2, '7_RTW_A')]).map((group) => group.label)).toEqual(['Rettungsdienst extern']);
     expect(alarmGroups([unit(1, '5_ITW_A'), unit(2, '4_HLF_1')]).map((group) => group.label)).toEqual(['Wache 4', 'Wache 5']);
+  });
+
+  it('stellt den OrgL der Submod zum Rettungsdienst seiner Wache', () => {
+    const orgl = unit(1, '4_ORGL_1');
+    expect(mainTab(orgl)).toBe('rescue');
+    expect(station(orgl)).toBe('4');
   });
 
   it('stellt das MLF der Submod zu den Löschfahrzeugen, aber nicht in den Löschzug', () => {
