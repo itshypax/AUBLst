@@ -47,7 +47,7 @@
     [...app.events]
       .filter((event) => event.status === 'active')
       .filter((event) => filters.has(eventFilter(event)))
-      .filter((event) => `${event.name ?? ''} ${event.id}`.toLocaleLowerCase('de').includes(query.trim().toLocaleLowerCase('de')))
+      .filter((event) => `${event.keyword ?? ''} ${event.name ?? ''} ${event.id}`.toLocaleLowerCase('de').includes(query.trim().toLocaleLowerCase('de')))
       .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '') || b.id - a.id)
   );
 

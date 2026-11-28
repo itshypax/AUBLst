@@ -544,7 +544,7 @@
                 </header>
                 <div class="wall-copy">
                   <span>Einsatz {event.game_event_id || `#${event.id}`}</span>
-                  <h1>{eventTitle(event).main}</h1>
+                  <h1>{event.keyword?.trim() || event.name ? eventTitle(event).main : 'Einsatz ohne Stichwort'}</h1>
                   {#if eventTitle(event).sub}<p class="game-title">{eventTitle(event).sub}</p>{/if}
                   {#if event.keyword_text?.trim()}<p class="keyword-text">{event.keyword_text}</p>{/if}
                   <p title={`Position ${Number(event.x).toFixed(0)} / ${Number(event.y).toFixed(0)}`}>{eventLocation(event)}</p>
@@ -583,7 +583,7 @@
           <div class="incident-copy">
             <div class="incident-details">
               <span class="incident-number">Einsatz {displayEvent.game_event_id || `#${displayEvent.id}`}</span>
-              <h1>{eventTitle(displayEvent).main}</h1>
+              <h1>{displayEvent.keyword?.trim() || displayEvent.name ? eventTitle(displayEvent).main : 'Einsatz ohne Stichwort'}</h1>
               {#if eventTitle(displayEvent).sub}<p class="game-title">{eventTitle(displayEvent).sub}</p>{/if}
               {#if displayEvent.keyword_text?.trim()}<p class="keyword-text">{displayEvent.keyword_text}</p>{/if}
               <div class="incident-position">
@@ -1283,8 +1283,9 @@
     color: #d9dbde;
     font-weight: 900;
   }
-  .game-title,
-  .keyword-text {
+  /* Prefixed to out-rank `.wall-copy p` */
+  .incident-panel .game-title,
+  .incident-panel .keyword-text {
     margin: 0;
     font-size: clamp(14px, 1.4vw, 22px);
     font-weight: 500;

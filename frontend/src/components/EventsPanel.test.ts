@@ -139,4 +139,13 @@ describe('Einsatzübersicht', () => {
     expect(container.querySelector('.game-title')?.textContent).toBe('Unklare Rauchentwicklung');
     expect(container.querySelector('.row.medical')).toBeTruthy();
   });
+
+  it('findet Einsätze über das Stichwort', async () => {
+    app.events = [{ id: 20, game_event_id: '20', name: 'Unklare Rauchentwicklung', x: 1, y: -1, status: 'active', created_by: 'game', keyword: 'B3 Gebäudebrand' }, { id: 21, game_event_id: '21', name: 'Verkehrsunfall', x: 2, y: -2, status: 'active', created_by: 'game' }];
+    const { container } = render(EventsPanel);
+
+    await fireEvent.input(screen.getByPlaceholderText('Filtern'), { target: { value: 'B3' } });
+
+    expect([...container.querySelectorAll('.name')].map((n) => n.textContent)).toEqual(['B3 Gebäudebrand']);
+  });
 });
