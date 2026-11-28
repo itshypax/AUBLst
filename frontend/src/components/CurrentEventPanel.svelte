@@ -15,6 +15,18 @@
     Trash2,
     Undo2,
   } from '../lib/fontawesome-icons';
+  import { untrack } from 'svelte';
+  import {
+    em4ByteLength,
+    KEYWORD_MAX_BYTES,
+    KEYWORD_TEXT_MAX_BYTES,
+    pillsCategory,
+    pillsFromText,
+    pillsSignal,
+    pillsToText,
+    type KeywordPill,
+  } from '../lib/aao';
+  import { suggestVehicles } from '../lib/aao-suggest';
   import { api } from '../lib/api';
   import {
     alarmVehicleCount,
@@ -40,6 +52,7 @@
   import { decodeEntities } from '../lib/text';
   import type { EventFeedback, HospitalReservation, StateResponse, Vehicle } from '../lib/types';
   import EmptyState from './EmptyState.svelte';
+  import KeywordBar from './KeywordBar.svelte';
   import StatusBadge from './StatusBadge.svelte';
 
   let vehicleSearch = $state('');
@@ -55,6 +68,13 @@
   let alarmTransitionEventId = $state<number | null>(null);
   let errorMsg = $state('');
   let playerBusy = $state(false);
+  let pills = $state<KeywordPill[]>([]);
+  let keywordText = $state('');
+  let signal = $state(true);
+  let keywordHint = $state('');
+  let keywordBusy = $state(false);
+  // What the bar last took from the server, to tell local edits from server updates.
+  let syncedKeyword = { eventId: null as number | null, keyword: '', text: '', signal: true };
 
   const QUICK_UNITS = [
     { label: 'POL', gameVehicleId: 'FUSTW', name: 'Streifenwagen' },
@@ -139,6 +159,21 @@
     ),
   );
   const speechLogIds = $derived(new Set(speechRequests.flatMap((entry) => entry.rows.map((row) => row.id))));
+  const savedPills = $derived(pillsFromText(currentEvent?.keyword, app.aao));
+  const savedText = $derived(currentEvent?.keyword_text ?? '');
+  const savedSignal = $derived(
+    currentEvent?.keyword_signal == null ? pillsSignal(savedPills) : Number(currentEvent.keyword_signal) === 1,
+  );
+  const keywordDirty = $derived(
+    pillsToText(pills) !== pillsToText(savedPills) || keywordText !== savedText || signal !== savedSignal,
+  );
+  const keywordTooLong = $derived(
+    em4ByteLength(pillsToText(pills)) > KEYWORD_MAX_BYTES || em4ByteLength(keywordText) > KEYWORD_TEXT_MAX_BYTES,
+  );
+  // Without any keyword state the alarm request keeps its old shape.
+  const sendsKeyword = $derived(
+    pills.length > 0 || keywordText.trim() !== '' || !signal || Boolean(currentEvent?.keyword || currentEvent?.keyword_text),
+  );
 
   interface TimelineEntry {
     id: string;
@@ -207,6 +242,22 @@
     void loadFeedback(id);
     const timer = window.setInterval(() => void loadFeedback(id), 5000);
     return () => window.clearInterval(timer);
+  });
+
+  $effect(() => {
+    const next = { eventId: currentEventId, keyword: pillsToText(savedPills), text: savedText, signal: savedSignal };
+    const restored = savedPills;
+    untrack(() => {
+      const untouched =
+        pillsToText(pills) === syncedKeyword.keyword && keywordText === syncedKeyword.text && signal === syncedKeyword.signal;
+      if (next.eventId !== syncedKeyword.eventId) keywordHint = '';
+      if (next.eventId !== syncedKeyword.eventId || untouched) {
+        pills = restored;
+        keywordText = next.text;
+        signal = next.signal;
+      }
+      syncedKeyword = next;
+    });
   });
 
   $effect(() => {
@@ -314,6 +365,42 @@
     else stageVehicle(vehicle);
   }
 
+  function keywordFields() {
+    return {
+      keyword: pillsToText(pills),
+      keyword_text: keywordText.trim(),
+      keyword_signal: signal ? 1 : 0,
+      keyword_category: pillsCategory(pills),
+    };
+  }
+
+  function applyAao(): void {
+    const suggestion = suggestVehicles({
+      keywords: pills.flatMap((pill) => (pill.kind === 'aao' ? [pill.keyword] : [])),
+      vehicles: app.vehicles,
+      assignedIds,
+      stagedIds: app.dispatchVehicleIds,
+      distance: (vehicle) => (routeToEvent && hasMapPosition(vehicle) ? (routeToEvent(vehicle, vehicle)?.meters ?? null) : null),
+    });
+    setDispatchVehicleIds([...app.dispatchVehicleIds, ...suggestion.add]);
+    modes = { ...modes, ...suggestion.modes };
+    keywordHint = suggestion.missing.map((item) => `${item.label}: ${item.count} nicht frei`).join(', ');
+  }
+
+  async function saveKeyword(): Promise<void> {
+    if (!currentEvent || keywordBusy || keywordTooLong) return;
+    keywordBusy = true;
+    errorMsg = '';
+    try {
+      await api('events_set_keyword', { event_id: currentEvent.id, ...keywordFields() });
+      await refreshState();
+    } catch (error) {
+      errorMsg = (error as Error).message;
+    } finally {
+      keywordBusy = false;
+    }
+  }
+
   async function loadFeedback(eventId: number): Promise<void> {
     try {
       const response = await api<{ feedback: EventFeedback[] }>('events_get_feedback', { event_id: eventId });
@@ -324,7 +411,7 @@
   }
 
   async function alarm(): Promise<void> {
-    if (!currentEvent || !stagedVehicles.length || busy) return;
+    if (!currentEvent || !stagedVehicles.length || busy || keywordTooLong) return;
     if (!isAvailableInGame) {
       errorMsg = 'Der Einsatz wird noch an das Spiel übertragen.';
       return;
@@ -355,6 +442,7 @@
         vehicle_ids: stagedVehicles.map((vehicle) => vehicle.id),
         player_id: null,
         modes: chosenModes,
+        ...(sendsKeyword ? keywordFields() : {}),
       });
       const count = stagedVehicleCount;
       bridgeAlarmTransition(
@@ -440,13 +528,26 @@
       </div>
       <button
         class="primary alarm"
-        disabled={!stagedVehicles.length || busy || !canWrite() || !isAvailableInGame}
+        disabled={!stagedVehicles.length || busy || !canWrite() || !isAvailableInGame || keywordTooLong}
         onclick={() => void alarm()}
       >
         <FaIcon icon={BellRing} size={14} />
         {busy ? 'Alarmiert …' : `Alarmieren${stagedVehicles.length ? ` (${stagedVehicleCount})` : ''}`}
       </button>
     </div>
+
+    <KeywordBar
+      event={currentEvent}
+      aao={app.aao}
+      bind:pills
+      bind:text={keywordText}
+      bind:signal
+      dirty={keywordDirty}
+      disabled={!canWrite() || keywordBusy}
+      hint={keywordHint}
+      onApply={applyAao}
+      onSave={() => void saveKeyword()}
+    />
 
     <div class="incident-command" aria-label="Einsatzleitung">
       <span class="incident-leader"

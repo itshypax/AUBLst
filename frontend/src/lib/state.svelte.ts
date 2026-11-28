@@ -14,6 +14,7 @@ import type {
   Vehicle,
   VehicleStatusChange,
 } from './types';
+import { loadAao } from './aao';
 import { cloneRoutingConfig, DEFAULT_ROUTING_CONFIG, type RoutingConfig } from './routing';
 import { normalizeSessionToken } from './session-token';
 import {
@@ -64,6 +65,8 @@ export const app = $state({
   mapImageVersion: null as string | null,
   mapImageUrl: '',
   routing: cloneRoutingConfig(DEFAULT_ROUTING_CONFIG) as RoutingConfig,
+  // One AAO per browser, shared by the editor and the current event panel.
+  aao: loadAao(),
   logs: [] as LogRow[],
   statusHistory: [] as VehicleStatusChange[],
   lastLogBatch: [] as number[],

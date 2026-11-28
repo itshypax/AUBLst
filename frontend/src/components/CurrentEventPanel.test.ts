@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app, resetSessionData } from '../lib/state.svelte';
 import CurrentEventPanel from './CurrentEventPanel.svelte';
@@ -568,5 +569,209 @@ describe('Aktueller Einsatz', () => {
     render(CurrentEventPanel);
 
     expect(screen.queryByRole('button', { name: 'Einsatzansicht schließen' })).toBeNull();
+  });
+});
+
+describe('Stichworte', () => {
+  const vehicle = (id: number, gameVehicleId: string, status: number) => ({
+    id,
+    game_vehicle_id: gameVehicleId,
+    name: gameVehicleId.replace(/_/g, '-'),
+    type: gameVehicleId.split('_')[1],
+    modes: null,
+    x: 0,
+    y: 0,
+    status,
+    assigned_player_id: null,
+  });
+
+  function setEvent(extra: Record<string, unknown>): void {
+    const event = { ...app.assignEvent!, ...extra };
+    app.events = [event];
+    app.assignEvent = event;
+  }
+
+  function stubAlarmApi(): void {
+    mocks.api.mockImplementation(async (action: string) => {
+      if (action === 'state') return { vehicles: app.vehicles };
+      if (action === 'events_get_feedback') return { feedback: [] };
+      return {};
+    });
+  }
+
+  const callsTo = (action: string) =>
+    mocks.api.mock.calls.filter(([name]) => name === action).map(([, body]) => body as Record<string, unknown>);
+
+  beforeEach(() => {
+    app.logs = [];
+    app.assignments = [];
+    app.vehicles = [vehicle(1, '1_RTW_A', 2), vehicle(2, '1_NEF_1', 1), vehicle(3, '1_DLK_1', 3)];
+  });
+
+  it('shows no keyword fields in the request without pills', async () => {
+    stubAlarmApi();
+    app.dispatchVehicleIds = [1];
+    render(CurrentEventPanel);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Alarmieren (1)' }));
+
+    await waitFor(() => expect(callsTo('events_assign')).toHaveLength(1));
+    expect(callsTo('events_assign')[0]).not.toHaveProperty('keyword');
+    expect(callsTo('events_assign')[0]).not.toHaveProperty('keyword_signal');
+  });
+
+  it('adds a pill from a suggestion and applies the AAO', async () => {
+    render(CurrentEventPanel);
+
+    const input = screen.getByRole('combobox', { name: 'Stichwort hinzufügen' });
+    await fireEvent.focus(input);
+    await fireEvent.input(input, { target: { value: 'rd2' } });
+    await fireEvent.click(screen.getByRole('option', { name: 'RD2 Notfall mit NA' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Vorschlag übernehmen' }));
+
+    expect([...app.dispatchVehicleIds].sort()).toEqual([1, 2]);
+  });
+
+  it('adds a free pill on Enter', async () => {
+    const { container } = render(CurrentEventPanel);
+
+    const input = screen.getByRole('combobox', { name: 'Stichwort hinzufügen' });
+    await fireEvent.input(input, { target: { value: 'Person vermisst' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(container.querySelector('.pill.free')?.textContent).toContain('Person vermisst');
+    expect((input as HTMLInputElement).value).toBe('');
+
+    await fireEvent.keyDown(input, { key: 'Backspace' });
+    expect(container.querySelector('.pill')).toBeNull();
+  });
+
+  it('sends keyword, text, signal and category with the alarm', async () => {
+    stubAlarmApi();
+    app.dispatchVehicleIds = [1];
+    render(CurrentEventPanel);
+
+    const input = screen.getByRole('combobox', { name: 'Stichwort hinzufügen' });
+    await fireEvent.focus(input);
+    await fireEvent.input(input, { target: { value: 'RD2' } });
+    await fireEvent.keyDown(input, { key: 'ArrowDown' });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    await fireEvent.input(screen.getByRole('textbox', { name: 'Einsatztext' }), {
+      target: { value: 'Person am Fenster' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Alarmieren (1)' }));
+
+    await waitFor(() => expect(callsTo('events_assign')).toHaveLength(1));
+    expect(callsTo('events_assign')[0]).toMatchObject({
+      keyword: 'RD2 Notfall mit NA',
+      keyword_text: 'Person am Fenster',
+      keyword_signal: 1,
+      keyword_category: 'medical',
+    });
+
+    const bell = screen.getByRole('button', { name: 'Sondersignal' });
+    expect(bell.getAttribute('aria-pressed')).toBe('true');
+    await fireEvent.click(bell);
+    expect(bell.getAttribute('aria-pressed')).toBe('false');
+    app.dispatchVehicleIds = [1];
+    await fireEvent.click(await screen.findByRole('button', { name: 'Alarmieren (1)' }));
+
+    await waitFor(() => expect(callsTo('events_assign')).toHaveLength(2));
+    expect(callsTo('events_assign')[1]).toMatchObject({ keyword: 'RD2 Notfall mit NA', keyword_signal: 0 });
+  });
+
+  it('escalates a pill', async () => {
+    setEvent({ keyword: 'B3 Gebäudebrand' });
+    const { container } = render(CurrentEventPanel);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Erhöhen auf B4 Gebäudebrand MiG' }));
+
+    const pills = Array.from(container.querySelectorAll('.pill'));
+    expect(pills).toHaveLength(1);
+    expect(pills[0].textContent).toContain('B4 Gebäudebrand MiG');
+    expect(pills[0].classList.contains('fire')).toBe(true);
+  });
+
+  it('restores pills from the event and saves without alarm', async () => {
+    setEvent({ keyword: 'B3 Gebäudebrand + Person vermisst', keyword_text: 'Rauch', keyword_signal: 1 });
+    const { container } = render(CurrentEventPanel);
+
+    expect(container.querySelectorAll('.pill')).toHaveLength(2);
+    expect(container.querySelector('.pill.free')?.textContent).toContain('Person vermisst');
+    expect(screen.queryByRole('button', { name: 'Stichwort speichern' })).toBeNull();
+
+    await fireEvent.click(screen.getAllByRole('button', { name: 'Stichwort entfernen' })[1]);
+    await fireEvent.click(screen.getByRole('button', { name: 'Stichwort speichern' }));
+
+    await waitFor(() =>
+      expect(mocks.api).toHaveBeenCalledWith('events_set_keyword', {
+        event_id: 1030,
+        keyword: 'B3 Gebäudebrand',
+        keyword_text: 'Rauch',
+        keyword_signal: 1,
+        keyword_category: 'fire',
+      }),
+    );
+    expect(mocks.refreshState).toHaveBeenCalled();
+    expect(callsTo('events_assign')).toHaveLength(0);
+  });
+
+  it('takes server keywords while untouched and keeps local edits across polls', async () => {
+    setEvent({ keyword: 'B3 Gebäudebrand' });
+    const { container } = render(CurrentEventPanel);
+    const pillNames = () => Array.from(container.querySelectorAll('.pill-name')).map((el) => el.textContent);
+
+    app.events = [{ ...app.events[0], keyword: 'RD1 Notfall' }];
+    await waitFor(() => expect(pillNames()).toEqual(['RD1 Notfall']));
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Stichwort entfernen' }));
+    const input = screen.getByRole('combobox', { name: 'Stichwort hinzufügen' }) as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: 'Person' } });
+    app.events = [{ ...app.events[0], keyword: 'B3 Gebäudebrand' }];
+    await tick();
+
+    expect(screen.getByRole('button', { name: 'Stichwort speichern' })).toBeTruthy();
+    expect(pillNames()).toEqual([]);
+    expect(input.value).toBe('Person');
+  });
+
+  it('blocks text over the byte limit', async () => {
+    app.dispatchVehicleIds = [1];
+    const { container } = render(CurrentEventPanel);
+
+    // 60 characters, but the umlaut becomes "ue" for the game.
+    await fireEvent.input(screen.getByRole('textbox', { name: 'Einsatztext' }), {
+      target: { value: `ü${'a'.repeat(59)}` },
+    });
+
+    expect(container.querySelector('.remaining.over')?.textContent).toBe('-1');
+    expect((screen.getByRole('button', { name: 'Alarmieren (1)' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Stichwort speichern' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('blocks keywords over the byte limit', async () => {
+    app.dispatchVehicleIds = [1];
+    const { container } = render(CurrentEventPanel);
+
+    const input = screen.getByRole('combobox', { name: 'Stichwort hinzufügen' });
+    await fireEvent.input(input, { target: { value: `Brand ${'x'.repeat(29)}` } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    await fireEvent.input(input, { target: { value: 'Öl' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+
+    // "Brand xxx… + Oel" is 41 bytes after conversion.
+    expect(container.querySelector('.remaining.over')?.textContent).toBe('-1');
+    expect((screen.getByRole('button', { name: 'Alarmieren (1)' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Stichwort speichern' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('names what was not free', async () => {
+    setEvent({ keyword: 'B3 Gebäudebrand' });
+    render(CurrentEventPanel);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Vorschlag übernehmen' }));
+
+    expect(screen.getByText(/DLK: 1 nicht frei/).getAttribute('role')).toBe('status');
+    expect(app.dispatchVehicleIds).toEqual([1]);
   });
 });
