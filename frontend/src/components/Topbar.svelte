@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { monitorUrl } from '../lib/app-url';
   import FaIcon from './FaIcon.svelte';
-  import { CircleAlert, ClipboardList, Clock, KeyRound, LayoutGrid, Moon, Play, RadioTower, RefreshCw, Settings, Sun, Volume2, VolumeX, Wifi, WifiOff } from '../lib/fontawesome-icons';
+  import { CircleAlert, ClipboardList, Clock, KeyRound, LayoutGrid, Moon, Play, RadioTower, RefreshCw, Settings, Siren, Sun, Volume2, VolumeX, Wifi, WifiOff } from '../lib/fontawesome-icons';
   import { pollLogs, refreshState, switchSession } from '../lib/polling';
   import { dismissible } from '../lib/dismissible-details';
   import { configureSounds, getDefaultSoundProfile, getSoundProfileOptions, loadSoundManifest, testSound } from '../lib/sounds';
@@ -198,6 +198,10 @@
 
   <button class="ghost icon-button" data-tooltip={`Arbeitsansicht: ${workspaceName}`} aria-label={`Arbeitsansicht ${workspaceName} bearbeiten`} onclick={onOpenWorkspaceEditor}>
     <FaIcon icon={LayoutGrid} size={16} />
+  </button>
+
+  <button class="ghost icon-button" data-tooltip="Alarm- und Ausrückeordnung" aria-label="Alarm- und Ausrückeordnung" onclick={() => (app.aaoEditorOpen = true)}>
+    <FaIcon icon={Siren} size={16} />
   </button>
 
   <button class="ghost icon-button" data-tooltip="Einsatzakte und Statistik" aria-label="Sitzungsübersicht öffnen" disabled={app.lastSuccessfulSync === null || applying} onclick={() => (app.sessionOverviewOpen = true)}>

@@ -61,6 +61,7 @@
   let WorkspaceEditorComponent = $state<null | (typeof import('./components/WorkspaceEditorModal.svelte'))['default']>(
     null,
   );
+  let AaoEditorComponent = $state<null | (typeof import('./components/AaoEditorModal.svelte'))['default']>(null);
 
   if (routingEditorRequested) {
     void import('./components/RoutingEditorPage.svelte').then((module) => (RoutingEditorComponent = module.default));
@@ -105,6 +106,9 @@
       void import('./components/WorkspaceEditorModal.svelte').then(
         (module) => (WorkspaceEditorComponent = module.default),
       );
+    }
+    if (app.aaoEditorOpen && !AaoEditorComponent) {
+      void import('./components/AaoEditorModal.svelte').then((module) => (AaoEditorComponent = module.default));
     }
   });
 
@@ -247,6 +251,10 @@
       onEditLayout={startLayoutEditing}
       onClose={() => (workspaceEditorOpen = false)}
     />
+  {/if}
+
+  {#if app.aaoEditorOpen && AaoEditorComponent}
+    <AaoEditorComponent />
   {/if}
 
   {#key app.assignEvent?.id}

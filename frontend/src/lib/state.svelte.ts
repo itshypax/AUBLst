@@ -67,6 +67,7 @@ export const app = $state({
   routing: cloneRoutingConfig(DEFAULT_ROUTING_CONFIG) as RoutingConfig,
   // One AAO per browser, shared by the editor and the current event panel.
   aao: loadAao(),
+  aaoEditorOpen: false,
   logs: [] as LogRow[],
   statusHistory: [] as VehicleStatusChange[],
   lastLogBatch: [] as number[],
