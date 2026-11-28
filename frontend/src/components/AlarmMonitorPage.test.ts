@@ -124,6 +124,38 @@ describe('Spieler-Alarmmonitor', () => {
     expect(screen.getByText('1-ELW-1').closest('.vehicle-row')?.classList.contains('status-j-call')).toBe(false);
   });
 
+  it('zeigt das Stichwort groß, Spielmeldung und Einsatztext darunter', () => {
+    history.replaceState(null, '', '/?view=monitor&wache=1');
+    app.sessionToken = '758c';
+    app.stateHealthy = true;
+    app.lastSuccessfulSync = Date.now();
+    app.vehicles = [{ id: 1, game_vehicle_id: '1_HLF_1', name: '1-HLF-1', type: 'HLF', modes: null, x: 10, y: -20, status: 4, assigned_player_id: null }];
+    app.events = [
+      {
+        id: 10,
+        game_event_id: '47',
+        name: 'Unklare Rauchentwicklung',
+        x: 100,
+        y: -200,
+        status: 'active',
+        created_by: 'game',
+        created_at: '2026-08-28 18:00:00',
+        keyword: 'B3 Gebäudebrand',
+        keyword_text: 'Person vermisst',
+        keyword_category: 'medical',
+      },
+    ];
+
+    app.assignments = [{ event_id: 10, vehicle_id: 1, alarm_modes: ['Sondersignal'] }];
+
+    const { container } = render(AlarmMonitorPage);
+
+    expect(screen.getByRole('heading', { name: 'B3 Gebäudebrand' })).toBeTruthy();
+    expect(container.querySelector('.game-title')?.textContent).toBe('Unklare Rauchentwicklung');
+    expect(container.querySelector('.keyword-text')?.textContent).toBe('Person vermisst');
+    expect(container.querySelector('.incident-panel.medical')).toBeTruthy();
+  });
+
   it('zeigt nur Alarmierungen und Fahrzeuge der gewählten Wache', () => {
     history.replaceState(null, '', '/?view=monitor&wache=1');
     app.sessionToken = '758c';

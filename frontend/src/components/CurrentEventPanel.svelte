@@ -30,6 +30,7 @@
   import { api } from '../lib/api';
   import {
     alarmVehicleCount,
+    eventTitle,
     hasMapPosition,
     isActionUnit,
     isHiddenUnit,
@@ -520,7 +521,8 @@
     <div class="event-summary">
       <span class="event-number">{currentEvent.id}</span>
       <div class="event-title">
-        <strong>{currentEvent.name || 'Einsatz'}</strong>
+        <strong>{eventTitle(currentEvent).main}</strong>
+        {#if eventTitle(currentEvent).sub}<span class="game-title">{eventTitle(currentEvent).sub}</span>{/if}
         <div class="event-meta">
           <span title={`Position ${currentEvent.x.toFixed(1)}, ${currentEvent.y.toFixed(1)}`}>{currentEventLocation ?? `Position ${currentEvent.x.toFixed(1)}, ${currentEvent.y.toFixed(1)}`}</span>
           {#if eventTime()}<span class="event-time"><FaIcon icon={Clock3} size={12} />{eventTime()}</span>{/if}
@@ -843,6 +845,13 @@
     min-width: 0;
   }
   .event-title strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .game-title {
+    font-size: 11px;
+    color: var(--text-dim);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

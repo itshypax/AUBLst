@@ -80,6 +80,17 @@ describe('Aktueller Einsatz', () => {
   });
 
 
+  it('zeigt das Stichwort im Titel und die Spielmeldung klein darunter', () => {
+    const event = { ...app.assignEvent!, keyword: 'B3 Gebäudebrand' };
+    app.assignEvent = event;
+    app.events = [event];
+
+    const { container } = render(CurrentEventPanel);
+
+    expect(container.querySelector('.event-title strong')?.textContent).toBe('B3 Gebäudebrand');
+    expect(container.querySelector('.event-title .game-title')?.textContent).toBe(app.assignEvent.name);
+  });
+
   it('zeigt Position und Zeit gemeinsam links vom Alarmieren-Button', () => {
     const timedEvent = { ...app.assignEvent!, created_at: '2026-08-15 18:36:42' };
     app.assignEvent = timedEvent;

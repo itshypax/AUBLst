@@ -388,6 +388,12 @@ export function eventCategoryOf(ev: Pick<EventItem, 'name' | 'keyword_category'>
   return ev.keyword_category ?? eventCategory(ev.name);
 }
 
+// Keyword is the headline, the game's own title becomes the small line below.
+export function eventTitle(ev: Pick<EventItem, 'name' | 'keyword'>): { main: string; sub: string | null } {
+  const keyword = ev.keyword?.trim();
+  return keyword ? { main: keyword, sub: ev.name?.trim() || null } : { main: ev.name || 'Einsatz', sub: null };
+}
+
 // Einheiten ohne echte Kartenposition melden Riesen-Koordinaten
 export function hasMapPosition(v: Vehicle): boolean {
   return Math.abs(Number(v.x)) < 100000 && Math.abs(Number(v.y)) < 100000;

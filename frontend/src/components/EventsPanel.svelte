@@ -3,7 +3,7 @@
   import FaIcon from './FaIcon.svelte';
   import { Axe, Biohazard, CircleCheck, Cross, Flame, MessageSquareText, RadioTower, Search, TriangleAlert, Waves } from '../lib/fontawesome-icons';
   import { api } from '../lib/api';
-  import { eventCategoryOf, type EventCategory } from '../lib/classify';
+  import { eventCategoryOf, eventTitle, type EventCategory } from '../lib/classify';
   import { refreshState } from '../lib/polling';
   import { app, askConfirm, canWrite, openAssign, setHighlightedEvent, showNotice } from '../lib/state.svelte';
   import type { EventItem } from '../lib/types';
@@ -130,11 +130,13 @@
       {@const iconTitle = isControlRoomEvent ? 'Leitstellen-Einsatz' : categoryTitle[cat]}
       {@const isAvailableInGame = !isControlRoomEvent || (ev.game_event_id !== null && String(ev.game_event_id).trim() !== '')}
       {@const age = ageText(ev)}
+      {@const title = eventTitle(ev)}
       <div class="row {cat}" role="group" class:control-room={isControlRoomEvent} class:highlighted={app.highlightedEventId === ev.id} class:open={app.assignEvent?.id === ev.id} onmouseenter={() => setHighlightedEvent(ev.id)} onmouseleave={() => setHighlightedEvent(null)}>
         <button class="event-open" onclick={() => openAssign(ev)}>
           <span class="cat {cat}" class:control-room={isControlRoomEvent} data-tooltip={iconTitle} aria-label={iconTitle}><FaIcon icon={Icon} size={16} /></span>
           <span class="info">
-            <span class="name">{ev.name || 'Einsatz'}</span>
+            <span class="name">{title.main}</span>
+            {#if title.sub}<span class="game-title">{title.sub}</span>{/if}
             <span class="meta">
               {#if age}{age} · {/if}#{ev.id} · {assignedCount(ev.id)} {assignedCount(ev.id) === 1 ? 'Fahrzeug' : 'Fahrzeuge'}
               {#if isControlRoomEvent} · {isAvailableInGame ? 'Leitstelle' : 'wird ans Spiel übertragen'}{/if}
@@ -249,6 +251,14 @@
 
   .name {
     font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .game-title {
+    font-size: 11px;
+    color: var(--text-dim);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

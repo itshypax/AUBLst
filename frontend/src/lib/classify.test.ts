@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Vehicle } from './types';
-import { alarmGroups, mainTab, station, alarmVehicleCount, eventCategory, eventCategoryOf, hasLoeschzug, isHospitalTransportUnit, loeschzugFor, sortVehiclesByAlarmPriority, stationColumnsMixed, vehicleDisplayName, vehicleDisplayNameForIdentifier, vehicleTypeLabel } from './classify';
+import { alarmGroups, mainTab, station, alarmVehicleCount, eventCategory, eventCategoryOf, eventTitle, hasLoeschzug, isHospitalTransportUnit, loeschzugFor, sortVehiclesByAlarmPriority, stationColumnsMixed, vehicleDisplayName, vehicleDisplayNameForIdentifier, vehicleTypeLabel } from './classify';
 
 function vehicle(id: number, type: string): Vehicle {
   return {
@@ -349,5 +349,16 @@ describe('eventCategoryOf', () => {
   it('prefers the keyword category over the title', () => {
     expect(eventCategoryOf({ name: 'Brand in Wohnhaus', keyword_category: 'medical' })).toBe('medical');
     expect(eventCategoryOf({ name: 'Brand in Wohnhaus' })).toBe(eventCategory('Brand in Wohnhaus'));
+  });
+});
+
+describe('eventTitle', () => {
+  it('puts the keyword first and the game message below', () => {
+    expect(eventTitle({ name: 'Brand in Wohnhaus', keyword: 'B3 Gebäudebrand' })).toEqual({ main: 'B3 Gebäudebrand', sub: 'Brand in Wohnhaus' });
+  });
+
+  it('falls back to the name, or Einsatz, without a keyword', () => {
+    expect(eventTitle({ name: 'Brand in Wohnhaus', keyword: '  ' })).toEqual({ main: 'Brand in Wohnhaus', sub: null });
+    expect(eventTitle({ name: '', keyword: null })).toEqual({ main: 'Einsatz', sub: null });
   });
 });

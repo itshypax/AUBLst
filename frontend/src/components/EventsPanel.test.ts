@@ -130,4 +130,13 @@ describe('Einsatzübersicht', () => {
     expect(screen.queryByText('Absicherung Stadtfest')).toBeNull();
     expect(screen.getByText('Unklare Rauchentwicklung')).toBeTruthy();
   });
+
+  it('zeigt das Stichwort groß und die Spielmeldung klein darunter', () => {
+    app.events = [{ id: 20, game_event_id: '20', name: 'Unklare Rauchentwicklung', x: 1, y: -1, status: 'active', created_by: 'game', keyword: 'B3 Gebäudebrand', keyword_category: 'medical' }];
+    const { container } = render(EventsPanel);
+
+    expect(container.querySelector('.name')?.textContent).toBe('B3 Gebäudebrand');
+    expect(container.querySelector('.game-title')?.textContent).toBe('Unklare Rauchentwicklung');
+    expect(container.querySelector('.row.medical')).toBeTruthy();
+  });
 });
