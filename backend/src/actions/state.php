@@ -142,7 +142,7 @@ function action_monitor_state(PDO $pdo): void {
         FROM vehicles WHERE session_id = ?');
     $vehicles->execute([$sid]);
 
-    $events = $pdo->prepare("SELECT id, game_event_id, name, x, y, status, created_by, created_at, updated_at
+    $events = $pdo->prepare("SELECT id, game_event_id, name, x, y, status, created_by, keyword, keyword_text, keyword_category, created_at, updated_at
         FROM events WHERE session_id = ? AND status = 'active' ORDER BY created_at DESC, id DESC");
     $events->execute([$sid]);
 

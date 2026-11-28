@@ -336,6 +336,15 @@ function migration_definitions(): array {
             $pdo->exec("ALTER TABLE commands MODIFY type
                 ENUM('move','alarm','assign','unassign','event_delete','event_create','game_command') NOT NULL");
         },
+        '2026112901_event_keyword' => static function (PDO $pdo): void {
+            if (!database_column_exists($pdo, 'events', 'keyword')) {
+                $pdo->exec('ALTER TABLE events
+                    ADD COLUMN keyword VARCHAR(64) NULL AFTER assigned_player_id,
+                    ADD COLUMN keyword_text VARCHAR(255) NULL AFTER keyword,
+                    ADD COLUMN keyword_signal TINYINT(1) NULL AFTER keyword_text,
+                    ADD COLUMN keyword_category VARCHAR(16) NULL AFTER keyword_signal');
+            }
+        },
     ];
 }
 

@@ -8,6 +8,7 @@ require_once __DIR__ . '/../src/adapter_api.php';
 require_once __DIR__ . '/../src/migrations.php';
 require_once __DIR__ . '/../src/repository.php';
 require_once __DIR__ . '/../src/game_commands.php';
+require_once __DIR__ . '/../src/event_keyword.php';
 require_once __DIR__ . '/../src/actions/mods.php';
 require_once __DIR__ . '/../src/actions/state.php';
 require_once __DIR__ . '/../src/actions/layouts.php';
@@ -166,7 +167,7 @@ test_case('Abgleich schickt Freischaltung und nur offene Vormerkungen', static f
         ['game_vehicle_id' => '1_RTW_A', 'game_hospital_id' => 2, 'status' => 'reserved'],
         ['game_vehicle_id' => '2_RTW_A', 'game_hospital_id' => 0, 'status' => 'arrived'],
     ]);
-    expect_same([['code' => 501, 'fields' => [505, 506]], ['code' => 505, 'fields' => ['1_RTW_A', 2]]], $payloads);
+    expect_same([['code' => 501, 'fields' => [505, 506, 507]], ['code' => 505, 'fields' => ['1_RTW_A', 2]]], $payloads);
     expect_same([['code' => 501, 'fields' => [506]]], game_sync_payloads([501, 506], [
         ['game_vehicle_id' => '1_RTW_A', 'game_hospital_id' => 2, 'status' => 'reserved'],
     ]));
@@ -682,6 +683,42 @@ test_case('Alarmierung erbt den Spieler des Einsatzes', static function (): void
     expect_same(['player_id' => 3, 'adopt' => true], assign_player_choice(3, null));
     expect_same(['player_id' => null, 'adopt' => false], assign_player_choice(null, null));
     expect_same(['player_id' => null, 'adopt' => false], assign_player_choice(0, 0));
+});
+
+test_case('Stichwortfelder werden geprüft und geleert', static function (): void {
+    $ok = event_keyword_parse(['keyword' => '  B3 Gebäudebrand ', 'keyword_text' => '', 'keyword_signal' => false, 'keyword_category' => 'fire']);
+    expect_same(null, $ok['error']);
+    expect_same('B3 Gebäudebrand', $ok['fields']['keyword']);
+    expect_same(null, $ok['fields']['keyword_text']);
+    expect_same(0, $ok['fields']['keyword_signal']);
+    expect_same(1, event_keyword_parse(['keyword' => 'RD1'])['fields']['keyword_signal'], 'Ohne Angabe fährt das Fahrzeug mit Signal');
+    expect_true(event_keyword_parse(['keyword' => str_repeat('ä', 20) . 'x'])['error'] !== null, '41 Byte nach Umwandlung');
+    expect_same(null, event_keyword_parse(['keyword' => str_repeat('ä', 20)])['error'], 'Genau 40 Byte');
+    expect_true(event_keyword_parse(['keyword_text' => str_repeat('a', 61)])['error'] !== null);
+    expect_true(event_keyword_parse(['keyword' => 'B3|B4'])['error'] !== null);
+    expect_true(event_keyword_parse(['keyword' => "B3\nB4"])['error'] !== null);
+    expect_true(event_keyword_parse(['keyword_category' => 'police'])['error'] !== null);
+    expect_true(event_keyword_parse(['keyword' => ['B3']])['error'] !== null);
+});
+
+test_case('507 nimmt ASCII und Platzhalter', static function (): void {
+    expect_same(['17', '0', 'B3 Gebaeudebrand', '-'], keyword_game_fields('17', 'B3 Gebäudebrand', null, 0));
+    expect_same(['17', '1', '-', '-'], keyword_game_fields('17', null, null, 1));
+    expect_same(['17', '1', 'RD1', 'Strasse gesperrt'], keyword_game_fields('17', 'RD1', 'Straße gesperrt', 1));
+    expect_true(game_command_fields_valid(keyword_game_fields('17', str_repeat('ä', 20), str_repeat('a', 60), 1)));
+});
+
+test_case('507 nur, wenn sich für das Spiel etwas ändert', static function (): void {
+    $fields = static fn(?string $kw, int $signal): array => ['keyword' => $kw, 'keyword_text' => null, 'keyword_signal' => $signal, 'keyword_category' => null];
+    expect_true(keyword_command_needed(null, $fields('B3', 1)));
+    expect_true(keyword_command_needed('B3', $fields(null, 1)), 'Entfernen erreicht die Mod');
+    expect_true(keyword_command_needed(null, $fields(null, 0)), 'Ohne Signal auch ohne Stichwort');
+    expect_true(!keyword_command_needed(null, $fields(null, 1)));
+});
+
+test_case('Submod-Codes enthalten 507', static function (): void {
+    expect_true(in_array(507, GAME_COMMAND_CODES, true));
+    expect_same([505, 506, 507], game_sync_payloads([501, 505, 506, 507], [])[0]['fields']);
 });
 
 foreach ($tests as $name => $test) {

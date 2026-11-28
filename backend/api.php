@@ -9,6 +9,7 @@ require_once __DIR__ . '/src/domain.php';
 require_once __DIR__ . '/src/session.php';
 require_once __DIR__ . '/src/repository.php';
 require_once __DIR__ . '/src/game_commands.php';
+require_once __DIR__ . '/src/event_keyword.php';
 require_once __DIR__ . '/src/actions/sessions.php';
 require_once __DIR__ . '/src/actions/mods.php';
 require_once __DIR__ . '/src/actions/state.php';
@@ -62,6 +63,7 @@ const ACTIONS = [
     'events_reassign'        => 'action_events_reassign',
     'events_get_vehicles'    => 'action_events_get_vehicles',
     'events_set_leader'      => 'action_events_set_leader',
+    'events_set_keyword'     => 'action_events_set_keyword',
     'events_set_player'      => 'action_events_set_player',
     'events_get_logs'        => 'action_events_get_logs',
     'events_unassign'        => 'action_events_unassign',
@@ -94,6 +96,7 @@ const DISPATCHER_WRITE_ACTIONS = [
     'events_assign',
     'events_reassign',
     'events_set_leader',
+    'events_set_keyword',
     'events_unassign',
     'events_set_note',
     'events_add_feedback',

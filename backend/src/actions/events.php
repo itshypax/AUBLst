@@ -91,6 +91,8 @@ function action_events_assign(PDO $pdo): void {
     $game_player_id = null;
     $player = null;
     $modes = $data['modes'] ?? null;
+    $keyword = array_key_exists('keyword', $data) ? event_keyword_parse($data) : null;
+    if ($keyword !== null && $keyword['error'] !== null) respond_json(400, ['error' => $keyword['error']]);
 
     $is_frontend_event = $event['created_by'] === 'frontend';
     $has_game_event = $event['game_event_id'] !== null && trim((string)$event['game_event_id']) !== '';
@@ -112,6 +114,8 @@ function action_events_assign(PDO $pdo): void {
     }
 
     $pdo->beginTransaction();
+    // Vor den assign-Befehlen, damit der 507 den Adapter vor den 203 erreicht.
+    if ($keyword !== null) apply_event_keyword($pdo, $session, $event, $keyword['fields']);
     $placeholders = implode(',', array_fill(0, count($vehicle_ids), '?'));
     $stmt = $pdo->prepare("SELECT id, game_vehicle_id, name, type, status FROM vehicles
         WHERE session_id = ? AND id IN ($placeholders) FOR UPDATE");
@@ -391,6 +395,31 @@ function action_events_set_leader(PDO $pdo): void {
     touch_session($pdo, $sid);
     $pdo->commit();
     revision_cache_refresh($pdo, $sid);
+    respond_json(200, ['ok' => true]);
+}
+
+function action_events_set_keyword(PDO $pdo): void {
+    $data = get_json_input();
+    $session = require_session($pdo, $data['session_token'] ?? null, $data['pin'] ?? null, true);
+    $sid = $session['id'];
+    $event_id = (int)($data['event_id'] ?? 0);
+    if (!$event_id) respond_json(400, ['error' => 'event_id wird benötigt.']);
+    $keyword = event_keyword_parse($data);
+    if ($keyword['error'] !== null) respond_json(400, ['error' => $keyword['error']]);
+
+    $pdo->beginTransaction();
+    $stmt = $pdo->prepare("SELECT * FROM events WHERE id = ? AND session_id = ? AND status = 'active' FOR UPDATE");
+    $stmt->execute([$event_id, $sid]);
+    $event = $stmt->fetch();
+    if (!$event) {
+        $pdo->rollBack();
+        respond_json(404, ['error' => 'Der Einsatz ist nicht mehr aktiv.']);
+    }
+    apply_event_keyword($pdo, $session, $event, $keyword['fields']);
+    touch_session($pdo, $sid);
+    $pdo->commit();
+    revision_cache_refresh($pdo, $sid);
+    command_cache_bump($sid);
     respond_json(200, ['ok' => true]);
 }
 

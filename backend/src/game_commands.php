@@ -5,8 +5,8 @@ declare(strict_types=1);
 // und Mod sie gemeldet haben. Alte Adapter und die originale AUBMP bekommen so
 // nie etwas, das sie nicht kennen.
 
-// 505 Klinik zuweisen, 506 Sprechaufforderung (J). 501 schaltet frei.
-const GAME_COMMAND_CODES = [505, 506];
+// 505 Klinik zuweisen, 506 Sprechaufforderung (J), 507 Stichwort, Einsatztext und Sondersignal. 501 schaltet frei.
+const GAME_COMMAND_CODES = [505, 506, 507];
 // Länger still, und der Adapter gilt als weg: ein J käme sonst Minuten später an.
 const GAME_COMMAND_ADAPTER_MAX_AGE = 15;
 const GAME_COMMAND_SYNC_SECONDS = 30;
