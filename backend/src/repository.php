@@ -617,6 +617,15 @@ function message_is_speech_request(array $message): bool {
         || in_array($signal, ['5', 's5', 'status5', 'fms5'], true);
 }
 
+// Status 0 und 5 eines Fahrzeugs teilen sich einen offenen Sprechwunsch. Eine
+// spätere 5 darf den dringenden Sprechwunsch nicht wieder zurückstufen.
+function keep_urgent_speech_priority(array $message, $saved): array {
+    if (($message['priority'] ?? null) === 'urgent' || !$saved || !isset($saved['meta'])) return $message;
+    $previous = json_decode((string)$saved['meta'], true);
+    if (is_array($previous) && ($previous['priority'] ?? null) === 'urgent') $message['priority'] = 'urgent';
+    return $message;
+}
+
 function open_speech_request_occurrence_id(PDO $pdo, $session_id, string $game_vehicle_id, ?int $event_id): ?int {
     if ($game_vehicle_id === '') return null;
     $stmt = $pdo->prepare("INSERT INTO speech_request_occurrences
@@ -665,6 +674,7 @@ function upsert_message(PDO $pdo, $session_id, array $m) {
         $saved = [];
     }
 
+    if ($is_speech_request) $m = keep_urgent_speech_priority($m, $saved);
     $state = $is_speech_request ? 'active' : check_options('state', $saved, $m, 'active');
     $acknowledged = 0;
     if ($is_speech_request && $occurrence_id > 0) {

@@ -66,7 +66,7 @@ function vehicle_has_incident_type(array $vehicle, string $type): bool {
 }
 
 function is_rescue_incident_vehicle(array $vehicle): bool {
-    foreach (['RTW', 'KTW', 'NKTW', 'GRTW', 'ITW', 'NEF', 'NAW', 'RTH', 'ITH', 'CHRISTOPH', 'GWSAN', 'GWRH'] as $type) {
+    foreach (['RTW', 'KTW', 'NKTW', 'GRTW', 'ITW', 'NEF', 'NAW', 'RTH', 'ITH', 'CHRISTOPH', 'GWSAN', 'GWRH', 'ORGL'] as $type) {
         if (vehicle_has_incident_type($vehicle, $type)) return true;
     }
     return false;
@@ -80,6 +80,12 @@ function is_physician_staffed_incident_vehicle(array $vehicle): bool {
 }
 
 function select_medical_incident_leader(array $vehicles): ?int {
+    // Der Organisatorische Leiter vor Ort führt den RD immer, auch unter drei RTW.
+    foreach ($vehicles as $vehicle) {
+        if (vehicle_has_incident_type($vehicle, 'ORGL')
+            && in_array((int)($vehicle['status'] ?? -1), [3, 4], true)
+            && !empty($vehicle['first_status_4_at'])) return (int)$vehicle['id'];
+    }
     $rtwCount = count(array_filter(
         $vehicles,
         static fn(array $vehicle): bool => vehicle_has_incident_type($vehicle, 'RTW')

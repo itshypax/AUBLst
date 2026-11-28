@@ -343,6 +343,30 @@ test_case('Zwei Notarztfahrzeuge reichen für einen Einsatzleiter RD', static fu
     expect_same(null, select_medical_incident_leader(array_slice($vehicles, 0, 1)));
 });
 
+test_case('Status 0 bleibt stehen, wenn danach Status 5 kommt', static function (): void {
+    $urgent = ['entity_id' => '1_RTW_A', 'message' => 'Sprechwunsch', 'priority' => 'urgent'];
+    $normal = ['entity_id' => '1_RTW_A', 'message' => 'Sprechwunsch'];
+    expect_same('urgent', keep_urgent_speech_priority($normal, ['meta' => json_encode($urgent)])['priority'] ?? null);
+    expect_same('urgent', keep_urgent_speech_priority($urgent, ['meta' => json_encode($normal)])['priority'] ?? null);
+    expect_same(null, keep_urgent_speech_priority($normal, ['meta' => json_encode($normal)])['priority'] ?? null);
+    expect_same(null, keep_urgent_speech_priority($normal, [])['priority'] ?? null);
+    expect_same(null, keep_urgent_speech_priority($normal, ['meta' => 'kaputt'])['priority'] ?? null);
+});
+
+test_case('Der OrgL vor Ort ist immer Einsatzleiter RD', static function (): void {
+    $vehicles = [
+        ['id' => 1, 'game_vehicle_id' => '4_NEF_A', 'status' => 4, 'first_status_4_at' => '2026-08-18 10:02:00'],
+        ['id' => 2, 'game_vehicle_id' => 'Christoph_82', 'status' => 4, 'first_status_4_at' => '2026-08-18 10:03:00'],
+        ['id' => 3, 'game_vehicle_id' => '4_ORGL_1', 'status' => 4, 'first_status_4_at' => '2026-08-18 10:05:00'],
+    ];
+    expect_same(3, select_medical_incident_leader($vehicles));
+    expect_same(3, select_medical_incident_leader([$vehicles[2]]));
+    expect_true(is_rescue_incident_vehicle($vehicles[2]));
+    $vehicles[2]['status'] = 3;
+    $vehicles[2]['first_status_4_at'] = null;
+    expect_same(1, select_medical_incident_leader($vehicles));
+});
+
 test_case('Notarzt- und Intensivtransportmittel gelten als notarztbesetzt', static function (): void {
     foreach (['NEF', 'NAW', 'ITW', 'RTH', 'ITH'] as $type) {
         expect_true(is_physician_staffed_incident_vehicle(['game_vehicle_id' => "4_{$type}_A"]));
