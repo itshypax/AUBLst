@@ -241,7 +241,7 @@ paths:
       summary: Zielmanifest einer veröffentlichten Version
       description: |
         Jede Datei mit Herkunft mod trägt einen signierten Link auf dl.aublst.de,
-        gültig bis links_expire_at. Bei privaten Kanälen gehört der Code in den Body.
+        gültig bis links_expire_at. Bei privaten Kanälen muss einer der Codes passen.
       security: []
       parameters:
         - { name: mod_id, in: path, required: true, schema: { type: string } }
@@ -252,7 +252,7 @@ paths:
             schema:
               type: object
               properties:
-                code: { type: string }
+                codes: { type: array, maxItems: 20, items: { type: string } }
       responses:
         "200":
           description: Manifest

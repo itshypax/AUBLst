@@ -304,17 +304,18 @@ function mod_catalog(PDO $pdo, array $codes): array {
     return ['mods' => array_values($mods), 'unknown_codes' => $unknown];
 }
 
-function mod_published_version(PDO $pdo, string $mod_id, string $version, ?string $code): ?array {
+function mod_published_version(PDO $pdo, string $mod_id, string $version, array $codes): ?array {
     $stmt = $pdo->prepare("SELECT v.*, c.name AS channel_name, c.is_public, c.code_hash
         FROM mod_versions v JOIN mod_channels c ON c.id = v.channel_id
         WHERE v.mod_id = ? AND v.version = ? AND v.status = 'published'");
     $stmt->execute([$mod_id, $version]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$row) return null;
-    if (!$row['is_public'] && ($row['code_hash'] === null || $code === null || !hash_equals((string)$row['code_hash'], mod_code_hash($code)))) {
-        return null;
+    if ($row['is_public']) return $row;
+    foreach ($codes as $code) {
+        if ($row['code_hash'] !== null && hash_equals((string)$row['code_hash'], mod_code_hash($code))) return $row;
     }
-    return $row;
+    return null;
 }
 
 // Löscht abgebrochene Uploads nach sieben Tagen und Dateien, auf die keine
@@ -360,17 +361,20 @@ function mod_path_param(string $name): string {
     return trim((string)($_GET[$name] ?? ''));
 }
 
-function action_mod_catalog(PDO $pdo): void {
+// Der Hub schickt jedes Mal alle Codes mit, die er kennt.
+function mod_request_codes(): array {
     $codes = get_json_input()['codes'] ?? [];
-    $codes = is_array($codes) ? array_slice(array_values(array_filter($codes, 'is_string')), 0, MOD_MAX_CODES) : [];
-    respond_json(200, mod_catalog($pdo, array_map('trim', $codes)));
+    return is_array($codes) ? array_map('trim', array_slice(array_values(array_filter($codes, 'is_string')), 0, MOD_MAX_CODES)) : [];
+}
+
+function action_mod_catalog(PDO $pdo): void {
+    respond_json(200, mod_catalog($pdo, mod_request_codes()));
 }
 
 function action_mod_manifest(PDO $pdo): void {
     mod_respond(static function () use ($pdo): void {
         if (DL_SIGNING_KEY === '') throw new ModRequestError(503, 'Der Mod-Download ist auf diesem Server nicht eingerichtet (DL_SIGNING_KEY fehlt).');
-        $code = get_json_input()['code'] ?? null;
-        $row = mod_published_version($pdo, mod_path_param('mod_id'), mod_path_param('version'), is_string($code) ? $code : null);
+        $row = mod_published_version($pdo, mod_path_param('mod_id'), mod_path_param('version'), mod_request_codes());
         if (!$row) throw new ModRequestError(404, 'Diese Version gibt es nicht oder der Zugangscode fehlt.');
         $manifest = json_decode((string)gzdecode((string)$row['manifest']), true);
         $manifest = mod_manifest_with_links($manifest, DL_BASE_URL, DL_SIGNING_KEY, time());

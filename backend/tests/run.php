@@ -839,11 +839,11 @@ test_case('Mod-Download: Katalog zeigt private Kanäle nur mit Code', static fun
     expect_same('1.3-test', $with_code['mods'][0]['channels'][1]['version']['version'], 'Zurückgezogenes bleibt weg');
     expect_same(['FALSCH'], $with_code['unknown_codes']);
 
-    expect_true(mod_published_version($pdo, 'SUB', '1.1', null) !== null);
-    expect_same(null, mod_published_version($pdo, 'SUB', '1.2', null), 'Entwurf');
-    expect_same(null, mod_published_version($pdo, 'SUB', '1.3-test', null), 'privat ohne Code');
-    expect_same(null, mod_published_version($pdo, 'SUB', '1.3-test', 'FALSCH'));
-    expect_true(mod_published_version($pdo, 'SUB', '1.3-test', 'ABCD-EFGH-JKLM') !== null);
+    expect_true(mod_published_version($pdo, 'SUB', '1.1', []) !== null);
+    expect_same(null, mod_published_version($pdo, 'SUB', '1.2', []), 'Entwurf');
+    expect_same(null, mod_published_version($pdo, 'SUB', '1.3-test', []), 'privat ohne Code');
+    expect_same(null, mod_published_version($pdo, 'SUB', '1.3-test', ['FALSCH']));
+    expect_true(mod_published_version($pdo, 'SUB', '1.3-test', ['FALSCH', 'ABCD-EFGH-JKLM']) !== null);
 });
 
 test_case('Mod-Download: cleanup löscht nur Dateien ohne Version und alte Uploads', static function (): void {
