@@ -345,6 +345,18 @@ function migration_definitions(): array {
                     ADD COLUMN keyword_category VARCHAR(16) NULL AFTER keyword_signal');
             }
         },
+        '2026112902_aao_library' => static function (PDO $pdo): void {
+            $pdo->exec("CREATE TABLE IF NOT EXISTS aao_library (
+                  id INT AUTO_INCREMENT PRIMARY KEY,
+                  code CHAR(6) NOT NULL UNIQUE,
+                  name VARCHAR(60) NOT NULL,
+                  mod_id VARCHAR(255) NULL,
+                  aao LONGTEXT NOT NULL,
+                  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                  INDEX idx_aao_library_updated (updated_at)
+                ) ENGINE=InnoDB");
+        },
     ];
 }
 

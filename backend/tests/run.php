@@ -12,6 +12,7 @@ require_once __DIR__ . '/../src/event_keyword.php';
 require_once __DIR__ . '/../src/actions/mods.php';
 require_once __DIR__ . '/../src/actions/state.php';
 require_once __DIR__ . '/../src/actions/layouts.php';
+require_once __DIR__ . '/../src/actions/aao.php';
 require_once __DIR__ . '/../src/actions/system.php';
 require_once __DIR__ . '/../src/actions/session_log.php';
 require_once __DIR__ . '/../src/actions/admin.php';
@@ -699,6 +700,14 @@ test_case('Stichwortfelder werden geprüft und geleert', static function (): voi
     expect_true(event_keyword_parse(['keyword' => "B3\nB4"])['error'] !== null);
     expect_true(event_keyword_parse(['keyword_category' => 'police'])['error'] !== null);
     expect_true(event_keyword_parse(['keyword' => ['B3']])['error'] !== null);
+});
+
+test_case('Teilen-Code prüft die AAO grob', static function (): void {
+    expect_same(null, validate_aao_payload(['version' => 1, 'keywords' => [['id' => 'b3', 'name' => 'B3', 'units' => []]]]));
+    expect_true(validate_aao_payload(['version' => 2, 'keywords' => []]) !== null);
+    expect_true(validate_aao_payload(['keywords' => 'x']) !== null);
+    expect_true(validate_aao_payload(['version' => 1, 'keywords' => array_fill(0, 501, ['id' => 'x'])]) !== null);
+    expect_true(validate_aao_payload(['version' => 1, 'keywords' => [['id' => str_repeat('a', 300000)]]]) !== null, 'Zu groß');
 });
 
 test_case('507 nimmt ASCII und Platzhalter', static function (): void {

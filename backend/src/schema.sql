@@ -332,6 +332,18 @@ CREATE TABLE IF NOT EXISTS layouts (
   INDEX idx_layouts_updated (updated_at)
 ) ENGINE=InnoDB;
 
+-- Geteilte AAOs, wie Layouts per Code erreichbar
+CREATE TABLE IF NOT EXISTS aao_library (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  code CHAR(6) NOT NULL UNIQUE,
+  name VARCHAR(60) NOT NULL,
+  mod_id VARCHAR(255) NULL,
+  aao LONGTEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_aao_library_updated (updated_at)
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS session_log (
   id INT AUTO_INCREMENT PRIMARY KEY,
   session_id INT NOT NULL,

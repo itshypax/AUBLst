@@ -19,6 +19,7 @@ require_once __DIR__ . '/src/actions/events.php';
 require_once __DIR__ . '/src/actions/commands.php';
 require_once __DIR__ . '/src/actions/logs.php';
 require_once __DIR__ . '/src/actions/layouts.php';
+require_once __DIR__ . '/src/actions/aao.php';
 require_once __DIR__ . '/src/actions/system.php';
 require_once __DIR__ . '/src/actions/session_log.php';
 require_once __DIR__ . '/src/actions/admin.php';
@@ -87,6 +88,9 @@ const ACTIONS = [
     'layouts_get'            => 'action_layouts_get',
     'layouts_put'            => 'action_layouts_put',
     'layouts_delete'         => 'action_layouts_delete',
+    'aao_get'                => 'action_aao_get',
+    'aao_put'                => 'action_aao_put',
+    'aao_delete'             => 'action_aao_delete',
 ];
 
 const DISPATCHER_WRITE_ACTIONS = [
@@ -110,6 +114,8 @@ const DISPATCHER_WRITE_ACTIONS = [
     'routing_put',
     'layouts_put',
     'layouts_delete',
+    'aao_put',
+    'aao_delete',
 ];
 
 $action = $_GET['action'] ?? $_POST['action'] ?? null;
