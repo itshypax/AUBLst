@@ -14,6 +14,7 @@ require_once __DIR__ . '/../src/actions/layouts.php';
 require_once __DIR__ . '/../src/actions/system.php';
 require_once __DIR__ . '/../src/actions/session_log.php';
 require_once __DIR__ . '/../src/actions/admin.php';
+require_once __DIR__ . '/../src/monitor_redirect.php';
 
 $tests = [];
 
@@ -638,6 +639,15 @@ test_case('Adapter-API v1: Routentabelle und adapter-api.yaml stimmen überein',
     $routes = array_keys(ADAPTER_ROUTES);
     sort($routes);
     expect_same($routes, $documented);
+});
+
+test_case('Monitor-Weiterleitung schickt nur den Pfad ohne Schrägstrich', static function (): void {
+    expect_same('/monitor?wache=1', monitor_redirect_target('/monitor/?wache=1'));
+    expect_same('/sub/monitor', monitor_redirect_target('/sub/monitor/'));
+    // Zwei Schrägstriche am Anfang wären für den Browser ein fremder Host.
+    expect_same('/monitor', monitor_redirect_target('//monitor/'));
+    expect_same('/evil.com/monitor', monitor_redirect_target('/\\evil.com/monitor/'));
+    expect_same(null, monitor_redirect_target('/backend/monitor.php'));
 });
 
 $failed = 0;
