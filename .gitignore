@@ -8,3 +8,4 @@ backend/config.local.php
 # Lokale Arbeitsnotizen: Konzepte, Specs und Pläne bleiben auf dem Rechner
 docs/superpowers/
 docs/konzepte-*.md
+backend/php_errors.log
