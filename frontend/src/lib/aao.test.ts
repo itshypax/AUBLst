@@ -3,6 +3,7 @@ import {
   em4ByteLength,
   em4SafeText,
   KEYWORD_NAME_MAX_BYTES,
+  keywordNameProblem,
   loadAao,
   parseAao,
   pillsCategory,
@@ -42,6 +43,15 @@ describe('AAO', () => {
     expect(parsed?.keywords[0].escalation).toBeNull();
     expect(parsed?.keywords[0]).not.toHaveProperty('bar');
     expect(parsed?.keywords[0].units[0]).not.toHaveProperty('foo');
+  });
+  it('rejects names that pills could not tell apart', () => {
+    const kw = (id: string, name: string) => ({ id, name, category: 'fire', escalation: null, signal: true, units: [] });
+    expect(parseAao({ version: 1, keywords: [kw('a', 'B3 Brand'), kw('b', ' b3 brand ')] })).toBeNull();
+    expect(parseAao({ version: 1, keywords: [kw('a', 'B3 + RD2')] })).toBeNull();
+    expect(parseAao({ version: 1, keywords: [kw('a', 'B3+RD2'), kw('b', 'B3 Brand')] })).not.toBeNull();
+    expect(keywordNameProblem('ÄRGER', ['ärger'])).toBe('Den Namen gibt es schon.');
+    expect(keywordNameProblem('A + B', [])).toBe('Der Name darf kein " + " enthalten.');
+    expect(keywordNameProblem('B3 Brand', ['B4 Brand'])).toBeNull();
   });
   it('ships a valid default AAO within the byte limits', () => {
     expect(DEFAULT_AAO.keywords).toHaveLength(27);

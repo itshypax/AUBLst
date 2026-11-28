@@ -47,6 +47,8 @@ describe('AaoEditorModal', () => {
     expect(app.aao.keywords.at(-1)?.name).toBe('Neues Stichwort');
     expect((screen.getByLabelText('Name (im Spiel sichtbar)') as HTMLInputElement).value).toBe('Neues Stichwort');
     expect(loadAao().keywords).toHaveLength(DEFAULT_AAO.keywords.length + 1);
+    await fireEvent.click(screen.getByRole('button', { name: 'Neu' }));
+    expect(app.aao.keywords.at(-1)?.name).toBe('Neues Stichwort 2');
 
     await select('B3 Gebäudebrand');
     await fireEvent.click(screen.getByRole('button', { name: 'Kopieren' }));
@@ -54,6 +56,10 @@ describe('AaoEditorModal', () => {
     expect(copy).toBeDefined();
     expect(copy?.id).not.toBe('b3');
     expect(copy?.units).toEqual(keyword('B3 Gebäudebrand')?.units);
+    await select('B3 Gebäudebrand');
+    await fireEvent.click(screen.getByRole('button', { name: 'Kopieren' }));
+    expect(keyword('B3 Gebäudebrand (Kopie 2)')).toBeDefined();
+    await select('B3 Gebäudebrand (Kopie)');
 
     await fireEvent.click(screen.getByRole('button', { name: 'Stichwort löschen' }));
     expect(app.confirmDialog?.message).toContain('B3 Gebäudebrand (Kopie)');
@@ -77,6 +83,15 @@ describe('AaoEditorModal', () => {
     await fireEvent.input(input, { target: { value: 'Ä'.repeat(15) } });
     expect(input.getAttribute('aria-invalid')).toBe('false');
     expect(app.aao.keywords.find((k) => k.id === 'b3')?.name).toBe('Ä'.repeat(15));
+
+    await fireEvent.input(input, { target: { value: 'b4 gebäudebrand mig' } });
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Den Namen gibt es schon.')).toBeTruthy();
+    expect(app.aao.keywords.find((k) => k.id === 'b3')?.name).toBe('Ä'.repeat(15));
+
+    await fireEvent.input(input, { target: { value: 'B3 + RD2' } });
+    expect(screen.getByText('Der Name darf kein " + " enthalten.')).toBeTruthy();
+    expect(loadAao().keywords.find((k) => k.id === 'b3')?.name).toBe('Ä'.repeat(15));
   });
 
   it('edits units', async () => {

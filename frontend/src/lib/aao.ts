@@ -62,6 +62,17 @@ function parseUnit(raw: unknown): AaoUnit | null {
   return unit;
 }
 
+// Pills are stored as names joined by the separator, so names must be unique and must not contain it.
+export function keywordNameProblem(name: string, otherNames: string[]): string | null {
+  const trimmed = name.trim();
+  const key = trimmed.toLocaleLowerCase('de');
+  if (!trimmed) return 'Der Name darf nicht leer sein.';
+  if (em4ByteLength(trimmed) > KEYWORD_NAME_MAX_BYTES) return 'Der Name ist zu lang.';
+  if (trimmed.includes(PILL_SEPARATOR)) return `Der Name darf kein "${PILL_SEPARATOR}" enthalten.`;
+  if (otherNames.some((other) => other.trim().toLocaleLowerCase('de') === key)) return 'Den Namen gibt es schon.';
+  return null;
+}
+
 export function parseAao(raw: unknown): Aao | null {
   if (!isRecord(raw) || raw.version !== 1 || !Array.isArray(raw.keywords)) return null;
   const keywords: AaoKeyword[] = [];
@@ -69,7 +80,7 @@ export function parseAao(raw: unknown): Aao | null {
   for (const k of raw.keywords) {
     if (!isRecord(k) || typeof k.id !== 'string' || !k.id || ids.has(k.id) || typeof k.name !== 'string' || !Array.isArray(k.units)) return null;
     const name = k.name.trim();
-    if (!name || em4ByteLength(name) > KEYWORD_NAME_MAX_BYTES) return null;
+    if (keywordNameProblem(name, keywords.map((x) => x.name))) return null;
     const units = k.units.map(parseUnit);
     if (units.some((u) => u === null)) return null;
     ids.add(k.id);

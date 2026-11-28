@@ -17,7 +17,7 @@
     X,
   } from '../lib/fontawesome-icons';
   import { focusTrap } from '../lib/focus';
-  import { em4ByteLength, KEYWORD_NAME_MAX_BYTES, parseAao, saveAao, type Aao, type AaoKeyword, type AaoUnit } from '../lib/aao';
+  import { em4ByteLength, KEYWORD_NAME_MAX_BYTES, keywordNameProblem, parseAao, saveAao, type Aao, type AaoKeyword, type AaoUnit } from '../lib/aao';
   import { DEFAULT_AAO } from '../lib/aao-default';
   import { fetchSharedAao, shareAao } from '../lib/aao-library';
   import { typeToken, type EventCategory } from '../lib/classify';
@@ -47,7 +47,8 @@
 
   const selected = $derived(app.aao.keywords.find((k) => k.id === selectedId));
   const nameLeft = $derived(KEYWORD_NAME_MAX_BYTES - em4ByteLength(name.trim()));
-  const nameInvalid = $derived(!name.trim() || nameLeft < 0);
+  const nameProblem = $derived(keywordNameProblem(name, app.aao.keywords.filter((k) => k.id !== selectedId).map((k) => k.name)));
+  const nameInvalid = $derived(nameProblem !== null);
   const groups = $derived.by(() => {
     const q = query.trim().toLocaleLowerCase('de');
     const hits = app.aao.keywords.filter((k) => k.name.toLocaleLowerCase('de').includes(q));
@@ -103,8 +104,17 @@
     if (!nameInvalid) updateSelected({ name: value.trim() });
   }
 
+  // Counts up until the name is free, so pills can never resolve to the wrong keyword.
+  function freeName(make: (n: number) => string): string {
+    const names = app.aao.keywords.map((k) => k.name);
+    let n = 1;
+    while (keywordNameProblem(make(n), names)) n++;
+    return make(n);
+  }
+
   function create(): void {
-    const keyword: AaoKeyword = { id: newId(), name: 'Neues Stichwort', category: 'other', escalation: null, signal: true, units: [] };
+    const name = freeName((n) => (n === 1 ? 'Neues Stichwort' : `Neues Stichwort ${n}`));
+    const keyword: AaoKeyword = { id: newId(), name, category: 'other', escalation: null, signal: true, units: [] };
     commit([...app.aao.keywords, keyword]);
     query = '';
     pick(keyword.id);
@@ -112,11 +122,16 @@
 
   function duplicate(): void {
     if (!selected) return;
+    const source = selected;
     // The copy must stay a valid name, otherwise the whole AAO would fail to load next time.
-    let base = selected.name;
-    while (base && em4ByteLength(`${base.trim()} (Kopie)`) > KEYWORD_NAME_MAX_BYTES) base = base.slice(0, -1);
-    const copy: AaoKeyword = { ...$state.snapshot(selected), id: newId(), name: `${base.trim()} (Kopie)` };
-    const index = app.aao.keywords.indexOf(selected);
+    const fit = (suffix: string) => {
+      let base = source.name;
+      while (base && em4ByteLength(`${base.trim()}${suffix}`) > KEYWORD_NAME_MAX_BYTES) base = base.slice(0, -1);
+      return `${base.trim()}${suffix}`.trim();
+    };
+    const name = freeName((n) => fit(n === 1 ? ' (Kopie)' : ` (Kopie ${n})`));
+    const copy: AaoKeyword = { ...$state.snapshot(source), id: newId(), name };
+    const index = app.aao.keywords.indexOf(source);
     commit([...app.aao.keywords.slice(0, index + 1), copy, ...app.aao.keywords.slice(index + 1)]);
     pick(copy.id);
   }
@@ -348,6 +363,7 @@
                 <input id="aao-keyword-name" type="text" value={name} aria-invalid={nameInvalid} class:invalid={nameInvalid} oninput={(event) => setName(event.currentTarget.value)} />
                 <small class="remaining" class:over={nameInvalid} data-tooltip="Verbleibende Zeichen im Spiel, Umlaute zählen doppelt">{nameLeft}</small>
               </span>
+              {#if nameProblem}<small class="name-problem" role="status">{nameProblem}</small>{/if}
             </div>
             <label>
               <span>Kategorie</span>
@@ -471,6 +487,7 @@
   .name-input input { flex: 1; min-width: 0; }
   input.invalid { border-color: var(--danger); }
   .remaining { min-width: 20px; color: var(--text-dim); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .name-problem { color: var(--danger-text); font-size: 11px; }
   .remaining.over { color: var(--danger-text); font-weight: 700; }
   .check { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 7px; color: var(--text); font-size: 13px; }
   .units-title { margin: 18px 0 8px; font-size: 13px; }
