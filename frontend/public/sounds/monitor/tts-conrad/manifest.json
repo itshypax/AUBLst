@@ -91,11 +91,15 @@
     "6_RTW_B",
     "7_RTW_A",
     "7_RTW_B",
+    "2_DLK_1",
+    "3_TMF_1",
+    "4_DLK_1",
+    "4_ORGL_1",
     "Christoph_82",
     "Christoph_84",
     "0_KLB_1",
     "0_FLB_1"
   ],
   "pause_seconds": 0.5,
-  "files": 65
+  "files": 69
 }
