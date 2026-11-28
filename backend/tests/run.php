@@ -714,6 +714,10 @@ test_case('507 nur, wenn sich für das Spiel etwas ändert', static function ():
     expect_true(keyword_command_needed('B3', $fields(null, 1)), 'Entfernen erreicht die Mod');
     expect_true(keyword_command_needed(null, $fields(null, 0)), 'Ohne Signal auch ohne Stichwort');
     expect_true(!keyword_command_needed(null, $fields(null, 1)));
+    $with_text = ['keyword' => null, 'keyword_text' => 'Zufahrt Nord', 'keyword_signal' => 1, 'keyword_category' => null];
+    expect_true(keyword_command_needed(null, $with_text), 'Nur neuer Einsatztext');
+    expect_true(keyword_command_needed(null, $fields(null, 1), 'alt'), 'Gelöschter Einsatztext');
+    expect_true(!keyword_command_needed(null, $fields(null, 1), null));
 });
 
 test_case('Submod-Codes enthalten 507', static function (): void {

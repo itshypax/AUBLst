@@ -36,8 +36,9 @@ function keyword_game_fields(string $game_event_id, ?string $keyword, ?string $t
 }
 
 // Ein entferntes Stichwort und ein abgeschaltetes Signal müssen die Mod auch ohne neues Stichwort erreichen.
-function keyword_command_needed(?string $saved_keyword, array $fields): bool {
-    return $fields['keyword'] !== null || $saved_keyword !== null || (int)$fields['keyword_signal'] === 0;
+function keyword_command_needed(?string $saved_keyword, array $fields, ?string $saved_text = null): bool {
+    return $fields['keyword'] !== null || $saved_keyword !== null || $fields['keyword_text'] !== null || $saved_text !== null
+        || (int)$fields['keyword_signal'] === 0;
 }
 
 // Läuft in der Transaktion des Aufrufers.
@@ -48,17 +49,20 @@ function apply_event_keyword(PDO $pdo, array $session, array $event, array $fiel
         WHERE id = ? AND session_id = ?');
     $stmt->execute([$fields['keyword'], $fields['keyword_text'], $fields['keyword_signal'], $fields['keyword_category'], $event_id, $sid]);
 
-    if ($fields['keyword'] !== ($event['keyword'] ?? null) || $fields['keyword_text'] !== ($event['keyword_text'] ?? null)) {
+    if ($fields['keyword'] !== ($event['keyword'] ?? null)) {
         if ($fields['keyword'] === null) {
             record_event_journal($pdo, $sid, $event_id, 'dispatcher', 'keyword_cleared', 'Stichwort entfernt');
         } else {
             record_event_journal($pdo, $sid, $event_id, 'dispatcher', 'keyword_set', 'Stichwort: ' . $fields['keyword']);
         }
+    } elseif ($fields['keyword_text'] !== ($event['keyword_text'] ?? null)) {
+        $text = $fields['keyword_text'];
+        record_event_journal($pdo, $sid, $event_id, 'dispatcher', 'keyword_text_set', $text === null ? 'Einsatztext entfernt' : 'Einsatztext: ' . $text);
     }
 
     $game_event_id = trim((string)($event['game_event_id'] ?? ''));
     // Ohne Spiel-ID hat der Einsatz im Spiel noch keine Gegenseite, der Abgleich liefert sie später nicht nach.
-    if ($game_event_id === '' || !keyword_command_needed($event['keyword'] ?? null, $fields)) return;
+    if ($game_event_id === '' || !keyword_command_needed($event['keyword'] ?? null, $fields, $event['keyword_text'] ?? null)) return;
     if (!game_command_enabled($session, 507, new DateTimeImmutable('now', app_time_zone()))) return;
     insert_game_command($pdo, $sid, 507, keyword_game_fields($game_event_id, $fields['keyword'], $fields['keyword_text'], (int)$fields['keyword_signal']));
 }
