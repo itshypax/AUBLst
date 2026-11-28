@@ -21,6 +21,7 @@ require_once __DIR__ . '/src/actions/layouts.php';
 require_once __DIR__ . '/src/actions/system.php';
 require_once __DIR__ . '/src/actions/session_log.php';
 require_once __DIR__ . '/src/actions/admin.php';
+require_once __DIR__ . '/src/actions/mod_downloads.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     if (!current_cors_request_allowed()) {
@@ -79,6 +80,17 @@ const ACTIONS = [
     'admin_mods'             => 'action_admin_mods',
     'admin_sessions'         => 'action_admin_sessions',
     'admin_session_delete'   => 'action_admin_session_delete',
+    'mod_catalog'            => 'action_mod_catalog',
+    'mod_manifest'           => 'action_mod_manifest',
+    'mod_upload_start'       => 'action_mod_upload_start',
+    'mod_upload_chunk'       => 'action_mod_upload_chunk',
+    'mod_upload_complete'    => 'action_mod_upload_complete',
+    'mod_version_create'     => 'action_mod_version_create',
+    'mod_version_publish'    => 'action_mod_version_publish',
+    'admin_mod_releases'     => 'action_admin_mod_releases',
+    'admin_mod_channel_update' => 'action_admin_mod_channel_update',
+    'admin_mod_version_status' => 'action_admin_mod_version_status',
+    'admin_mod_version_delete' => 'action_admin_mod_version_delete',
     'logs'                   => 'action_logs',
     'log_acknowledge'        => 'action_log_acknowledge',
     'log_viewed'             => 'action_log_viewed',

@@ -1,0 +1,7 @@
+# dl.aublst.de: nur /<sha256> mit Signatur, alles andere gibt es nicht.
+# Braucht mod_rewrite und mod_xsendfile (Paket libapache2-mod-xsendfile).
+XSendFile On
+RewriteEngine On
+RewriteRule ^index\.php$ - [L]
+RewriteRule ^([0-9a-f]{64})$ index.php?h=$1 [QSA,L]
+RewriteRule ^ - [R=404,L]

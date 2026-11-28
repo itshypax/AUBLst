@@ -646,8 +646,8 @@ test_case('Leer-Marke für Befehle verfällt mit jedem neuen Befehl, auch nach d
 });
 
 test_case('Adapter-API v1 löst Pfade auf und liest den Sitzungscode nur aus dem Header', static function (): void {
-    expect_same(['sync', true], adapter_route('POST', '/v1/session/sync/'));
-    expect_same(['session_create', false], adapter_route('post', 'v1/sessions'));
+    expect_same(['sync', true, []], adapter_route('POST', '/v1/session/sync/'));
+    expect_same(['session_create', false, []], adapter_route('post', 'v1/sessions'));
     expect_same([405, 'Methode nicht erlaubt'], adapter_route('GET', '/v1/session/sync'));
     expect_same(404, adapter_route('POST', '/v1/session/../sync')[0]);
     expect_same('ab12', bearer_token('Bearer AB12'));
@@ -657,12 +657,223 @@ test_case('Adapter-API v1 löst Pfade auf und liest den Sitzungscode nur aus dem
 
 test_case('Adapter-API v1: Routentabelle und adapter-api.yaml stimmen überein', static function (): void {
     $yaml = (string)file_get_contents(__DIR__ . '/../adapter-api.yaml');
-    preg_match_all('/^  (\/v1\/\S+):\R    (get|post):/m', $yaml, $m, PREG_SET_ORDER);
+    preg_match_all('/^  (\/v1\/\S+):\R    (get|post|put):/m', $yaml, $m, PREG_SET_ORDER);
     $documented = array_map(static fn(array $r): string => strtoupper($r[2]) . ' ' . $r[1], $m);
     sort($documented);
     $routes = array_keys(ADAPTER_ROUTES);
     sort($routes);
     expect_same($routes, $documented);
+});
+
+test_case('Adapter-API v1: Mod-Routen lesen Platzhalter aus dem Pfad', static function (): void {
+    expect_same(
+        ['mod_manifest', false, ['mod_id' => 'AUBMP_Hypax_Submod', 'version' => '0.2.0']],
+        adapter_route('POST', '/v1/mods/AUBMP_Hypax_Submod/versions/0.2.0/manifest')
+    );
+    $sha = str_repeat('a', 64);
+    expect_same(['mod_upload_chunk', false, ['sha256' => $sha, 'chunk' => '3']], adapter_route('PUT', "/v1/uploads/$sha/3"));
+    expect_same(['mod_upload_complete', false, ['sha256' => $sha]], adapter_route('POST', "/v1/uploads/$sha/complete"));
+    expect_same(['mod_catalog', false, []], adapter_route('POST', '/v1/mods/catalog'));
+    expect_same([405, 'Methode nicht erlaubt'], adapter_route('GET', "/v1/uploads/$sha/3"));
+    expect_same(404, adapter_route('POST', '/v1/mods/x/versions/../manifest')[0]);
+    expect_same(404, adapter_route('POST', '/v1/mods/a%2Fb/versions/1/manifest')[0]);
+});
+
+test_case('Mod-Download: Pfade aus dem Manifest bleiben im Mod-Ordner', static function (): void {
+    foreach (['Save/a.sav', 'Units/Fahrzeuge/RTW.e4p', 'Ä Ö/ß.txt', '4_LST/AUBMP.cfg'] as $ok) {
+        expect_true(mod_path_valid($ok), "$ok sollte gültig sein");
+    }
+    foreach (['', '/abs', 'C:/x', 'C:x', '../x', 'a/../b', 'a/./b', 'a//b', 'a\\b', 'a/b/', 'name.', 'name ', 'nul', 'Con.txt', "a\x01b"] as $bad) {
+        expect_true(!mod_path_valid($bad), var_export($bad, true) . ' sollte ungültig sein');
+    }
+    expect_true(mod_pattern_valid('Save/**'));
+    expect_true(mod_pattern_valid('4_LST/*.cfg'));
+    expect_true(!mod_pattern_valid('../*'));
+});
+
+function mod_test_manifest(): array {
+    $a = str_repeat('a', 64);
+    $b = str_repeat('b', 64);
+    return [
+        'folder' => 'AUBMP Hypax Submod',
+        'base' => ['folder' => 'AUBMP', 'label' => '2.1', 'files' => [['path' => 'Maps/alt.e4m', 'size' => 5, 'sha256' => $a]]],
+        'files' => [
+            ['path' => 'Maps/neu.e4m', 'size' => 5, 'sha256' => $a, 'origin' => 'base'],
+            ['path' => 'Units/RTW.e4p', 'size' => 7, 'sha256' => $b, 'origin' => 'mod'],
+            ['path' => 'Units/RTW2.e4p', 'size' => 7, 'sha256' => $b, 'origin' => 'mod'],
+        ],
+        'keep' => ['Save/**', '4_LST/*.cfg'],
+    ];
+}
+
+function expect_manifest_error(array $manifest, string $part): void {
+    try {
+        mod_normalize_manifest($manifest);
+    } catch (ModRequestError $e) {
+        expect_same(422, $e->status);
+        expect_true(str_contains($e->getMessage(), $part), "Fehlertext ohne \"$part\": {$e->getMessage()}");
+        return;
+    }
+    throw new RuntimeException("Manifest hätte abgelehnt werden müssen ($part)");
+}
+
+test_case('Mod-Download: ein fehlerhafter Eintrag lehnt die ganze Version ab', static function (): void {
+    $manifest = mod_normalize_manifest(mod_test_manifest());
+    expect_same(3, count($manifest['files']));
+    expect_same([str_repeat('b', 64) => 7], mod_manifest_mod_hashes($manifest), 'Gleiche Dateien zählen einmal');
+
+    $bad = mod_test_manifest();
+    $bad['files'][1]['path'] = '../../Em4.exe';
+    expect_manifest_error($bad, 'Ungültiger Pfad');
+
+    $bad = mod_test_manifest();
+    $bad['files'][2]['path'] = 'units/rtw.E4P';
+    expect_manifest_error($bad, 'Doppelter Pfad');
+
+    $bad = mod_test_manifest();
+    $bad['files'][0]['sha256'] = str_repeat('c', 64);
+    expect_manifest_error($bad, 'aus der Basis');
+
+    $bad = mod_test_manifest();
+    $bad['folder'] = 'aubmp';
+    expect_manifest_error($bad, 'nicht gleich');
+
+    $bad = mod_test_manifest();
+    $bad['files'][1]['size'] = '7';
+    expect_manifest_error($bad, 'SHA-256 fehlt');
+});
+
+test_case('Mod-Download: signierte Links laufen ab und lassen sich nicht umschreiben', static function (): void {
+    $sha = str_repeat('d', 64);
+    $url = mod_link_url('https://dl.example', $sha, 2000, 'geheim');
+    expect_true(str_starts_with($url, "https://dl.example/$sha?e=2000&s="));
+    parse_str((string)parse_url($url, PHP_URL_QUERY), $q);
+    expect_true(mod_link_valid($sha, $q['e'], $q['s'], 'geheim', 1999));
+    expect_true(!mod_link_valid($sha, $q['e'], $q['s'], 'geheim', 2001), 'abgelaufen');
+    expect_true(!mod_link_valid($sha, '3000', $q['s'], 'geheim', 1999), 'Ablauf verlängert');
+    expect_true(!mod_link_valid(str_repeat('e', 64), $q['e'], $q['s'], 'geheim', 1999), 'andere Datei');
+    expect_true(!mod_link_valid($sha, $q['e'], $q['s'], '', 1999), 'ohne Schlüssel nie gültig');
+
+    $manifest = mod_manifest_with_links(mod_normalize_manifest(mod_test_manifest()), 'https://dl.example', 'geheim', 1000);
+    expect_same(1000 + MOD_LINK_SECONDS, $manifest['links_expire_at']);
+    expect_true(!isset($manifest['files'][0]['url']), 'Basisdateien kommen aus dem lokalen AUBMP');
+    expect_true(str_contains($manifest['files'][1]['url'], str_repeat('b', 64)));
+});
+
+test_case('Mod-Download: Zugangscodes und Stücke', static function (): void {
+    $code = mod_generate_code();
+    expect_true((bool)preg_match('/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/', $code), $code);
+    expect_same(mod_code_hash($code), mod_code_hash(strtolower(str_replace('-', ' ', $code))));
+    expect_same(0, mod_chunk_count(0));
+    expect_same(1, mod_chunk_count(MOD_CHUNK_BYTES));
+    expect_same(2, mod_chunk_count(MOD_CHUNK_BYTES + 1));
+    expect_same(1, mod_chunk_length(MOD_CHUNK_BYTES + 1, 1));
+    expect_same([0, 2, 3], mod_received_list('3,,0,2,3'));
+});
+
+function mod_test_store(): string {
+    $dir = sys_get_temp_dir() . '/aublst-mods-' . bin2hex(random_bytes(4));
+    mkdir($dir);
+    return $dir;
+}
+
+function mod_test_remove(string $dir): void {
+    $items = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+    foreach ($items as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+    rmdir($dir);
+}
+
+test_case('Mod-Download: Stücke werden zusammengesetzt und gegen SHA-256 geprüft', static function (): void {
+    $store = mod_test_store();
+    try {
+        $data = 'abcdefghij';
+        $sha = hash('sha256', $data);
+        mkdir(mod_upload_dir($store, $sha), 0775, true);
+        foreach (str_split($data, 4) as $i => $part) file_put_contents(mod_upload_dir($store, $sha) . "/$i", $part);
+        expect_true(mod_assemble_upload($store, $sha, 10, 4));
+        expect_same($data, file_get_contents(mod_store_path($store, $sha)));
+
+        $wrong = str_repeat('f', 64);
+        mkdir(mod_upload_dir($store, $wrong), 0775, true);
+        foreach (str_split($data, 4) as $i => $part) file_put_contents(mod_upload_dir($store, $wrong) . "/$i", $part);
+        expect_true(!mod_assemble_upload($store, $wrong, 10, 4));
+        expect_true(!is_file(mod_store_path($store, $wrong)), 'Eine falsche Datei kommt nicht in den Speicher');
+        expect_same([], glob(dirname(mod_store_path($store, $wrong)) . '/*.tmp'));
+    } finally {
+        mod_test_remove($store);
+    }
+});
+
+function mod_test_db(): PDO {
+    $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $pdo->exec('CREATE TABLE mods (mod_id TEXT PRIMARY KEY, name TEXT)');
+    $pdo->exec('CREATE TABLE mod_channels (id INTEGER PRIMARY KEY, mod_id TEXT, name TEXT, is_public INT, code_hash TEXT)');
+    $pdo->exec('CREATE TABLE mod_versions (id INTEGER PRIMARY KEY, channel_id INT, mod_id TEXT, version TEXT, folder TEXT, base_folder TEXT, base_label TEXT,
+        notes TEXT, manifest BLOB, mod_hashes TEXT, file_count INT, total_bytes INT, download_bytes INT, status TEXT, created_at TEXT, published_at TEXT)');
+    $pdo->exec('CREATE TABLE mod_files (sha256 TEXT PRIMARY KEY, size INT, created_at TEXT)');
+    $pdo->exec('CREATE TABLE mod_uploads (sha256 TEXT PRIMARY KEY, size INT, chunk_size INT, received TEXT, created_at TEXT, updated_at TEXT)');
+    $pdo->exec("INSERT INTO mods VALUES ('SUB', 'Hypax Submod')");
+    $pdo->prepare("INSERT INTO mod_channels VALUES (1, 'SUB', 'Stabil', 1, NULL), (2, 'SUB', 'Test', 0, ?), (3, 'SUB', 'Leer', 0, NULL)")
+        ->execute([mod_code_hash('ABCD-EFGH-JKLM')]);
+    $version = $pdo->prepare("INSERT INTO mod_versions (channel_id, mod_id, version, folder, base_folder, base_label, notes, manifest, mod_hashes, file_count, total_bytes, download_bytes, status, published_at)
+        VALUES (?, 'SUB', ?, 'Sub', 'AUBMP', '2.1', ?, '', ?, 1, 10, 5, ?, ?)");
+    $version->execute([1, '1.0', 'alt', str_repeat('1', 64), 'published', '2026-11-01 10:00:00']);
+    $version->execute([1, '1.1', 'neu', str_repeat('2', 64), 'published', '2026-11-20 10:00:00']);
+    $version->execute([1, '1.2', 'Entwurf', str_repeat('3', 64), 'draft', null]);
+    $version->execute([2, '1.3-test', 'Test', str_repeat('4', 64), 'published', '2026-11-25 10:00:00']);
+    $version->execute([2, '1.4-test', 'zurückgezogen', '', 'withdrawn', '2026-11-26 10:00:00']);
+    return $pdo;
+}
+
+test_case('Mod-Download: Katalog zeigt private Kanäle nur mit Code', static function (): void {
+    $pdo = mod_test_db();
+    $public = mod_catalog($pdo, []);
+    expect_same(1, count($public['mods']));
+    expect_same('Hypax Submod', $public['mods'][0]['name']);
+    expect_same(['Stabil'], array_column($public['mods'][0]['channels'], 'name'));
+    expect_same('1.1', $public['mods'][0]['channels'][0]['version']['version'], 'Neueste veröffentlichte, kein Entwurf');
+    expect_same('AUBMP', $public['mods'][0]['channels'][0]['version']['base_folder']);
+
+    $with_code = mod_catalog($pdo, ['abcd efgh jklm', 'FALSCH']);
+    expect_same(['Stabil', 'Test'], array_column($with_code['mods'][0]['channels'], 'name'));
+    expect_same('1.3-test', $with_code['mods'][0]['channels'][1]['version']['version'], 'Zurückgezogenes bleibt weg');
+    expect_same(['FALSCH'], $with_code['unknown_codes']);
+
+    expect_true(mod_published_version($pdo, 'SUB', '1.1', null) !== null);
+    expect_same(null, mod_published_version($pdo, 'SUB', '1.2', null), 'Entwurf');
+    expect_same(null, mod_published_version($pdo, 'SUB', '1.3-test', null), 'privat ohne Code');
+    expect_same(null, mod_published_version($pdo, 'SUB', '1.3-test', 'FALSCH'));
+    expect_true(mod_published_version($pdo, 'SUB', '1.3-test', 'ABCD-EFGH-JKLM') !== null);
+});
+
+test_case('Mod-Download: cleanup löscht nur Dateien ohne Version und alte Uploads', static function (): void {
+    $pdo = mod_test_db();
+    $store = mod_test_store();
+    try {
+        $now = new DateTimeImmutable('2026-11-29 12:00:00', app_time_zone());
+        $old = $now->modify('-2 days')->format('Y-m-d H:i:s');
+        $fresh = $now->modify('-1 hour')->format('Y-m-d H:i:s');
+        $files = ['1' => $old, '4' => $old, '9' => $old, '8' => $fresh];
+        foreach ($files as $digit => $created) {
+            $sha = str_repeat((string)$digit, 64);
+            mkdir(dirname(mod_store_path($store, $sha)), 0775, true);
+            file_put_contents(mod_store_path($store, $sha), 'x');
+            $pdo->prepare('INSERT INTO mod_files VALUES (?, 1, ?)')->execute([$sha, $created]);
+        }
+        $stale = str_repeat('7', 64);
+        mkdir(mod_upload_dir($store, $stale), 0775, true);
+        file_put_contents(mod_upload_dir($store, $stale) . '/0', 'x');
+        $pdo->prepare("INSERT INTO mod_uploads VALUES (?, 1, 4, '0', ?, ?)")->execute([$stale, $old, $now->modify('-8 days')->format('Y-m-d H:i:s')]);
+
+        expect_same(1, cleanup_mod_store($pdo, $store, $now), 'Nur 999… hat keine Version und ist alt genug');
+        expect_true(!is_file(mod_store_path($store, str_repeat('9', 64))));
+        expect_true(is_file(mod_store_path($store, str_repeat('1', 64))));
+        expect_true(is_file(mod_store_path($store, str_repeat('8', 64))), 'Frisch hochgeladen, Version kommt noch');
+        expect_same(0, (int)$pdo->query('SELECT COUNT(*) FROM mod_uploads')->fetchColumn());
+        expect_true(!is_dir(mod_upload_dir($store, $stale)));
+    } finally {
+        mod_test_remove($store);
+    }
 });
 
 test_case('Monitor-Weiterleitung schickt nur den Pfad ohne Schrägstrich', static function (): void {

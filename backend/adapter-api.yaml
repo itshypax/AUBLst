@@ -17,7 +17,41 @@ components:
       type: http
       scheme: bearer
       description: Sitzungscode aus `POST /v1/sessions`
+    operator:
+      type: apiKey
+      in: header
+      name: X-Operator-Key
+      description: OPERATOR_KEY des Servers, nur für `AUBLstHub.exe --publish`
   schemas:
+    ModFile:
+      type: object
+      required: [path, size, sha256]
+      properties:
+        path:
+          type: string
+          description: Relativ zum Mod-Ordner, mit "/", ohne "..", ohne Laufwerk.
+        size: { type: integer }
+        sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+        origin:
+          type: string
+          enum: [base, mod]
+          description: base kopiert der Hub aus dem lokalen AUBMP (gleicher SHA-256), mod lädt er herunter.
+    ModManifest:
+      type: object
+      required: [folder, base, files]
+      properties:
+        folder: { type: string, description: Name des Mod-Ordners unter Mods/ }
+        base:
+          type: object
+          properties:
+            folder: { type: string, example: AUBMP }
+            label: { type: string, description: AUBMP-Version, gegen die gebaut wurde }
+            files: { type: array, items: { $ref: "#/components/schemas/ModFile" } }
+        files: { type: array, items: { $ref: "#/components/schemas/ModFile" } }
+        keep:
+          type: array
+          description: Muster wie Save/** oder 4_LST/*.cfg. Diese Dateien setzt der Hub nur ein, wenn sie fehlen.
+          items: { type: string }
     Error:
       type: object
       properties:
@@ -150,3 +184,203 @@ paths:
       responses:
         "200": { description: Gespeichert }
         "401": { $ref: "#/components/responses/Error" }
+  /v1/mods/catalog:
+    post:
+      summary: Mods und Kanäle für den Hub
+      description: |
+        Öffentliche Kanäle und die privaten, deren Zugangscode mitkommt, je mit
+        der neuesten veröffentlichten Version. Kanäle ohne Version fehlen.
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                codes: { type: array, maxItems: 20, items: { type: string } }
+      responses:
+        "200":
+          description: Katalog
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mods:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        mod_id: { type: string }
+                        name: { type: string }
+                        channels:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              name: { type: string }
+                              public: { type: boolean }
+                              version:
+                                type: object
+                                properties:
+                                  version: { type: string }
+                                  folder: { type: string }
+                                  base_folder: { type: string }
+                                  base_label: { type: string }
+                                  notes: { type: string }
+                                  published_at: { type: string }
+                                  file_count: { type: integer }
+                                  total_bytes: { type: integer }
+                                  download_bytes: { type: integer }
+                  unknown_codes:
+                    type: array
+                    description: Mitgeschickte Codes, die zu keinem Kanal passen
+                    items: { type: string }
+  /v1/mods/{mod_id}/versions/{version}/manifest:
+    post:
+      summary: Zielmanifest einer veröffentlichten Version
+      description: |
+        Jede Datei mit Herkunft mod trägt einen signierten Link auf dl.aublst.de,
+        gültig bis links_expire_at. Bei privaten Kanälen gehört der Code in den Body.
+      security: []
+      parameters:
+        - { name: mod_id, in: path, required: true, schema: { type: string } }
+        - { name: version, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code: { type: string }
+      responses:
+        "200":
+          description: Manifest
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ModManifest"
+                  - type: object
+                    properties:
+                      mod_id: { type: string }
+                      version: { type: string }
+                      channel: { type: string }
+                      notes: { type: string }
+                      published_at: { type: string }
+                      links_expire_at: { type: integer }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/uploads:
+    post:
+      summary: Hashliste abgleichen und Uploads beginnen
+      description: |
+        Antwortet mit den Dateien, die dem Server fehlen, und den Stücken, die
+        von einem abgebrochenen Upload schon da sind.
+      security:
+        - operator: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      sha256: { type: string }
+                      size: { type: integer }
+      responses:
+        "200":
+          description: Fehlende Dateien
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  chunk_size: { type: integer, example: 52428800 }
+                  missing:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        sha256: { type: string }
+                        size: { type: integer }
+                        received: { type: array, items: { type: integer } }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/uploads/{sha256}/{chunk}:
+    put:
+      summary: Ein Stück hochladen
+      description: Rohe Bytes, jedes Stück chunk_size lang, nur das letzte kürzer.
+      security:
+        - operator: []
+      parameters:
+        - { name: sha256, in: path, required: true, schema: { type: string } }
+        - { name: chunk, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Empfangen
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  received: { type: array, items: { type: integer } }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/uploads/{sha256}/complete:
+    post:
+      summary: Upload abschließen
+      description: Setzt die Stücke zusammen und prüft Größe und SHA-256. Passt es nicht, ist der Upload verworfen.
+      security:
+        - operator: []
+      parameters:
+        - { name: sha256, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Datei liegt im Speicher }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/mods/{mod_id}/versions:
+    post:
+      summary: Version als Entwurf anlegen
+      description: |
+        Alle Dateien mit Herkunft mod müssen schon hochgeladen sein. Ein Entwurf
+        derselben Nummer wird ersetzt. Ein neuer Kanal ist privat und ohne Code.
+      security:
+        - operator: []
+      parameters:
+        - { name: mod_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channel, version, manifest]
+              properties:
+                channel: { type: string, example: Test }
+                version: { type: string, example: 0.2.0 }
+                notes: { type: string }
+                manifest: { $ref: "#/components/schemas/ModManifest" }
+      responses:
+        "200": { description: Entwurf angelegt }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/mods/{mod_id}/versions/{version}/publish:
+    post:
+      summary: Version veröffentlichen
+      security:
+        - operator: []
+      parameters:
+        - { name: mod_id, in: path, required: true, schema: { type: string } }
+        - { name: version, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Veröffentlicht }
+        "404": { $ref: "#/components/responses/Error" }

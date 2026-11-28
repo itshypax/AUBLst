@@ -8,10 +8,12 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/src/http.php';
 require_once __DIR__ . '/src/adapter_api.php';
 
-[$action, $needsToken] = adapter_route((string)$_SERVER['REQUEST_METHOD'], (string)($_SERVER['PATH_INFO'] ?? '/'));
+$route = adapter_route((string)$_SERVER['REQUEST_METHOD'], (string)($_SERVER['PATH_INFO'] ?? '/'));
+[$action, $needsToken] = $route;
 if (is_int($action)) {
     respond_json($action, ['error' => $needsToken]);
 }
+foreach ($route[2] as $name => $value) $_GET[$name] = $value;
 if ($needsToken) {
     $token = bearer_token(request_authorization_header());
     if ($token === null) {

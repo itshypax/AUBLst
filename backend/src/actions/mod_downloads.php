@@ -1,0 +1,628 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../mod_link.php';
+
+// Mod-Download für den AUBLst Hub. Eine Version besteht aus dem Zielmanifest
+// (alle Dateien des Mod-Ordners mit Herkunft "base" oder "mod"), der Hashliste
+// des AUBMP, gegen das gebaut wurde, und den Versionshinweisen. Auf dem Server
+// liegen nur die Dateien mit Herkunft "mod", inhaltsadressiert unter ihrem
+// SHA-256. Hochgeladen wird mit AUBLstHub.exe --publish und Betreiberschlüssel.
+
+const MOD_CHUNK_BYTES = 50 * 1024 * 1024;
+const MOD_LINK_SECONDS = 2 * 3600;
+const MOD_MAX_FILES = 50000;
+const MOD_MAX_FILE_BYTES = 4 * 1024 * 1024 * 1024;
+const MOD_MAX_CODES = 20;
+const MOD_UPLOAD_KEEP_SECONDS = 7 * 86400;
+// Frisch hochgeladene Dateien gehören erst mit dem Anlegen der Version zu ihr.
+const MOD_FILE_GRACE_SECONDS = 86400;
+
+final class ModRequestError extends RuntimeException {
+    public function __construct(public readonly int $status, string $message) {
+        parent::__construct($message);
+    }
+}
+
+// ---------------------------------------------------------------- Prüfungen
+
+// Nur relative Pfade mit "/", ohne "..", ohne Laufwerk und ohne Namen, die
+// Windows anders anlegt als verlangt (Punkt oder Leerzeichen am Ende, CON, NUL).
+function mod_path_valid(string $path): bool {
+    if ($path === '' || strlen($path) > 400 || !preg_match('//u', $path)) return false;
+    if (preg_match('#[\\\\:*?"<>|\x00-\x1f]#', $path)) return false;
+    foreach (explode('/', $path) as $part) {
+        if ($part === '' || $part === '.' || $part === '..' || rtrim($part, ' .') !== $part) return false;
+        if (preg_match('/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i', $part)) return false;
+    }
+    return true;
+}
+
+// Muster wie Save/** oder 4_LST/*.cfg: Pfadregeln wie oben, "*" erlaubt.
+function mod_pattern_valid(string $pattern): bool {
+    return mod_path_valid(str_replace('*', 'x', $pattern));
+}
+
+function mod_id_valid(string $mod_id): bool {
+    return (bool)preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/', $mod_id);
+}
+
+function mod_version_valid(string $version): bool {
+    return (bool)preg_match('/^[0-9A-Za-z][0-9A-Za-z._-]{0,31}$/', $version);
+}
+
+function mod_channel_name_valid(string $name): bool {
+    return (bool)preg_match('/^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,39}$/u', $name);
+}
+
+function mod_sha_valid(mixed $sha): bool {
+    return is_string($sha) && (bool)preg_match('/^[0-9a-f]{64}$/', $sha);
+}
+
+function mod_size_valid(mixed $size): bool {
+    return is_int($size) && $size >= 0 && $size <= MOD_MAX_FILE_BYTES;
+}
+
+// Prüft das Manifest aus --publish und gibt es in fester Form zurück. Wirft
+// ModRequestError mit dem ersten Fehler, die Version wird dann ganz abgelehnt.
+function mod_normalize_manifest(array $input): array {
+    $fail = static function (string $message): never {
+        throw new ModRequestError(422, $message);
+    };
+    $folder = (string)($input['folder'] ?? '');
+    if (!mod_path_valid($folder) || str_contains($folder, '/')) $fail('Der Mod-Ordner ist kein gültiger Ordnername.');
+    $base = is_array($input['base'] ?? null) ? $input['base'] : [];
+    $base_folder = (string)($base['folder'] ?? '');
+    if (!mod_path_valid($base_folder) || str_contains($base_folder, '/')) $fail('Der Basis-Ordner ist kein gültiger Ordnername.');
+    if (mb_strtolower($base_folder) === mb_strtolower($folder)) $fail('Mod-Ordner und Basis-Ordner dürfen nicht gleich sein.');
+    $base_label = trim((string)($base['label'] ?? ''));
+    if ($base_label === '' || mb_strlen($base_label) > 60) $fail('Die AUBMP-Version fehlt oder ist zu lang.');
+
+    $base_files = mod_normalize_file_list($base['files'] ?? null, false, 'Basis');
+    $base_hashes = array_fill_keys(array_column($base_files, 'sha256'), true);
+    $files = mod_normalize_file_list($input['files'] ?? null, true, 'Mod');
+    foreach ($files as $file) {
+        if ($file['origin'] === 'base' && !isset($base_hashes[$file['sha256']])) {
+            $fail("{$file['path']} soll aus der Basis kommen, die Basis hat diese Datei aber nicht.");
+        }
+    }
+
+    $keep = [];
+    foreach ((array)($input['keep'] ?? []) as $pattern) {
+        if (!is_string($pattern) || !mod_pattern_valid($pattern)) $fail('Ein Eintrag in keep ist kein gültiges Muster.');
+        $keep[] = $pattern;
+    }
+
+    return [
+        'folder' => $folder,
+        'base' => ['folder' => $base_folder, 'label' => $base_label, 'files' => $base_files],
+        'files' => $files,
+        'keep' => array_values(array_unique($keep)),
+    ];
+}
+
+function mod_normalize_file_list(mixed $list, bool $with_origin, string $label): array {
+    if (!is_array($list) || !array_is_list($list)) throw new ModRequestError(422, "Die Dateiliste ($label) fehlt.");
+    if (count($list) > MOD_MAX_FILES) throw new ModRequestError(422, "Die Dateiliste ($label) ist zu lang.");
+    $seen = [];
+    $files = [];
+    foreach ($list as $entry) {
+        $path = is_array($entry) ? (string)($entry['path'] ?? '') : '';
+        if (!mod_path_valid($path)) throw new ModRequestError(422, "Ungültiger Pfad in der Dateiliste ($label): " . mb_substr($path, 0, 120));
+        // Windows unterscheidet Groß- und Kleinschreibung nicht.
+        $folded = mb_strtolower($path);
+        if (isset($seen[$folded])) throw new ModRequestError(422, "Doppelter Pfad in der Dateiliste ($label): $path");
+        $seen[$folded] = true;
+        if (!mod_sha_valid($entry['sha256'] ?? null) || !mod_size_valid($entry['size'] ?? null)) {
+            throw new ModRequestError(422, "Größe oder SHA-256 fehlt bei $path.");
+        }
+        $file = ['path' => $path, 'size' => $entry['size'], 'sha256' => $entry['sha256']];
+        if ($with_origin) {
+            $origin = $entry['origin'] ?? '';
+            if ($origin !== 'base' && $origin !== 'mod') throw new ModRequestError(422, "Unbekannte Herkunft bei $path.");
+            $file['origin'] = $origin;
+        }
+        $files[] = $file;
+    }
+    return $files;
+}
+
+// Hashes der Dateien, die vom Server kommen, je einmal.
+function mod_manifest_mod_hashes(array $manifest): array {
+    $hashes = [];
+    foreach ($manifest['files'] as $file) {
+        if ($file['origin'] === 'mod') $hashes[$file['sha256']] = $file['size'];
+    }
+    return $hashes;
+}
+
+// Das Manifest für den Hub: jede Mod-Datei mit signiertem Link.
+function mod_manifest_with_links(array $manifest, string $base_url, string $key, int $now): array {
+    $expires = $now + MOD_LINK_SECONDS;
+    foreach ($manifest['files'] as &$file) {
+        if ($file['origin'] === 'mod') $file['url'] = mod_link_url($base_url, $file['sha256'], $expires, $key);
+    }
+    unset($file);
+    $manifest['links_expire_at'] = $expires;
+    return $manifest;
+}
+
+// Zugangscodes sind zufällig und lang genug, dass ein schneller Hash reicht.
+// Groß- und Kleinschreibung, Leerzeichen und Bindestriche zählen nicht.
+function mod_code_hash(string $code): string {
+    return hash('sha256', strtoupper(preg_replace('/[\s-]+/', '', $code)));
+}
+
+function mod_generate_code(): string {
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    $code = '';
+    for ($i = 0; $i < 12; $i++) $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+    return implode('-', str_split($code, 4));
+}
+
+function mod_chunk_count(int $size, int $chunk_bytes = MOD_CHUNK_BYTES): int {
+    return intdiv($size + $chunk_bytes - 1, $chunk_bytes);
+}
+
+function mod_chunk_length(int $size, int $index, int $chunk_bytes = MOD_CHUNK_BYTES): int {
+    return min($chunk_bytes, $size - $index * $chunk_bytes);
+}
+
+function mod_received_list(string $received): array {
+    $list = array_map('intval', array_filter(explode(',', $received), 'strlen'));
+    sort($list);
+    return array_values(array_unique($list));
+}
+
+// ---------------------------------------------------------------- Speicher
+
+function mod_store_dir(): string {
+    if (MOD_STORE_DIR === '') throw new ModRequestError(503, 'Der Mod-Download ist auf diesem Server nicht eingerichtet (MOD_STORE_DIR fehlt).');
+    return MOD_STORE_DIR;
+}
+
+function mod_upload_dir(string $store, string $sha256): string {
+    return $store . '/.uploads/' . $sha256;
+}
+
+function mod_ensure_dir(string $dir): void {
+    if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+        throw new RuntimeException("Ordner $dir lässt sich nicht anlegen");
+    }
+}
+
+function mod_remove_dir(string $dir): void {
+    if (!is_dir($dir)) return;
+    foreach (scandir($dir) ?: [] as $entry) {
+        if ($entry !== '.' && $entry !== '..') @unlink($dir . '/' . $entry);
+    }
+    @rmdir($dir);
+}
+
+// Setzt die Stücke zusammen und prüft Größe und SHA-256, bevor die Datei in
+// den Speicher kommt. Liefert false, wenn etwas nicht passt.
+function mod_assemble_upload(string $store, string $sha256, int $size, int $chunk_bytes = MOD_CHUNK_BYTES): bool {
+    $target = mod_store_path($store, $sha256);
+    mod_ensure_dir(dirname($target));
+    $temp = $target . '.' . bin2hex(random_bytes(4)) . '.tmp';
+    $out = fopen($temp, 'wb');
+    $hash = hash_init('sha256');
+    $written = 0;
+    try {
+        for ($i = 0, $n = mod_chunk_count($size, $chunk_bytes); $i < $n; $i++) {
+            $in = @fopen(mod_upload_dir($store, $sha256) . '/' . $i, 'rb');
+            if ($in === false) return false;
+            while (!feof($in)) {
+                $data = (string)fread($in, 1024 * 1024);
+                hash_update($hash, $data);
+                $written += fwrite($out, $data);
+            }
+            fclose($in);
+        }
+        fclose($out);
+        $out = null;
+        if ($written !== $size || !hash_equals($sha256, hash_final($hash))) return false;
+        return rename($temp, $target);
+    } finally {
+        if ($out) fclose($out);
+        if (is_file($temp)) @unlink($temp);
+    }
+}
+
+// ---------------------------------------------------------------- Datenbank
+
+function mod_file_known(PDO $pdo, string $store, string $sha256): bool {
+    $stmt = $pdo->prepare('SELECT 1 FROM mod_files WHERE sha256 = ?');
+    $stmt->execute([$sha256]);
+    return (bool)$stmt->fetchColumn() && is_file(mod_store_path($store, $sha256));
+}
+
+function mod_missing_files(PDO $pdo, array $hashes): array {
+    $missing = [];
+    foreach (array_chunk(array_keys($hashes), 500) as $chunk) {
+        $stmt = $pdo->prepare('SELECT sha256 FROM mod_files WHERE sha256 IN (' . implode(',', array_fill(0, count($chunk), '?')) . ')');
+        $stmt->execute($chunk);
+        $known = array_fill_keys($stmt->fetchAll(PDO::FETCH_COLUMN), true);
+        foreach ($chunk as $sha) {
+            if (!isset($known[$sha])) $missing[] = $sha;
+        }
+    }
+    return $missing;
+}
+
+function mod_channel_for(PDO $pdo, string $mod_id, string $name): array {
+    $stmt = $pdo->prepare('SELECT * FROM mod_channels WHERE mod_id = ? AND name = ?');
+    $stmt->execute([$mod_id, $name]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row) return $row;
+    // Neue Kanäle sind privat und ohne Code, bis die Zentrale sie freigibt.
+    $pdo->prepare('INSERT INTO mod_channels (mod_id, name, is_public) VALUES (?, ?, 0)')->execute([$mod_id, $name]);
+    $stmt->execute([$mod_id, $name]);
+    return $stmt->fetch(PDO::FETCH_ASSOC);
+}
+
+// Kanäle, die ein Hub sehen darf: alle öffentlichen und die privaten mit
+// passendem Code, jeweils mit der neuesten veröffentlichten Version.
+function mod_catalog(PDO $pdo, array $codes): array {
+    $hashes = array_values(array_unique(array_map('mod_code_hash', $codes)));
+    $where = 'c.is_public = 1';
+    if ($hashes) $where .= ' OR c.code_hash IN (' . implode(',', array_fill(0, count($hashes), '?')) . ')';
+    $stmt = $pdo->prepare("SELECT c.id, c.mod_id, c.name, c.is_public, c.code_hash, m.name AS mod_name
+        FROM mod_channels c LEFT JOIN mods m ON m.mod_id = c.mod_id
+        WHERE $where ORDER BY c.mod_id, c.is_public DESC, c.name");
+    $stmt->execute($hashes);
+    $latest = $pdo->prepare("SELECT version, folder, base_folder, base_label, notes, published_at, file_count, total_bytes, download_bytes
+        FROM mod_versions WHERE channel_id = ? AND status = 'published'
+        ORDER BY published_at DESC, id DESC LIMIT 1");
+
+    $mods = [];
+    $matched = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $channel) {
+        if ($channel['code_hash'] !== null) $matched[$channel['code_hash']] = true;
+        $latest->execute([$channel['id']]);
+        $version = $latest->fetch(PDO::FETCH_ASSOC);
+        if (!$version) continue;
+        $mod_id = (string)$channel['mod_id'];
+        $mods[$mod_id] ??= ['mod_id' => $mod_id, 'name' => (string)($channel['mod_name'] ?: $mod_id), 'channels' => []];
+        $mods[$mod_id]['channels'][] = [
+            'name' => (string)$channel['name'],
+            'public' => (bool)$channel['is_public'],
+            'version' => [
+                'version' => (string)$version['version'],
+                'folder' => (string)$version['folder'],
+                'base_folder' => (string)$version['base_folder'],
+                'base_label' => (string)$version['base_label'],
+                'notes' => (string)$version['notes'],
+                'published_at' => (string)$version['published_at'],
+                'file_count' => (int)$version['file_count'],
+                'total_bytes' => (int)$version['total_bytes'],
+                'download_bytes' => (int)$version['download_bytes'],
+            ],
+        ];
+    }
+    $unknown = array_values(array_filter($codes, static fn(string $code): bool => !isset($matched[mod_code_hash($code)])));
+    return ['mods' => array_values($mods), 'unknown_codes' => $unknown];
+}
+
+function mod_published_version(PDO $pdo, string $mod_id, string $version, ?string $code): ?array {
+    $stmt = $pdo->prepare("SELECT v.*, c.name AS channel_name, c.is_public, c.code_hash
+        FROM mod_versions v JOIN mod_channels c ON c.id = v.channel_id
+        WHERE v.mod_id = ? AND v.version = ? AND v.status = 'published'");
+    $stmt->execute([$mod_id, $version]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$row) return null;
+    if (!$row['is_public'] && ($row['code_hash'] === null || $code === null || !hash_equals((string)$row['code_hash'], mod_code_hash($code)))) {
+        return null;
+    }
+    return $row;
+}
+
+// Löscht abgebrochene Uploads nach sieben Tagen und Dateien, auf die keine
+// Version mehr zeigt. Zurückgezogene Versionen behalten ihre Dateien.
+function cleanup_mod_store(PDO $pdo, string $store, DateTimeImmutable $now): int {
+    $now = $now->setTimezone(app_time_zone());
+    $upload_cutoff = $now->modify('-' . MOD_UPLOAD_KEEP_SECONDS . ' seconds')->format('Y-m-d H:i:s');
+    $stmt = $pdo->prepare('SELECT sha256 FROM mod_uploads WHERE updated_at < ?');
+    $stmt->execute([$upload_cutoff]);
+    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $sha) {
+        mod_remove_dir(mod_upload_dir($store, (string)$sha));
+        $pdo->prepare('DELETE FROM mod_uploads WHERE sha256 = ?')->execute([$sha]);
+    }
+
+    $referenced = [];
+    foreach ($pdo->query('SELECT mod_hashes FROM mod_versions')->fetchAll(PDO::FETCH_COLUMN) as $list) {
+        foreach (explode(',', (string)$list) as $sha) $referenced[$sha] = true;
+    }
+    $file_cutoff = $now->modify('-' . MOD_FILE_GRACE_SECONDS . ' seconds')->format('Y-m-d H:i:s');
+    $stmt = $pdo->prepare('SELECT sha256 FROM mod_files WHERE created_at < ?');
+    $stmt->execute([$file_cutoff]);
+    $removed = 0;
+    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $sha) {
+        if (isset($referenced[$sha])) continue;
+        @unlink(mod_store_path($store, (string)$sha));
+        $pdo->prepare('DELETE FROM mod_files WHERE sha256 = ?')->execute([$sha]);
+        $removed++;
+    }
+    return $removed;
+}
+
+// ---------------------------------------------------------------- Actions
+
+function mod_respond(callable $handler): void {
+    try {
+        $handler();
+    } catch (ModRequestError $e) {
+        respond_json($e->status, ['error' => $e->getMessage()]);
+    }
+}
+
+function mod_path_param(string $name): string {
+    return trim((string)($_GET[$name] ?? ''));
+}
+
+function action_mod_catalog(PDO $pdo): void {
+    $codes = get_json_input()['codes'] ?? [];
+    $codes = is_array($codes) ? array_slice(array_values(array_filter($codes, 'is_string')), 0, MOD_MAX_CODES) : [];
+    respond_json(200, mod_catalog($pdo, array_map('trim', $codes)));
+}
+
+function action_mod_manifest(PDO $pdo): void {
+    mod_respond(static function () use ($pdo): void {
+        if (DL_SIGNING_KEY === '') throw new ModRequestError(503, 'Der Mod-Download ist auf diesem Server nicht eingerichtet (DL_SIGNING_KEY fehlt).');
+        $code = get_json_input()['code'] ?? null;
+        $row = mod_published_version($pdo, mod_path_param('mod_id'), mod_path_param('version'), is_string($code) ? $code : null);
+        if (!$row) throw new ModRequestError(404, 'Diese Version gibt es nicht oder der Zugangscode fehlt.');
+        $manifest = json_decode((string)gzdecode((string)$row['manifest']), true);
+        $manifest = mod_manifest_with_links($manifest, DL_BASE_URL, DL_SIGNING_KEY, time());
+        respond_json(200, [
+            'mod_id' => (string)$row['mod_id'],
+            'version' => (string)$row['version'],
+            'channel' => (string)$row['channel_name'],
+            'notes' => (string)$row['notes'],
+            'published_at' => (string)$row['published_at'],
+        ] + $manifest);
+    });
+}
+
+// Nimmt die Hashliste von --publish und sagt, welche Dateien fehlen und
+// welche Stücke davon schon da sind.
+function action_mod_upload_start(PDO $pdo): void {
+    require_operator_key($pdo);
+    mod_respond(static function () use ($pdo): void {
+        $store = mod_store_dir();
+        $files = get_json_input()['files'] ?? null;
+        if (!is_array($files) || count($files) > MOD_MAX_FILES) throw new ModRequestError(400, 'files fehlt oder ist zu lang.');
+        $wanted = [];
+        foreach ($files as $file) {
+            if (!is_array($file) || !mod_sha_valid($file['sha256'] ?? null) || !mod_size_valid($file['size'] ?? null)) {
+                throw new ModRequestError(400, 'Jede Datei braucht sha256 und size.');
+            }
+            $wanted[$file['sha256']] = $file['size'];
+        }
+        $select = $pdo->prepare('SELECT size, chunk_size, received FROM mod_uploads WHERE sha256 = ?');
+        $missing = [];
+        foreach (mod_missing_files($pdo, $wanted) as $sha) {
+            $size = $wanted[$sha];
+            $select->execute([$sha]);
+            $upload = $select->fetch(PDO::FETCH_ASSOC);
+            if ($upload && ((int)$upload['size'] !== $size || (int)$upload['chunk_size'] !== MOD_CHUNK_BYTES)) {
+                mod_remove_dir(mod_upload_dir($store, $sha));
+                $pdo->prepare('DELETE FROM mod_uploads WHERE sha256 = ?')->execute([$sha]);
+                $upload = null;
+            }
+            if (!$upload) {
+                $pdo->prepare("INSERT INTO mod_uploads (sha256, size, chunk_size, received) VALUES (?, ?, ?, '')")
+                    ->execute([$sha, $size, MOD_CHUNK_BYTES]);
+            }
+            $missing[] = ['sha256' => $sha, 'size' => $size, 'received' => mod_received_list((string)($upload['received'] ?? ''))];
+        }
+        respond_json(200, ['chunk_size' => MOD_CHUNK_BYTES, 'missing' => $missing]);
+    });
+}
+
+function mod_upload_row(PDO $pdo, string $sha256): array {
+    if (!mod_sha_valid($sha256)) throw new ModRequestError(400, 'Ungültiger SHA-256.');
+    $stmt = $pdo->prepare('SELECT * FROM mod_uploads WHERE sha256 = ?');
+    $stmt->execute([$sha256]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$row) throw new ModRequestError(404, 'Zu diesem Hash läuft kein Upload. Erst POST /v1/uploads.');
+    return $row;
+}
+
+// Ein Stück als rohe Bytes. Es landet erst unter seinem Platz, wenn die Länge stimmt.
+function action_mod_upload_chunk(PDO $pdo): void {
+    require_operator_key($pdo);
+    mod_respond(static function () use ($pdo): void {
+        $store = mod_store_dir();
+        $sha = mod_path_param('sha256');
+        $upload = mod_upload_row($pdo, $sha);
+        $index = mod_path_param('chunk');
+        $size = (int)$upload['size'];
+        $chunk_bytes = (int)$upload['chunk_size'];
+        if (!ctype_digit($index) || (int)$index >= mod_chunk_count($size, $chunk_bytes)) throw new ModRequestError(400, 'Ungültige Stücknummer.');
+        $index = (int)$index;
+        $expected = mod_chunk_length($size, $index, $chunk_bytes);
+        if (isset($_SERVER['CONTENT_LENGTH']) && (int)$_SERVER['CONTENT_LENGTH'] !== $expected) {
+            throw new ModRequestError(400, "Stück $index muss $expected Bytes lang sein.");
+        }
+
+        $dir = mod_upload_dir($store, $sha);
+        mod_ensure_dir($dir);
+        $temp = "$dir/$index." . bin2hex(random_bytes(4)) . '.tmp';
+        $in = fopen('php://input', 'rb');
+        $out = fopen($temp, 'wb');
+        $written = stream_copy_to_stream($in, $out, $expected + 1);
+        fclose($in);
+        fclose($out);
+        if ($written !== $expected) {
+            @unlink($temp);
+            throw new ModRequestError(400, "Stück $index muss $expected Bytes lang sein.");
+        }
+        rename($temp, "$dir/$index");
+
+        $received = mod_received_list((string)$upload['received'] . ',' . $index);
+        $pdo->prepare('UPDATE mod_uploads SET received = ?, updated_at = CURRENT_TIMESTAMP WHERE sha256 = ?')
+            ->execute([implode(',', $received), $sha]);
+        respond_json(200, ['received' => $received]);
+    });
+}
+
+function action_mod_upload_complete(PDO $pdo): void {
+    require_operator_key($pdo);
+    mod_respond(static function () use ($pdo): void {
+        $store = mod_store_dir();
+        $sha = mod_path_param('sha256');
+        $upload = mod_upload_row($pdo, $sha);
+        $size = (int)$upload['size'];
+        $missing = array_diff(range(0, max(0, mod_chunk_count($size, (int)$upload['chunk_size']) - 1)), mod_received_list((string)$upload['received']));
+        if ($size > 0 && $missing) throw new ModRequestError(409, 'Es fehlen noch Stücke: ' . implode(', ', $missing));
+
+        $ok = mod_assemble_upload($store, $sha, $size, (int)$upload['chunk_size']);
+        mod_remove_dir(mod_upload_dir($store, $sha));
+        $pdo->prepare('DELETE FROM mod_uploads WHERE sha256 = ?')->execute([$sha]);
+        if (!$ok) throw new ModRequestError(422, 'Größe oder SHA-256 der zusammengesetzten Datei stimmen nicht. Bitte neu hochladen.');
+        if (!mod_missing_files($pdo, [$sha => $size])) respond_json(200, ['ok' => true, 'sha256' => $sha]);
+        $pdo->prepare('INSERT INTO mod_files (sha256, size) VALUES (?, ?)')->execute([$sha, $size]);
+        respond_json(200, ['ok' => true, 'sha256' => $sha]);
+    });
+}
+
+// Legt eine Version als Entwurf an. Ein Entwurf derselben Nummer wird ersetzt,
+// eine veröffentlichte oder zurückgezogene Version nicht.
+function action_mod_version_create(PDO $pdo): void {
+    require_operator_key($pdo);
+    mod_respond(static function () use ($pdo): void {
+        $data = get_json_input();
+        $mod_id = mod_path_param('mod_id');
+        $version = trim((string)($data['version'] ?? ''));
+        $channel = trim((string)($data['channel'] ?? ''));
+        $notes = trim((string)($data['notes'] ?? ''));
+        if (!mod_id_valid($mod_id)) throw new ModRequestError(400, 'Ungültige mod_id.');
+        if (!mod_version_valid($version)) throw new ModRequestError(400, 'Die Versionsnummer darf nur Buchstaben, Ziffern, Punkt, Minus und Unterstrich enthalten.');
+        if (!mod_channel_name_valid($channel)) throw new ModRequestError(400, 'Ungültiger Kanalname.');
+        if (mb_strlen($notes) > 20000) throw new ModRequestError(400, 'Die Versionshinweise sind zu lang.');
+        $manifest = mod_normalize_manifest(is_array($data['manifest'] ?? null) ? $data['manifest'] : []);
+
+        $hashes = mod_manifest_mod_hashes($manifest);
+        $missing = mod_missing_files($pdo, $hashes);
+        if ($missing) throw new ModRequestError(409, count($missing) . ' Dateien fehlen noch auf dem Server.');
+
+        $pdo->beginTransaction();
+        $existing = $pdo->prepare('SELECT id, status FROM mod_versions WHERE mod_id = ? AND version = ?');
+        $existing->execute([$mod_id, $version]);
+        $row = $existing->fetch(PDO::FETCH_ASSOC);
+        if ($row && $row['status'] !== 'draft') {
+            $pdo->rollBack();
+            throw new ModRequestError(409, "Version $version gibt es schon.");
+        }
+        if ($row) $pdo->prepare('DELETE FROM mod_versions WHERE id = ?')->execute([$row['id']]);
+        $channel_row = mod_channel_for($pdo, $mod_id, $channel);
+        $pdo->prepare("INSERT INTO mod_versions
+            (channel_id, mod_id, version, folder, base_folder, base_label, notes, manifest, mod_hashes, file_count, total_bytes, download_bytes, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')")
+            ->execute([
+                $channel_row['id'], $mod_id, $version, $manifest['folder'], $manifest['base']['folder'], $manifest['base']['label'], $notes,
+                gzencode(json_encode($manifest, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 6),
+                implode(',', array_keys($hashes)),
+                count($manifest['files']),
+                array_sum(array_column($manifest['files'], 'size')),
+                array_sum($hashes),
+            ]);
+        $pdo->commit();
+        respond_json(200, ['ok' => true, 'mod_id' => $mod_id, 'version' => $version, 'channel' => $channel, 'status' => 'draft']);
+    });
+}
+
+function action_mod_version_publish(PDO $pdo): void {
+    require_operator_key($pdo);
+    mod_respond(static function () use ($pdo): void {
+        $stmt = $pdo->prepare("UPDATE mod_versions SET status = 'published', published_at = COALESCE(published_at, CURRENT_TIMESTAMP)
+            WHERE mod_id = ? AND version = ?");
+        $stmt->execute([mod_path_param('mod_id'), mod_path_param('version')]);
+        if ($stmt->rowCount() === 0) {
+            $check = $pdo->prepare('SELECT 1 FROM mod_versions WHERE mod_id = ? AND version = ?');
+            $check->execute([mod_path_param('mod_id'), mod_path_param('version')]);
+            if (!$check->fetchColumn()) throw new ModRequestError(404, 'Diese Version gibt es nicht.');
+        }
+        respond_json(200, ['ok' => true, 'status' => 'published']);
+    });
+}
+
+// ---------------------------------------------------------------- Zentrale
+
+function action_admin_mod_releases(PDO $pdo): void {
+    require_operator_key($pdo);
+    $channels = $pdo->query('SELECT id, mod_id, name, is_public, code_hash IS NOT NULL AS has_code, created_at
+        FROM mod_channels ORDER BY mod_id, is_public DESC, name')->fetchAll(PDO::FETCH_ASSOC);
+    $versions = $pdo->query('SELECT id, channel_id, version, base_label, status, file_count, total_bytes, download_bytes, created_at, published_at
+        FROM mod_versions ORDER BY created_at DESC, id DESC')->fetchAll(PDO::FETCH_ASSOC);
+    $by_channel = [];
+    foreach ($versions as $v) {
+        $by_channel[(int)$v['channel_id']][] = [
+            'id' => (int)$v['id'],
+            'version' => (string)$v['version'],
+            'base_label' => (string)$v['base_label'],
+            'status' => (string)$v['status'],
+            'file_count' => (int)$v['file_count'],
+            'total_bytes' => (int)$v['total_bytes'],
+            'download_bytes' => (int)$v['download_bytes'],
+            'created_at' => (string)$v['created_at'],
+            'published_at' => $v['published_at'] !== null ? (string)$v['published_at'] : null,
+        ];
+    }
+    $store = $pdo->query('SELECT COUNT(*) AS files, COALESCE(SUM(size), 0) AS bytes FROM mod_files')->fetch(PDO::FETCH_ASSOC);
+    respond_json(200, [
+        'enabled' => MOD_STORE_DIR !== '' && DL_SIGNING_KEY !== '',
+        'store' => ['files' => (int)$store['files'], 'bytes' => (int)$store['bytes']],
+        'uploads' => (int)$pdo->query('SELECT COUNT(*) FROM mod_uploads')->fetchColumn(),
+        'channels' => array_map(static fn(array $c): array => [
+            'id' => (int)$c['id'],
+            'mod_id' => (string)$c['mod_id'],
+            'name' => (string)$c['name'],
+            'public' => (bool)$c['is_public'],
+            'has_code' => (bool)$c['has_code'],
+            'versions' => $by_channel[(int)$c['id']] ?? [],
+        ], $channels),
+    ]);
+}
+
+// Öffentlich schalten oder einen neuen Zugangscode erzeugen. Der Code steht
+// nur in dieser Antwort, gespeichert wird sein Hash.
+function action_admin_mod_channel_update(PDO $pdo): void {
+    require_operator_key($pdo);
+    $data = get_json_input();
+    $id = (int)($data['channel_id'] ?? 0);
+    $exists = $pdo->prepare('SELECT 1 FROM mod_channels WHERE id = ?');
+    $exists->execute([$id]);
+    if (!$exists->fetchColumn()) respond_json(404, ['error' => 'Den Kanal gibt es nicht.']);
+    $response = ['ok' => true];
+    if (array_key_exists('public', $data)) {
+        $pdo->prepare('UPDATE mod_channels SET is_public = ? WHERE id = ?')->execute([(bool)$data['public'] ? 1 : 0, $id]);
+    }
+    if (!empty($data['new_code'])) {
+        $code = mod_generate_code();
+        $pdo->prepare('UPDATE mod_channels SET code_hash = ? WHERE id = ?')->execute([mod_code_hash($code), $id]);
+        $response['code'] = $code;
+    }
+    respond_json(200, $response);
+}
+
+function action_admin_mod_version_status(PDO $pdo): void {
+    require_operator_key($pdo);
+    $data = get_json_input();
+    $status = (string)($data['status'] ?? '');
+    if (!in_array($status, ['published', 'withdrawn'], true)) respond_json(400, ['error' => 'status muss published oder withdrawn sein.']);
+    $published_at = $status === 'published' ? 'COALESCE(published_at, CURRENT_TIMESTAMP)' : 'published_at';
+    $stmt = $pdo->prepare("UPDATE mod_versions SET status = ?, published_at = $published_at WHERE id = ?");
+    $stmt->execute([$status, (int)($data['version_id'] ?? 0)]);
+    respond_json(200, ['ok' => true, 'status' => $status]);
+}
+
+// Die Dateien räumt der nächste cleanup-Lauf weg, sobald keine Version mehr auf sie zeigt.
+function action_admin_mod_version_delete(PDO $pdo): void {
+    require_operator_key($pdo);
+    $stmt = $pdo->prepare('DELETE FROM mod_versions WHERE id = ?');
+    $stmt->execute([(int)(get_json_input()['version_id'] ?? 0)]);
+    if ($stmt->rowCount() === 0) respond_json(404, ['error' => 'Die Version gibt es nicht mehr.']);
+    respond_json(200, ['ok' => true]);
+}
