@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Vehicle } from './types';
-import { alarmGroups, mainTab, station, alarmVehicleCount, eventCategory, hasLoeschzug, isHospitalTransportUnit, loeschzugFor, sortVehiclesByAlarmPriority, stationColumnsMixed, vehicleDisplayName, vehicleDisplayNameForIdentifier, vehicleTypeLabel } from './classify';
+import { alarmGroups, mainTab, station, alarmVehicleCount, eventCategory, eventCategoryOf, hasLoeschzug, isHospitalTransportUnit, loeschzugFor, sortVehiclesByAlarmPriority, stationColumnsMixed, vehicleDisplayName, vehicleDisplayNameForIdentifier, vehicleTypeLabel } from './classify';
 
 function vehicle(id: number, type: string): Vehicle {
   return {
@@ -342,5 +342,12 @@ describe('AUBMP-Einsatzkatalog', () => {
     expect(eventCategory('Info Feuerwerk')).toBe('info');
     expect(eventCategory('Unwetterwarnung Glätte')).toBe('info');
     expect(eventCategory('Fettexplosion')).toBe('fire');
+  });
+});
+
+describe('eventCategoryOf', () => {
+  it('prefers the keyword category over the title', () => {
+    expect(eventCategoryOf({ name: 'Brand in Wohnhaus', keyword_category: 'medical' })).toBe('medical');
+    expect(eventCategoryOf({ name: 'Brand in Wohnhaus' })).toBe(eventCategory('Brand in Wohnhaus'));
   });
 });

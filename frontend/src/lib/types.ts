@@ -1,3 +1,4 @@
+import type { EventCategory } from './classify';
 export interface MapBounds {
   min_x: number;
   min_y: number;
@@ -46,6 +47,10 @@ export interface EventItem {
   created_by: 'game' | 'frontend';
   // Spieler, der den Einsatz fährt; neue Einheiten gehen an ihn.
   assigned_player_id?: number | null;
+  keyword?: string | null;
+  keyword_text?: string | null;
+  keyword_signal?: number | null;
+  keyword_category?: EventCategory | null;
   created_at?: string;
   updated_at?: string;
 }

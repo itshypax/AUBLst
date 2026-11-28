@@ -3,7 +3,7 @@
   import { Check, Construction, Crosshair, Eraser, Grid3X3, Route, Save, ShieldCheck, Trash2, Undo2, Unlink, Upload, X } from '../lib/fontawesome-icons';
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
-  import { eventCategory, station, type EventCategory } from '../lib/classify';
+  import { eventCategoryOf, station, type EventCategory } from '../lib/classify';
   import { dismissibleDetails } from '../lib/dismissible-details';
   import { MapLayerScheduler, drawMarkerLayer, eventUnitProgress, NO_UNITS, type MapLayer } from '../lib/map-layers';
   import { canvasToWorld, imageDrawRect, mapContentDrawRect, screenPointInMapContent, toScreen, worldToCanvas, type MapView, type Point } from '../lib/mapview';
@@ -115,7 +115,7 @@
   const editorAvailable = $derived(import.meta.env.DEV && localHostname && (Boolean(standaloneModId) || new URLSearchParams(location.search).get('routing_editor') === '1'));
   let standaloneEditorOpened = false;
   const stations = $derived([...new Set(app.vehicles.map(station))].sort((a, b) => a.localeCompare(b, 'de', { numeric: true })));
-  const visibleEvents = $derived(showEvents ? app.events.filter((event) => event.status === 'active' && !hiddenCategories.has(eventCategory(event.name))) : []);
+  const visibleEvents = $derived(showEvents ? app.events.filter((event) => event.status === 'active' && !hiddenCategories.has(eventCategoryOf(event))) : []);
   const visibleVehicles = $derived(showVehicles ? app.vehicles.filter((vehicle) => !hiddenStatuses.has(Number(vehicle.status)) && !hiddenStations.has(station(vehicle))) : []);
   const hoverEvent = $derived(visibleEvents.find((event) => event.id === hoverEventId) ?? null);
   const tooltipEvent = $derived(hoverEvent ?? visibleEvents.find((event) => event.id === app.highlightedEventId) ?? null);
@@ -1610,7 +1610,7 @@
       view: view(),
       highlightedEventId: app.highlightedEventId,
       highlightedVehicleId: app.highlightedVehicleId,
-      eventMarkerKind: (ev) => (ev.created_by === 'frontend' ? 'control-room' : eventCategory(ev.name)),
+      eventMarkerKind: (ev) => (ev.created_by === 'frontend' ? 'control-room' : eventCategoryOf(ev)),
       eventColor: (kind) => eventColor(kind as EventMarkerKind),
       eventIcon: (kind) => eventIconFor(kind as EventMarkerKind),
       eventProgress: (ev) => unitsPerEvent.get(ev.id) ?? NO_UNITS,

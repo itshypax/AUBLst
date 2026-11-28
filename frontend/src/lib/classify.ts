@@ -1,4 +1,4 @@
-import type { Vehicle } from './types';
+import type { EventItem, Vehicle } from './types';
 
 export type MainTab = 'fire' | 'rescue';
 
@@ -381,6 +381,11 @@ export function eventCategory(name: string | null | undefined): EventCategory {
   if (THL_WORDS.some((w) => hay.includes(w))) return 'thl';
   if (MED_WORDS.some((w) => hay.includes(w))) return 'medical';
   return 'other';
+}
+
+// A dispatcher keyword wins over the title guess.
+export function eventCategoryOf(ev: Pick<EventItem, 'name' | 'keyword_category'>): EventCategory {
+  return ev.keyword_category ?? eventCategory(ev.name);
 }
 
 // Einheiten ohne echte Kartenposition melden Riesen-Koordinaten

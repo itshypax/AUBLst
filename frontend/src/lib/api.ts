@@ -9,6 +9,7 @@ const WRITE_ACTIONS = new Set([
   'events_set_leader',
   'events_set_player',
   'events_set_note',
+  'events_set_keyword',
   'events_add_feedback',
   'vehicles_assign_player',
   'vehicles_alarm',
@@ -21,6 +22,8 @@ const WRITE_ACTIONS = new Set([
   'routing_put',
   'layouts_put',
   'layouts_delete',
+  'aao_put',
+  'aao_delete',
 ]);
 
 interface RequestOptions {

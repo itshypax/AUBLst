@@ -46,7 +46,7 @@
     testMonitorAlarm,
     type MonitorSoundSettings,
   } from '../lib/alarm-monitor-sound';
-  import { eventCategory, type EventCategory, isHospitalTransportUnit, vehicleDisplayName, vehicleTypeLabel } from '../lib/classify';
+  import { eventCategoryOf, type EventCategory, isHospitalTransportUnit, vehicleDisplayName, vehicleTypeLabel } from '../lib/classify';
   import type { HospitalReservation, Vehicle } from '../lib/types';
   import { switchSession } from '../lib/polling';
   import { roadLocationLabel } from '../lib/routing';
@@ -119,7 +119,7 @@
   const sortedHospitalCapacities = $derived(
     [...app.monitorHospitalCapacities].sort((left, right) => compareHospitalNames(left.name, right.name)),
   );
-  const category = $derived<EventCategory>(displayEvent ? eventCategory(displayEvent.name) : 'other');
+  const category = $derived<EventCategory>(displayEvent ? eventCategoryOf(displayEvent) : 'other');
   const showIncidentWall = $derived(stationEvents.length > 1 && focusEventId === null);
   function eventLocation(point: { x: number; y: number }): string {
     return roadLocationLabel(point, app.routing) ?? `Position ${Number(point.x).toFixed(0)} / ${Number(point.y).toFixed(0)}`;
@@ -528,7 +528,7 @@
             class:dense={stationEvents.length >= 7}
           >
             {#each stationEvents as event, index (event.id)}
-              {@const wallCategory = eventCategory(event.name)}
+              {@const wallCategory = eventCategoryOf(event)}
               {@const eventVehicles = vehiclesAssignedToEvent(app.vehicles, app.assignments, event.id, selectedStations)}
               {@const additionalEventVehicles = additionalVehiclesAssignedToEvent(
                 app.vehicles,

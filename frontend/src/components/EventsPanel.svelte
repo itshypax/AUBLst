@@ -3,7 +3,7 @@
   import FaIcon from './FaIcon.svelte';
   import { Axe, Biohazard, CircleCheck, Cross, Flame, MessageSquareText, RadioTower, Search, TriangleAlert, Waves } from '../lib/fontawesome-icons';
   import { api } from '../lib/api';
-  import { eventCategory, type EventCategory } from '../lib/classify';
+  import { eventCategoryOf, type EventCategory } from '../lib/classify';
   import { refreshState } from '../lib/polling';
   import { app, askConfirm, canWrite, openAssign, setHighlightedEvent, showNotice } from '../lib/state.svelte';
   import type { EventItem } from '../lib/types';
@@ -124,7 +124,7 @@
   </div>
   <div class="panel-body">
     {#each sorted as ev (ev.id)}
-      {@const cat = eventCategory(ev.name)}
+      {@const cat = eventCategoryOf(ev)}
       {@const isControlRoomEvent = ev.created_by === 'frontend'}
       {@const Icon = isControlRoomEvent ? RadioTower : categoryIcon[cat]}
       {@const iconTitle = isControlRoomEvent ? 'Leitstellen-Einsatz' : categoryTitle[cat]}
