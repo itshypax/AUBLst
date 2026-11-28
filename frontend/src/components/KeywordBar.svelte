@@ -276,6 +276,12 @@
   .medical {
     --cat: var(--good);
   }
+  .info {
+    --cat: var(--text-dim);
+  }
+  .other {
+    --cat: var(--cat-other);
+  }
   .pill-action {
     width: 18px;
     height: 18px;
