@@ -17,7 +17,7 @@ const hospital = (id: number, name: string) => ({
 
 beforeEach(() => {
   resetSessionData();
-  app.hospitals = [hospital(1, 'Uniklinik'), hospital(2, 'Hanseklinik'), hospital(3, 'Berg'), hospital(4, 'Lichtenau')];
+  app.hospitals = [hospital(1, 'Uniklinik'), hospital(2, 'Hanseklinik'), hospital(3, 'Berg'), hospital(4, 'Lichtenau'), hospital(5, 'D. Hansen Klinik')];
 });
 
 afterEach(() => cleanup());
@@ -40,6 +40,7 @@ describe('Krankenhäuser', () => {
     const expected = [
       ['Uniklinik', 'Nordwest', true],
       ['Hanseklinik', 'Südost', true],
+      ['D. Hansen Klinik', 'Südost', true],
       ['Berg', 'West', false],
       ['Lichtenau', 'Ost', false],
     ] as const;
