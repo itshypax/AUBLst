@@ -91,6 +91,8 @@ function action_events_assign(PDO $pdo): void {
     $game_player_id = null;
     $player = null;
     $modes = $data['modes'] ?? null;
+    $signal = assign_signal($data);
+    if ($signal === null) respond_json(400, ['error' => 'signal muss 0 oder 1 sein.']);
 
     $is_frontend_event = $event['created_by'] === 'frontend';
     $has_game_event = $event['game_event_id'] !== null && trim((string)$event['game_event_id']) !== '';
@@ -163,7 +165,7 @@ function action_events_assign(PDO $pdo): void {
         if (isset($modes[$vid])) {
             $payload['mode'] = $modes[$vid];
         }
-        $command_id = insert_command($pdo, $sid, 'assign', $payload);
+        $command_id = insert_assign_command($pdo, $session, $payload, $signal);
         insert_alarm_history($pdo, $sid, $command_id, $event, $veh, $player ?: null, isset($modes[$vid]) ? (string)$modes[$vid] : null);
 
         if ($player_id) {
@@ -186,7 +188,7 @@ function action_events_assign(PDO $pdo): void {
         (int)$event_id,
         'dispatcher',
         'vehicles_dispatched',
-        'Alarmiert: ' . implode(', ', $alarmNames),
+        'Alarmiert: ' . implode(', ', $alarmNames) . ($signal === 0 ? ' (ohne Sondersignal)' : ''),
         ['vehicle_ids' => $vehicle_ids]
     );
     reconcile_event_leaders($pdo, $sid);
