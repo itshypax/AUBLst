@@ -262,7 +262,8 @@ function mod_channel_for(PDO $pdo, string $mod_id, string $name): array {
 }
 
 // Kanäle, die ein Hub sehen darf: alle öffentlichen und die privaten mit
-// passendem Code, jeweils mit der neuesten veröffentlichten Version.
+// passendem Code, jeweils mit der neuesten veröffentlichten Version. `versions`
+// listet alle veröffentlichten, damit der Hub zählen kann, wie viele er verpasst hat.
 function mod_catalog(PDO $pdo, array $codes): array {
     $hashes = array_values(array_unique(array_map('mod_code_hash', $codes)));
     $where = 'c.is_public = 1';
@@ -273,15 +274,16 @@ function mod_catalog(PDO $pdo, array $codes): array {
     $stmt->execute($hashes);
     $latest = $pdo->prepare("SELECT version, folder, base_folder, base_label, notes, published_at, file_count, total_bytes, download_bytes
         FROM mod_versions WHERE channel_id = ? AND status = 'published'
-        ORDER BY published_at DESC, id DESC LIMIT 1");
+        ORDER BY published_at DESC, id DESC");
 
     $mods = [];
     $matched = [];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $channel) {
         if ($channel['code_hash'] !== null) $matched[$channel['code_hash']] = true;
         $latest->execute([$channel['id']]);
-        $version = $latest->fetch(PDO::FETCH_ASSOC);
-        if (!$version) continue;
+        $published = $latest->fetchAll(PDO::FETCH_ASSOC);
+        if (!$published) continue;
+        $version = $published[0];
         $mod_id = (string)$channel['mod_id'];
         $mods[$mod_id] ??= ['mod_id' => $mod_id, 'name' => (string)($channel['mod_name'] ?: $mod_id), 'channels' => []];
         $mods[$mod_id]['channels'][] = [
@@ -298,6 +300,7 @@ function mod_catalog(PDO $pdo, array $codes): array {
                 'total_bytes' => (int)$version['total_bytes'],
                 'download_bytes' => (int)$version['download_bytes'],
             ],
+            'versions' => array_map('strval', array_column($published, 'version')),
         ];
     }
     $unknown = array_values(array_filter($codes, static fn(string $code): bool => !isset($matched[mod_code_hash($code)])));

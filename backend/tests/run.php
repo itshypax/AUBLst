@@ -906,6 +906,7 @@ test_case('Mod-Download: Katalog zeigt private Kanäle nur mit Code', static fun
     expect_same(['Stabil'], array_column($public['mods'][0]['channels'], 'name'));
     expect_same('1.1', $public['mods'][0]['channels'][0]['version']['version'], 'Neueste veröffentlichte, kein Entwurf');
     expect_same('AUBMP', $public['mods'][0]['channels'][0]['version']['base_folder']);
+    expect_same(['1.1', '1.0'], $public['mods'][0]['channels'][0]['versions'], 'Alle veröffentlichten, neueste zuerst');
 
     $with_code = mod_catalog($pdo, ['abcd efgh jklm', 'FALSCH']);
     expect_same(['Stabil', 'Test'], array_column($with_code['mods'][0]['channels'], 'name'));
