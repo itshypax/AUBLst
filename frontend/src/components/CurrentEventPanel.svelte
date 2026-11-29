@@ -2,7 +2,9 @@
   import { calledVehicleIds } from '../lib/speech-requests';
   import FaIcon from './FaIcon.svelte';
   import {
+    Bell,
     BellRing,
+    BellSlash,
     ChevronDown,
     Clock3,
     MessageSquarePlus,
@@ -53,6 +55,8 @@
   let returning = $state<Set<number>>(new Set());
   let alarmTransitionVehicleIds = $state<Set<number>>(new Set());
   let alarmTransitionEventId = $state<number | null>(null);
+  // Off applies to the next alarm only, so a forgotten switch cannot silence later ones.
+  let withSignal = $state(true);
   let errorMsg = $state('');
   let playerBusy = $state(false);
 
@@ -203,6 +207,7 @@
     vehicleSearch = '';
     showResults = false;
     errorMsg = '';
+    withSignal = true;
     if (!id) return;
     void loadFeedback(id);
     const timer = window.setInterval(() => void loadFeedback(id), 5000);
@@ -355,7 +360,9 @@
         vehicle_ids: stagedVehicles.map((vehicle) => vehicle.id),
         player_id: null,
         modes: chosenModes,
+        ...(withSignal ? {} : { signal: 0 }),
       });
+      withSignal = true;
       const count = stagedVehicleCount;
       bridgeAlarmTransition(
         currentEvent.id,
@@ -438,6 +445,17 @@
           {#if eventTime()}<span class="event-time"><FaIcon icon={Clock3} size={12} />{eventTime()}</span>{/if}
         </div>
       </div>
+      <button
+        class="signal-toggle"
+        class:off={!withSignal}
+        aria-label="Sondersignal"
+        aria-pressed={withSignal}
+        data-tooltip={withSignal ? 'Mit Sondersignal' : 'Ohne Sondersignal'}
+        disabled={busy}
+        onclick={() => (withSignal = !withSignal)}
+      >
+        <FaIcon icon={withSignal ? Bell : BellSlash} size={14} />
+      </button>
       <button
         class="primary alarm"
         disabled={!stagedVehicles.length || busy || !canWrite() || !isAvailableInGame}
@@ -720,7 +738,7 @@
   }
   .event-summary {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 8px;
     padding: 8px;
@@ -812,6 +830,20 @@
   }
   .alarm {
     min-height: 30px;
+  }
+  .signal-toggle {
+    min-height: 30px;
+    justify-content: center;
+    min-width: 34px;
+  }
+  .signal-toggle.off {
+    background: var(--attention-bg);
+    border-color: var(--warn);
+    color: var(--warn-text);
+  }
+  .signal-toggle.off:hover:not(:disabled) {
+    background: var(--attention-bg-hover);
+    border-color: var(--warn);
   }
   .dispatch-toolbar {
     display: flex;

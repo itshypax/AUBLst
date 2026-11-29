@@ -88,10 +88,68 @@ describe('Aktueller Einsatz', () => {
 
     const meta = screen.getByText('Position 100.0, 200.0').closest('.event-meta');
     expect(meta?.textContent).toContain('18:36:42');
-    expect(container.querySelector('.event-summary')?.children).toHaveLength(3);
+    expect(container.querySelector('.event-summary')?.children).toHaveLength(4);
     expect(container.querySelector('.event-summary')?.lastElementChild).toBe(
       screen.getByRole('button', { name: 'Alarmieren' }),
     );
+  });
+
+  describe('Sondersignal', () => {
+    beforeEach(() => {
+      app.assignments = [];
+      app.vehicles = [{ ...app.vehicles[0], status: 2 }];
+      app.dispatchVehicleIds = [4];
+      mocks.api.mockImplementation(async (action: string) => {
+        if (action === 'state') return { vehicles: app.vehicles };
+        return { feedback: [] };
+      });
+    });
+
+    const bell = () => screen.getByRole('button', { name: 'Sondersignal' });
+    const assignPayloads = () =>
+      mocks.api.mock.calls.filter(([action]) => action === 'events_assign').map(([, payload]) => payload);
+
+    it('steht neben Alarmieren und ist zu Beginn an', () => {
+      render(CurrentEventPanel);
+
+      expect(bell().getAttribute('aria-pressed')).toBe('true');
+      expect(bell().dataset.tooltip).toBe('Mit Sondersignal');
+      expect(bell().nextElementSibling).toBe(screen.getByRole('button', { name: /^Alarmieren/ }));
+    });
+
+    it('schickt ohne Glocke signal 0 und schaltet sie danach wieder an', async () => {
+      render(CurrentEventPanel);
+
+      await fireEvent.click(bell());
+      expect(bell().getAttribute('aria-pressed')).toBe('false');
+      expect(bell().dataset.tooltip).toBe('Ohne Sondersignal');
+      await fireEvent.click(screen.getByRole('button', { name: /^Alarmieren/ }));
+
+      await waitFor(() => expect(assignPayloads()).toHaveLength(1));
+      expect(assignPayloads()[0]).toMatchObject({ event_id: 1030, vehicle_ids: [4], signal: 0 });
+      await waitFor(() => expect(bell().getAttribute('aria-pressed')).toBe('true'));
+    });
+
+    it('schickt mit Glocke kein signal', async () => {
+      render(CurrentEventPanel);
+
+      await fireEvent.click(screen.getByRole('button', { name: /^Alarmieren/ }));
+
+      await waitFor(() => expect(assignPayloads()).toHaveLength(1));
+      expect(assignPayloads()[0]).not.toHaveProperty('signal');
+    });
+
+    it('schaltet beim Einsatzwechsel wieder an', async () => {
+      render(CurrentEventPanel);
+      await fireEvent.click(bell());
+      expect(bell().getAttribute('aria-pressed')).toBe('false');
+
+      const other = { ...app.assignEvent!, id: 1031, game_event_id: '31', name: 'Brand' };
+      app.events = [...app.events, other];
+      app.assignEvent = other;
+
+      await waitFor(() => expect(bell().getAttribute('aria-pressed')).toBe('true'));
+    });
   });
 
   it('zeigt ohne Suchtext alle verfügbaren Fahrzeuge im Dropdown', async () => {
