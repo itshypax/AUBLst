@@ -909,6 +909,10 @@ test_case('Mod-Download: Katalog zeigt private Kanäle nur mit Code', static fun
     expect_same('1.1', $public['mods'][0]['channels'][0]['version']['version'], 'Neueste veröffentlichte, kein Entwurf');
     expect_same('AUBMP', $public['mods'][0]['channels'][0]['version']['base_folder']);
     expect_same(['1.1', '1.0'], $public['mods'][0]['channels'][0]['versions'], 'Alle veröffentlichten, neueste zuerst');
+    expect_same([
+        ['version' => '1.1', 'notes' => 'neu', 'published_at' => '2026-11-20 10:00:00'],
+        ['version' => '1.0', 'notes' => 'alt', 'published_at' => '2026-11-01 10:00:00'],
+    ], $public['mods'][0]['channels'][0]['history'], 'Hinweise je Version, neueste zuerst');
 
     $with_code = mod_catalog($pdo, ['abcd efgh jklm', 'FALSCH']);
     expect_same(['Stabil', 'Test'], array_column($with_code['mods'][0]['channels'], 'name'));
