@@ -41,8 +41,9 @@ function require_operator_key(PDO $pdo): void {
     if (OPERATOR_KEY === '') {
         respond_json(404, ['error' => 'Die Betreiberansicht ist nicht eingerichtet (OPERATOR_KEY fehlt).']);
     }
-    $data = get_json_input();
-    $key = trim((string)($data['operator_key'] ?? ''));
+    // Der Upload schickt rohe Bytes, dort steht der Schlüssel im Header statt im JSON.
+    $key = trim((string)($_SERVER['HTTP_X_OPERATOR_KEY'] ?? ''));
+    if ($key === '') $key = trim((string)(get_json_input()['operator_key'] ?? ''));
     guard_auth_rate_limit($pdo, true, 'operator');
     if ($key === '' || !hash_equals(OPERATOR_KEY, $key)) {
         record_auth_failure($pdo, true, 'operator');

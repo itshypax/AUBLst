@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/migrations.php';
+require_once __DIR__ . '/actions/mod_downloads.php';
 
 function pdo_conn(bool $bootstrap = false): PDO {
     static $pdo = null;
@@ -76,7 +77,12 @@ function cleanup_expired_data(PDO $pdo): array {
     $stmt->execute();
     $sessions = $stmt->rowCount();
     $pdo->exec("DELETE FROM auth_rate_limits WHERE updated_at < (NOW() - INTERVAL 1 DAY)");
-    return ['sessions' => $sessions, 'session_log' => delete_expired_session_log($pdo, new DateTimeImmutable('now', app_time_zone()))];
+    $now = new DateTimeImmutable('now', app_time_zone());
+    return [
+        'sessions' => $sessions,
+        'session_log' => delete_expired_session_log($pdo, $now),
+        'mod_files' => MOD_STORE_DIR !== '' ? cleanup_mod_store($pdo, MOD_STORE_DIR, $now) : 0,
+    ];
 }
 
 const SESSION_LOG_KEEP_SECONDS = 86400;

@@ -250,3 +250,69 @@ export function sessionIsStale(session: AdminSession, ttlSeconds: number, now = 
   const activity = Date.parse(session.last_activity_at.replace(' ', 'T'));
   return Number.isFinite(activity) && now - activity > ttlSeconds * 1000;
 }
+
+// Downloads: Kanäle und Versionen des Mod-Servers. Hochgeladen wird mit
+// AUBLstHub.exe --publish, hier stehen nur Freigabe, Zugangscode und Rückzug.
+export type ModVersionStatus = 'draft' | 'published' | 'withdrawn';
+
+export const MOD_VERSION_STATUS_LABELS: Record<ModVersionStatus, string> = {
+  draft: 'Entwurf',
+  published: 'Veröffentlicht',
+  withdrawn: 'Zurückgezogen',
+};
+
+export interface AdminModVersion {
+  id: number;
+  version: string;
+  base_label: string;
+  status: ModVersionStatus;
+  file_count: number;
+  total_bytes: number;
+  download_bytes: number;
+  created_at: string;
+  published_at: string | null;
+}
+
+export interface AdminModChannel {
+  id: number;
+  mod_id: string;
+  name: string;
+  public: boolean;
+  has_code: boolean;
+  versions: AdminModVersion[];
+}
+
+export interface AdminModReleases {
+  enabled: boolean;
+  store: { files: number; bytes: number };
+  uploads: number;
+  channels: AdminModChannel[];
+}
+
+export async function fetchModReleases(key: string): Promise<AdminModReleases> {
+  const data = await operatorPost<Partial<AdminModReleases>>('admin_mod_releases', key);
+  return {
+    enabled: Boolean(data.enabled),
+    store: { files: Number(data.store?.files ?? 0), bytes: Number(data.store?.bytes ?? 0) },
+    uploads: Number(data.uploads ?? 0),
+    channels: Array.isArray(data.channels) ? data.channels : [],
+  };
+}
+
+export async function setChannelPublic(key: string, channelId: number, isPublic: boolean): Promise<void> {
+  await operatorPost('admin_mod_channel_update', key, { channel_id: channelId, public: isPublic });
+}
+
+// Der Server speichert nur den Hash, der Code steht einmal in dieser Antwort.
+export async function newChannelCode(key: string, channelId: number): Promise<string> {
+  const data = await operatorPost<{ code?: string }>('admin_mod_channel_update', key, { channel_id: channelId, new_code: true });
+  return String(data.code ?? '');
+}
+
+export async function setModVersionStatus(key: string, versionId: number, status: 'published' | 'withdrawn'): Promise<void> {
+  await operatorPost('admin_mod_version_status', key, { version_id: versionId, status });
+}
+
+export async function deleteModVersion(key: string, versionId: number): Promise<void> {
+  await operatorPost('admin_mod_version_delete', key, { version_id: versionId });
+}
