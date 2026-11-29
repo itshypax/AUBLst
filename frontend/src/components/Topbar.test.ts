@@ -54,6 +54,15 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('Kopfzeile', () => {
+  it('zeigt, zu welchem Mod die Sitzung gehört', () => {
+    app.sessionToken = 'abcd';
+    app.modId = 'AUBMP_Hypax_Submod';
+    render(Topbar, { props: { onResetLayout: vi.fn(), onOpenWorkspaceEditor: vi.fn(), workspaceName: 'Standard' } });
+
+    const chip = screen.getByText('AUBMP Hypax Submod');
+    expect(chip.closest('[data-tooltip]')?.getAttribute('data-tooltip')).toContain('Im Spiel muss derselbe Mod laufen');
+  });
+
   it('fasst Einsatzakte und Statistik in einem Einstieg zusammen', () => {
     render(Topbar, { props: { onResetLayout: vi.fn(), onOpenWorkspaceEditor: vi.fn(), workspaceName: 'Standard' } });
 
