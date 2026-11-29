@@ -1,6 +1,6 @@
 <script lang="ts">
   import FaIcon from './FaIcon.svelte';
-  import { Check, FolderOpen } from '../lib/fontawesome-icons';
+  import { Check, FolderOpen, Search } from '../lib/fontawesome-icons';
   import { vehicleDisplayNameForIdentifier } from '../lib/classify';
   import { dismissLog } from '../lib/polling';
   import { isSpeechRequest } from '../lib/speech-requests';
@@ -9,12 +9,37 @@
   import type { LogRow, VehicleStatusChange } from '../lib/types';
   import StatusBadge from './StatusBadge.svelte';
 
-  type FmsRow = { kind: 'log'; key: string; timestamp: string; row: LogRow } | { kind: 'status'; key: string; timestamp: string; row: VehicleStatusChange };
-  const rows = $derived([
-    ...app.logs.map((row): FmsRow => ({ kind: 'log', key: `log-${row.id}`, timestamp: row.updated_at, row })),
-    ...app.statusHistory.map((row): FmsRow => ({ kind: 'status', key: `status-${row.id}`, timestamp: row.created_at, row })),
-  ].sort((a, b) => b.timestamp.localeCompare(a.timestamp)));
+  type SortMode = 'newest' | 'oldest' | 'vehicle' | 'status';
+  type FmsRow = ({ kind: 'log'; row: LogRow } | { kind: 'status'; row: VehicleStatusChange }) & { key: string; timestamp: string; vehicle: string; text: string };
+
+  let query = $state('');
+  let sort = $state<SortMode>('newest');
+  const allRows = $derived([
+    ...app.logs.map((row): FmsRow => ({ kind: 'log', key: `log-${row.id}`, timestamp: row.updated_at, vehicle: row.entity_id ? entityName(row) : '', text: decodeEntities(row.long_message), row })),
+    ...app.statusHistory.map((row): FmsRow => ({ kind: 'status', key: `status-${row.id}`, timestamp: row.created_at, vehicle: row.vehicle_name || row.game_vehicle_id, text: '', row })),
+  ]);
+  const rows = $derived.by(() => {
+    const needle = query.trim().toLocaleLowerCase('de');
+    return allRows
+      .filter((item) => !needle || `${item.vehicle} ${item.text}`.toLocaleLowerCase('de').includes(needle))
+      .sort((a, b) => compareRows(a, b, sort));
+  });
   let dismissing = $state<Set<number>>(new Set());
+
+  const vehicleOrder = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+
+  function compareRows(a: FmsRow, b: FmsRow, mode: SortMode): number {
+    const newestFirst = b.timestamp.localeCompare(a.timestamp);
+    if (mode === 'oldest') return -newestFirst;
+    if (mode === 'vehicle') return Number(!a.vehicle) - Number(!b.vehicle) || vehicleOrder.compare(a.vehicle, b.vehicle) || newestFirst;
+    if (mode === 'status') return statusRank(a) - statusRank(b) || newestFirst;
+    return newestFirst;
+  }
+
+  // Radio messages carry no status, so they go after all status changes.
+  function statusRank(item: FmsRow): number {
+    return item.kind === 'status' ? Number(item.row.status) : 100;
+  }
 
   function timeOf(row: LogRow): string {
     return row.updated_at?.slice(11, 16) ?? '';
@@ -52,6 +77,19 @@
 <section class="panel">
   <div class="panel-header">
     <h2>FMS-LOG</h2>
+    <span class="spacer"></span>
+    <label class="log-search">
+      <FaIcon icon={Search} size={13} />
+      <span class="sr-only">FMS-Log filtern</span>
+      <input type="text" bind:value={query} placeholder="Filtern" />
+    </label>
+    <select class="log-sort" bind:value={sort} aria-label="FMS-Log sortieren">
+      <option value="newest">Neueste zuerst</option>
+      <option value="oldest">Älteste zuerst</option>
+      <option value="vehicle">Nach Fahrzeug</option>
+      <option value="status">Nach Status</option>
+    </select>
+    <span class="count">{rows.length}</span>
   </div>
   <div class="panel-body log" role="list" aria-live="polite">
     {#each rows as item (item.key)}
@@ -91,12 +129,26 @@
       {/if}
     {/each}
     {#if !rows.length}
-      <div class="empty-hint">Keine FMS-Einträge</div>
+      <div class="empty-hint">{query.trim() ? 'Keine passenden FMS-Einträge' : 'Keine FMS-Einträge'}</div>
     {/if}
   </div>
 </section>
 
 <style>
+  .panel-header { flex-wrap: wrap; }
+  .log-search { display: flex; align-items: center; gap: 5px; color: var(--text-dim); }
+  .log-search input { width: 110px; padding: 4px 7px; font-size: 12px; }
+  .log-sort { padding: 4px 7px; font-size: 12px; }
+
+  .count {
+    font-size: 11px;
+    color: var(--text-dim);
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 1px 7px;
+  }
+
   .log {
     font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
     font-size: 12px;
