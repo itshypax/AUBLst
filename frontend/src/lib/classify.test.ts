@@ -146,6 +146,24 @@ describe('Fahrzeugliste ohne Tabtrennung', () => {
     expect(alarmGroups([unit(1, '5_ITW_A'), unit(2, '4_HLF_1')]).map((group) => group.label)).toEqual(['Wache 4', 'Wache 5']);
   });
 
+  it('ordnet die NEF der Hypax-Submod ab V0.1.6 mit Wachennummer ihren Wachen zu', () => {
+    const columns = stationColumnsMixed([
+      unit(1, '2_NEF_A'),
+      unit(2, '4_NEF_A'),
+      unit(3, '5_NEF_A'),
+      unit(4, '6_RTW_A'),
+      unit(5, '6_NEF_A'),
+      unit(6, '7_RTW_B'),
+      unit(7, '7_NEF_A'),
+      unit(8, '5_ITW_A'),
+    ]);
+
+    const ids = (group: { vehicles: Vehicle[] }) => group.vehicles.map((v) => v.game_vehicle_id);
+    expect(columns[1].map(ids)).toEqual([['2_NEF_A'], ['6_NEF_A', '6_RTW_A']]);
+    expect(columns[2].map(ids)).toEqual([['5_ITW_A', '5_NEF_A']]);
+    expect(columns[3].map(ids)).toEqual([['4_NEF_A'], ['7_NEF_A', '7_RTW_B']]);
+  });
+
   it('stellt den OrgL der Submod zum Rettungsdienst seiner Wache', () => {
     const orgl = unit(1, '4_ORGL_1');
     expect(mainTab(orgl)).toBe('rescue');

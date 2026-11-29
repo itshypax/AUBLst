@@ -67,6 +67,9 @@ describe('Alarmmonitor-Ton', () => {
     expect(monitorVehicleSpeechSources('36_NEF_A')).toEqual([
       './sounds/monitor/tts-conrad/callsigns/36_nef_a.mp3',
     ]);
+    expect(monitorVehicleSpeechSources('6_NEF_A')).toEqual([
+      './sounds/monitor/tts-conrad/callsigns/6_nef_a.mp3',
+    ]);
     expect(monitorVehicleSpeechSources('7-RTW-B')).toEqual([
       './sounds/monitor/tts-conrad/callsigns/7_rtw_b.mp3',
     ]);

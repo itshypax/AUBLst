@@ -40,8 +40,8 @@ def lst_image(proto: str, k: float) -> Image.Image:
     out.alpha_composite(car, ((W - car.width) // 2, 161 - car.height))
     return out
 
-IDS = ["1_KDOW_1", "2_WLF_K_1", "3_WLF_1", "2_MLF_1", "4_ORGL_1", "32_NEF_A", "34_NEF_A", "35_NEF_A",
-       "36_NEF_A", "37_NEF_A", "4_RTW_A", "4_RTW_B", "4_RTW_R", "5_ITW_A", "6_RTW_A", "6_RTW_B", "7_RTW_A", "7_RTW_B", "1_HLF_1"]
+IDS = ["1_KDOW_1", "2_WLF_K_1", "3_WLF_1", "2_MLF_1", "4_ORGL_1", "2_NEF_A", "4_NEF_A", "5_NEF_A",
+       "6_NEF_A", "7_NEF_A", "4_RTW_A", "4_RTW_B", "4_RTW_R", "5_ITW_A", "6_RTW_A", "6_RTW_B", "7_RTW_A", "7_RTW_B", "1_HLF_1"]
 W, H = 347, 173
 
 
