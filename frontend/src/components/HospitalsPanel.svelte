@@ -28,33 +28,46 @@
     return Math.min(100, Math.max(0, (Number(value) / t) * 100));
   }
 
-  function reservationCount(hospitalId: number, bedType: 'ward' | 'icu'): number {
+  function reservationsFor(hospitalId: number, bedType: 'ward' | 'icu') {
     return app.hospitalReservations.filter(
       (item) =>
         item.hospital_id === hospitalId && item.bed_type === bedType && reservationAffectsCapacity(item, app.vehicles),
-    ).length;
+    );
   }
 
-  function capacityTooltip(label: string, effective: number, total: number, reserved: number): string {
-    return `${label}: ${effective}/${total} frei${reserved > 0 ? ` · ${reserved} vorgemerkt` : ''}`;
+  function capacityTooltip(label: string, effective: number, total: number, reserved: number, orgl: number): string {
+    const free = effective < 0 ? `${-effective} überbelegt von ${total}` : `${effective}/${total} frei`;
+    const marked = reserved > 0 ? ` · ${reserved} vorgemerkt${orgl > 0 ? `, davon ${orgl} vom OrgL` : ''}` : '';
+    return `${label}: ${free}${marked}`;
   }
 </script>
 
 {#snippet bedCell(hospitalId: number, bedType: 'ward' | 'icu', label: string, available: number, total: number)}
-  {@const reserved = reservationCount(hospitalId, bedType)}
-  {@const effective = Math.max(0, Number(available) - reserved)}
+  {@const reservations = reservationsFor(hospitalId, bedType)}
+  {@const reserved = reservations.length}
+  {@const effective = Number(available) - reserved}
+  {@const level = hospitalCapacityLevel(effective)}
   <div
-    class="bed {hospitalCapacityLevel(effective)}"
-    data-tooltip={capacityTooltip(label, effective, total, reserved)}
+    class="bed {level}"
+    data-tooltip={capacityTooltip(label, effective, total, reserved, reservations.filter((item) => item.assigned_by === 'orgl').length)}
   >
     <span class="bed-label">{label}</span>
-    <span class="capacity" aria-label={`${label}: ${effective} frei von ${total}, ${reserved} vorgemerkt`}>
-      <span class="available {hospitalCapacityLevel(effective)}" style="width: {capacityShare(effective, total)}%"></span>
-      {#if reserved > 0}
+    <span
+      class="capacity"
+      aria-label={level === 'over'
+        ? `${label}: ${-effective} überbelegt von ${total}, ${reserved} vorgemerkt`
+        : `${label}: ${effective} frei von ${total}, ${reserved} vorgemerkt`}
+    >
+      <span class="available {level}" style="width: {capacityShare(effective, total)}%"></span>
+      {#if reserved > 0 && level !== 'over'}
         <span class="reserved" style="width: {capacityShare(reserved, total)}%"></span>
       {/if}
     </span>
-    <span class="value {hospitalCapacityLevel(effective)}"><strong>{effective}</strong> frei <small>von {total}</small></span>
+    {#if level === 'over'}
+      <span class="value over"><strong>{-effective}</strong> überbelegt <small>von {total}</small></span>
+    {:else}
+      <span class="value {level}"><strong>{effective}</strong> frei <small>von {total}</small></span>
+    {/if}
   </div>
 {/snippet}
 
@@ -177,8 +190,13 @@
     display: flex;
   }
 
-  .bed.full .capacity {
+  .bed.full .capacity,
+  .bed.over .capacity {
     border-color: rgba(232, 82, 74, 0.65);
+  }
+
+  .bed.over .capacity {
+    background: repeating-linear-gradient(135deg, rgba(232, 82, 74, 0.85) 0 2px, rgba(232, 82, 74, 0.25) 2px 4px);
   }
 
   .available {
@@ -228,7 +246,9 @@
     color: var(--hospital-capacity-low-text);
   }
 
-  .value.full strong {
+  .value.full strong,
+  .value.over,
+  .value.over strong {
     color: var(--danger-text);
   }
 

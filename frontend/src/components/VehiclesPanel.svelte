@@ -242,7 +242,7 @@
                       <span class="vehicle-label" data-tooltip={rowTitle(v, reservation)}>
                         <span class="name">{displayName(v)}</span>
                         {#if reservation}
-                          <span class="destination" class:intensive={reservation.bed_type === 'icu'}>→ {reservation.hospital_name || 'Klinik'}{reservation.bed_type === 'icu' ? ' · Intensiv' : ''}</span>
+                          <span class="destination" class:intensive={reservation.bed_type === 'icu'}>→ {reservation.hospital_name || 'Klinik'}{reservation.bed_type === 'icu' ? ' · Intensiv' : ''}{#if reservation.assigned_by === 'orgl'} <span class="orgl-badge" data-tooltip="Zugewiesen vom OrgL">OrgL</span>{/if}</span>
                         {/if}
                       </span>
                       {#if warnIds.has(v.id)}

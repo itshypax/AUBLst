@@ -3,6 +3,7 @@
   import { Bed, Check, Hospital, ShieldPlus, X } from '../lib/fontawesome-icons';
   import { api } from '../lib/api';
   import { focusTrap } from '../lib/focus';
+  import { hospitalBedFor } from '../lib/hospital-capacity';
   import { reservationAffectsCapacity } from '../lib/hospital-reservations';
   import { refreshState } from '../lib/polling';
   import { createRouteCalculator, formatDistance, type RouteDistance } from '../lib/routing';
@@ -54,17 +55,27 @@
 
   function free(hospital: HospitalRow, bedType: 'ward' | 'icu'): number {
     const reported = bedType === 'icu' ? Number(hospital.icu_available) : Number(hospital.ward_available);
-    return Math.max(0, reported - reserved(hospital.id, bedType));
+    return reported - reserved(hospital.id, bedType);
+  }
+
+  function bookable(hospital: HospitalRow, bedType: 'ward' | 'icu'): 'ward' | 'icu' | null {
+    return hospitalBedFor(bedType, free(hospital, 'ward'), free(hospital, 'icu'));
+  }
+
+  function bedText(hospital: HospitalRow, bedType: 'ward' | 'icu'): string {
+    const booked = bookable(hospital, bedType);
+    return booked && booked !== bedType ? 'auf Intensiv' : `${Math.max(0, free(hospital, bedType))} frei`;
   }
 
   async function assign(hospital: HospitalRow, bedType: 'ward' | 'icu'): Promise<void> {
-    if (busy || free(hospital, bedType) < 1) return;
+    if (busy || !bookable(hospital, bedType)) return;
     busy = true;
     errorMsg = '';
     try {
-      await api('hospital_reservation_set', { vehicle_id: vehicleId, hospital_id: hospital.id, bed_type: bedType });
+      const result = await api<{ bed_type?: 'ward' | 'icu' }>('hospital_reservation_set', { vehicle_id: vehicleId, hospital_id: hospital.id, bed_type: bedType });
       await refreshState();
-      showNotice(`${vehicle?.name || vehicle?.game_vehicle_id} für ${hospital.name || 'Klinik'} vorgemerkt`);
+      const onIcu = result?.bed_type === 'icu' && bedType === 'ward' ? ' (Intensiv)' : '';
+      showNotice(`${vehicle?.name || vehicle?.game_vehicle_id} für ${hospital.name || 'Klinik'} vorgemerkt${onIcu}`);
       app.hospitalAssignmentVehicleId = null;
     } catch (error) {
       errorMsg = (error as Error).message;
@@ -120,19 +131,20 @@
             </div>
             <button
               class:active={current?.hospital_id === hospital.id && current?.bed_type === 'ward'}
-              disabled={busy || !canWrite() || free(hospital, 'ward') < 1}
+              class:switch={bookable(hospital, 'ward') === 'icu'}
+              disabled={busy || !canWrite() || !bookable(hospital, 'ward')}
               onclick={() => void assign(hospital, 'ward')}
             >
               {#if current?.hospital_id === hospital.id && current?.bed_type === 'ward'}<FaIcon icon={Check} size={14} />{:else}<FaIcon icon={Bed} size={14} />{/if}
-              <span class="bed-label">Normal</span><span>{free(hospital, 'ward')} frei</span>
+              <span class="bed-label">Normal</span><span>{bedText(hospital, 'ward')}</span>
             </button>
             <button
               class:active={current?.hospital_id === hospital.id && current?.bed_type === 'icu'}
-              disabled={busy || !canWrite() || free(hospital, 'icu') < 1}
+              disabled={busy || !canWrite() || !bookable(hospital, 'icu')}
               onclick={() => void assign(hospital, 'icu')}
             >
               {#if current?.hospital_id === hospital.id && current?.bed_type === 'icu'}<FaIcon icon={Check} size={14} />{:else}<FaIcon icon={ShieldPlus} size={14} />{/if}
-              <span class="bed-label">Intensiv</span><span>{free(hospital, 'icu')} frei</span>
+              <span class="bed-label">Intensiv</span><span>{bedText(hospital, 'icu')}</span>
             </button>
           </div>
         {/each}
@@ -172,6 +184,7 @@
   .hospital-row button { justify-content: flex-start; font-size: 12px; }
   .hospital-row button span:last-child { margin-left: auto; color: var(--text-dim); font-size: 10px; }
   .hospital-row button .bed-label { color: inherit; font-size: 11px; }
+  .hospital-row button.switch span:last-child { color: var(--danger-text); }
   .hospital-row button.active { border-color: var(--selection); background: var(--accent-soft); }
   .error { margin-top: 10px; padding: 8px 10px; border-left: 3px solid var(--danger); background: rgba(255, 82, 82, 0.08); color: var(--danger); font-size: 12px; }
   footer { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }

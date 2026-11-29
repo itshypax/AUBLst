@@ -73,6 +73,7 @@ export interface HospitalReservation {
   game_vehicle_id: string;
   vehicle_name: string | null;
   hospital_name: string | null;
+  assigned_by?: 'dispatch' | 'orgl';
 }
 
 export interface MonitorHospitalCapacity {
