@@ -162,6 +162,8 @@
   });
 
   const game = $derived(app.sessionToken ? adapterIndicator(app.adapter, nowMs) : null);
+  // Mod-IDs schreiben Leerzeichen als Unterstrich, angezeigt wird der Ordnername.
+  const modName = $derived(app.sessionToken && app.modId ? app.modId.replaceAll('_', ' ') : null);
 </script>
 
 <header class="topbar">
@@ -177,6 +179,12 @@
     <FaIcon icon={Clock} size={14} />
     <span>{clockText}</span>
   </div>
+
+  {#if modName}
+    <div class="mod-chip" data-tooltip={`Die Sitzung gehört zu ${modName}. Im Spiel muss derselbe Mod laufen, sonst fehlen Fahrzeuge oder es sind die falschen.`}>
+      <span>{modName}</span>
+    </div>
+  {/if}
 
   <div class="game-states">
     {#each gameStates as row (row.message)}
@@ -333,7 +341,8 @@
   .brand-name { font-size: 17px; font-weight: 700; letter-spacing: 0.03em; line-height: 1; }
   .brand-lst { font-weight: 300; color: var(--text-dim); }
   .build-version { color: var(--text-dim); font-size: 9px; line-height: 1; }
-  .clock { display: flex; align-items: center; gap: 6px; padding: 4px 9px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .clock, .mod-chip { display: flex; align-items: center; gap: 6px; padding: 4px 9px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .mod-chip { font-size: 12px; white-space: nowrap; }
   .clock :global(svg) { color: var(--text-dim); }
   .game-states { display: flex; flex: 1 1 320px; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
   .game-state { font-size: 12px; padding: 3px 8px; border-radius: var(--radius-sm); border: 1px solid var(--attention-border); background: var(--attention-bg); color: var(--attention-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(360px, 100%); }
