@@ -23,12 +23,10 @@ describe('Statusanzeige', () => {
 });
 
 describe('Spielstatus plus Buchstabe', () => {
-  it('hängt C an den Status vor der Alarmierung', () => {
-    expect(statusDisplay(0, { alarmFrom: 2 })).toBe('2C');
-    expect(statusDisplay('C', { alarmFrom: 1 })).toBe('1C');
-    expect(statusDisplay(0, { alarmFrom: 0 })).toBe('C');
-    expect(statusDisplay(0, { alarmFrom: null })).toBe('C');
-    expect(statusDisplay(0, { alarmFrom: 2, called: true })).toBe('2C');
+  it('zeigt alarmierte Fahrzeuge nur als C, ohne den Status davor', () => {
+    expect(statusDisplay(0, { alarmFrom: 2 })).toBe('C');
+    expect(statusDisplay('C', { alarmFrom: 1 })).toBe('C');
+    expect(statusDisplay(0, { alarmFrom: 2, called: true })).toBe('C');
   });
 
   it('hängt J an den Status bei einer Sprechaufforderung', () => {

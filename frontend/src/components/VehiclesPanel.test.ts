@@ -126,7 +126,7 @@ describe('Fahrzeugliste ohne Tabtrennung', () => {
 });
 
 describe('Statusbadge mit Spielstatus und Sprechaufforderung', () => {
-  it('zeigt 2C für ein alarmiertes Fahrzeug und 3J nach quittiertem Sprechwunsch', () => {
+  it('zeigt C für ein alarmiertes Fahrzeug und 3J nach quittiertem Sprechwunsch', () => {
     app.vehicles = [
       { ...fireVehicle(1, 1, 'HLF', 0), alarm_from_status: 2 },
       fireVehicle(2, 1, 'DLK', 3),
@@ -136,7 +136,7 @@ describe('Statusbadge mit Spielstatus und Sprechaufforderung', () => {
     ];
     render(VehiclesPanel);
 
-    expect(screen.getByText('2C')).toBeTruthy();
+    expect(screen.getByText('C')).toBeTruthy();
     expect(screen.getByText('3J')).toBeTruthy();
     expect(screen.getByText('3J').classList.contains('status-called')).toBe(true);
   });

@@ -76,6 +76,6 @@ describe('Alarmmonitor-Karte', () => {
 
     const { container } = render(AlarmMonitorMap, { props: { incidents: [{ event, vehicles: [vehicle] }] } });
 
-    await waitFor(() => expect(container.querySelector('.vehicle-flag b')?.textContent).toBe('2C'));
+    await waitFor(() => expect(container.querySelector('.vehicle-flag b')?.textContent).toBe('C'));
   });
 });

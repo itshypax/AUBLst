@@ -118,7 +118,7 @@ describe('Spieler-Alarmmonitor', () => {
 
     render(AlarmMonitorPage);
 
-    expect(screen.getByText('2C')).toBeTruthy();
+    expect(screen.getByText('C')).toBeTruthy();
     expect(screen.getByText('3J')).toBeTruthy();
     expect(screen.getByText('3J').closest('.vehicle-row')?.classList.contains('status-j-call')).toBe(true);
     expect(screen.getByText('1-ELW-1').closest('.vehicle-row')?.classList.contains('status-j-call')).toBe(false);

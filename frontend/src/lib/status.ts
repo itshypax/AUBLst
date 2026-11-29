@@ -11,8 +11,8 @@ export const STATUS_LABELS: Readonly<Record<number, string>> = {
   9: 'Sonderstatus',
 };
 
-// Zusatz zur Anzeige: Status vor der Alarmierung für "2C" (alarmiert, vorher
-// auf 2) und Sprechaufforderung für "3J". C hat Vorrang vor J.
+// Zusatz zur Anzeige: Sprechaufforderung für "3J". C hat Vorrang vor J.
+// alarmFrom kommt weiter mit, die Anzeige zeigt aber nur "C" (Josua).
 export interface StatusExtras {
   alarmFrom?: number | null;
   called?: boolean;
@@ -25,10 +25,7 @@ export function statusCode(value: number | string): number | null {
 }
 
 export function statusDisplay(value: number | string, extra: StatusExtras = {}): string {
-  if (statusCode(value) === 0) {
-    const before = extra.alarmFrom == null ? NaN : Number(extra.alarmFrom);
-    return Number.isFinite(before) && before !== 0 ? `${before}C` : 'C';
-  }
+  if (statusCode(value) === 0) return 'C';
   if (extra.called) return `${value}J`;
   return String(value);
 }
