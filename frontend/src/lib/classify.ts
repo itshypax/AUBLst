@@ -8,7 +8,8 @@ const RESCUE_STATIONS = new Set(['72', '74', '6', '7', 'CHRISTOPH']);
 
 // Die Hypax-Submod bis V0.1.5 nummerierte ihre NEF als 3 vor der Wache, ab V0.1.6 heißen sie wieder
 // 2_NEF_A bis 7_NEF_A. 5_NEF_A und 5_ITW_A stehen an der Klinik (Wache 5), die externen Rettungswachen
-// heißen 6 und 7 statt 72 und 74.
+// heißen 6 und 7 statt 72 und 74. Ab V0.1.7 zählt ihr Rettungsdienst mit Ziffern: 4_RTW_1 statt 4_RTW_A,
+// R wird 9 und Z wird 5.
 const SUBMOD_NEF_STATIONS: Record<string, string> = { '32': '2', '34': '4', '35': '5', '36': '6', '37': '7' };
 
 // Einheiten ohne Kartenposition; alarmierbar, aber nicht in der Übersicht

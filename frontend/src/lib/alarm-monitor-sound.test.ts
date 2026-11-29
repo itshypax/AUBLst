@@ -82,7 +82,7 @@ describe('Alarmmonitor-Ton', () => {
     expect(monitorVehicleSpeechSources('2-WLF-K-1')).toEqual([
       './sounds/monitor/tts-conrad/callsigns/2_wlf_k_1.mp3',
     ]);
-    for (const callsign of ['2_DLK_1', '3_TMF_1', '4_DLK_1', '4_ORGL_1']) {
+    for (const callsign of ['2_DLK_1', '3_TMF_1', '4_DLK_1', '4_ORGL_1', '4_RTW_1', '2_RTW_5', '2_ITW_9']) {
       expect(monitorVehicleSpeechSources(callsign)).toEqual([
         `./sounds/monitor/tts-conrad/callsigns/${callsign.toLowerCase()}.mp3`,
       ]);
