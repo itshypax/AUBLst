@@ -117,7 +117,7 @@ describe('Aktueller Einsatz', () => {
       expect(bell().nextElementSibling).toBe(screen.getByRole('button', { name: /^Alarmieren/ }));
     });
 
-    it('schickt ohne Glocke signal 0 und schaltet sie danach wieder an', async () => {
+    it('schickt ohne Glocke signal 0 und bleibt für den Einsatz aus', async () => {
       render(CurrentEventPanel);
 
       await fireEvent.click(bell());
@@ -127,7 +127,7 @@ describe('Aktueller Einsatz', () => {
 
       await waitFor(() => expect(assignPayloads()).toHaveLength(1));
       expect(assignPayloads()[0]).toMatchObject({ event_id: 1030, vehicle_ids: [4], signal: 0 });
-      await waitFor(() => expect(bell().getAttribute('aria-pressed')).toBe('true'));
+      expect(bell().getAttribute('aria-pressed')).toBe('false');
     });
 
     it('schickt mit Glocke kein signal', async () => {
@@ -139,16 +139,19 @@ describe('Aktueller Einsatz', () => {
       expect(assignPayloads()[0]).not.toHaveProperty('signal');
     });
 
-    it('schaltet beim Einsatzwechsel wieder an', async () => {
+    it('merkt sich die Glocke je Einsatz', async () => {
       render(CurrentEventPanel);
       await fireEvent.click(bell());
       expect(bell().getAttribute('aria-pressed')).toBe('false');
 
       const other = { ...app.assignEvent!, id: 1031, game_event_id: '31', name: 'Brand' };
+      const first = app.assignEvent!;
       app.events = [...app.events, other];
       app.assignEvent = other;
 
       await waitFor(() => expect(bell().getAttribute('aria-pressed')).toBe('true'));
+      app.assignEvent = first;
+      await waitFor(() => expect(bell().getAttribute('aria-pressed')).toBe('false'));
     });
   });
 

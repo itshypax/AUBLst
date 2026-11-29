@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SvelteSet } from 'svelte/reactivity';
   import { calledVehicleIds } from '../lib/speech-requests';
   import FaIcon from './FaIcon.svelte';
   import {
@@ -55,8 +56,8 @@
   let returning = $state<Set<number>>(new Set());
   let alarmTransitionVehicleIds = $state<Set<number>>(new Set());
   let alarmTransitionEventId = $state<number | null>(null);
-  // Off applies to the next alarm only, so a forgotten switch cannot silence later ones.
-  let withSignal = $state(true);
+  // Kept per event, so follow-up alarms of a quiet call stay quiet.
+  const silentEventIds = new SvelteSet<number>();
   let errorMsg = $state('');
   let playerBusy = $state(false);
 
@@ -70,6 +71,7 @@
     app.assignEvent ? (app.events.find((event) => event.id === app.assignEvent?.id) ?? app.assignEvent) : null,
   );
   const currentEventId = $derived(currentEvent?.id ?? null);
+  const withSignal = $derived(currentEventId === null || !silentEventIds.has(currentEventId));
   const currentEventLocation = $derived(currentEvent ? roadLocationLabel(currentEvent, app.routing) : null);
   const assignedIds = $derived(
     new Set(
@@ -200,6 +202,12 @@
     return () => document.removeEventListener('pointerdown', closeOnOutsidePointer);
   });
 
+  function toggleSignal(): void {
+    if (currentEventId === null) return;
+    if (withSignal) silentEventIds.add(currentEventId);
+    else silentEventIds.delete(currentEventId);
+  }
+
   $effect(() => {
     const id = currentEventId;
     feedbackRows = [];
@@ -207,7 +215,6 @@
     vehicleSearch = '';
     showResults = false;
     errorMsg = '';
-    withSignal = true;
     if (!id) return;
     void loadFeedback(id);
     const timer = window.setInterval(() => void loadFeedback(id), 5000);
@@ -362,7 +369,6 @@
         modes: chosenModes,
         ...(withSignal ? {} : { signal: 0 }),
       });
-      withSignal = true;
       const count = stagedVehicleCount;
       bridgeAlarmTransition(
         currentEvent.id,
@@ -452,7 +458,7 @@
         aria-pressed={withSignal}
         data-tooltip={withSignal ? 'Mit Sondersignal' : 'Ohne Sondersignal'}
         disabled={busy}
-        onclick={() => (withSignal = !withSignal)}
+        onclick={toggleSignal}
       >
         <FaIcon icon={withSignal ? Bell : BellSlash} size={14} />
       </button>
