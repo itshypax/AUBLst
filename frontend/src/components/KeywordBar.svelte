@@ -140,7 +140,7 @@
         aria-expanded={open && suggestions.length > 0}
         aria-controls={listId}
         aria-activedescendant={open && suggestions[active] ? `${listId}-${active}` : undefined}
-        placeholder="Stichwort hinzufügen …"
+        placeholder={pills.length ? '' : 'Stichwort hinzufügen …'}
         autocomplete="off"
         bind:value={query}
         onfocus={() => (open = true)}
