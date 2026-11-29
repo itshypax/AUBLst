@@ -3,7 +3,6 @@
   "extends": "AUBMP",
   "icons": [
     { "game_vehicle_id": "1_KDOW_1", "file": "1_KDOW_1.webp" },
-    { "game_vehicle_id": "1_DLK_1", "file": "1_DLK_1.webp" },
     { "game_vehicle_id": "1_RTW_A", "file": "1_RTW_A.webp" },
     { "game_vehicle_id": "2_RTW_A", "file": "2_RTW_A.webp" },
     { "game_vehicle_id": "2_MLF_1", "file": "2_MLF_1.webp" },
