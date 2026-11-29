@@ -170,7 +170,16 @@ function action_sync(PDO $pdo): void {
     $vehicle_changes = ['positions' => false, 'data' => false];
     upsert_vehicles($pdo, $sid, $data['vehicles'] ?? [], $leaders_dirty, $leader_event_ids, $vehicle_changes);
     foreach (($data['hospitals'] ?? []) as $h) { upsert_hospital($pdo, $sid, $h); }
-    foreach (($data['messages'] ?? []) as $m) { upsert_message($pdo, $sid, $m); }
+    $orgl_reports = false;
+    foreach (($data['messages'] ?? []) as $m) {
+        $report = is_array($m) ? orgl_hospital_report($m) : null;
+        if ($report) {
+            $orgl_reports = true;
+            $rejected = apply_orgl_hospital_report($pdo, $session, $report);
+            if ($rejected !== null) $m['long_message'] = ($m['long_message'] ?? '') . ' (abgelehnt: ' . $rejected . ')';
+        }
+        upsert_message($pdo, $sid, $m);
+    }
     foreach (($data['events'] ?? []) as $e) {
         $e['created_by'] = 'game';
         upsert_event($pdo, $sid, $e, $leaders_dirty);
@@ -205,6 +214,8 @@ function action_sync(PDO $pdo): void {
         mark_session_activity($pdo, $sid);
     }
     $pdo->commit();
+    // Ein 505 aus der Transaktion, siehe command_cache_bump.
+    if ($orgl_reports) command_cache_bump($sid);
     revision_cache_refresh($pdo, $sid);
     respond_json(200, ['ok' => true, 'session_id' => $sid]);
 }

@@ -87,6 +87,33 @@ describe('Krankenhäuser', () => {
     expect(row.querySelector('.reserved')).not.toBeNull();
   });
 
+  it('zeigt eine Überbelegung rot mit Betrag und nennt die Vormerkungen des OrgL', () => {
+    app.hospitals = [{ ...hospital(1, 'Uniklinik'), ward_available: 0 }];
+    const reservation = (id: number, assigned_by: 'dispatch' | 'orgl') => ({
+      id,
+      vehicle_id: 70 + id,
+      hospital_id: 1,
+      bed_type: 'ward' as const,
+      status: 'reserved' as const,
+      created_at: '',
+      updated_at: '',
+      arrived_at: null,
+      game_vehicle_id: `7${id}_RTW_1`,
+      vehicle_name: `7${id}-RTW-1`,
+      hospital_name: 'Uniklinik',
+      assigned_by,
+    });
+    app.hospitalReservations = [reservation(1, 'orgl'), reservation(2, 'dispatch')];
+    render(HospitalsPanel);
+
+    const row = screen.getByText('Uniklinik').closest('.hospital') as HTMLElement;
+    const normalBed = within(row).getByText('Normal').closest('.bed') as HTMLElement;
+    expect(normalBed.classList.contains('over')).toBe(true);
+    expect(within(normalBed).getByText('2')).toBeTruthy();
+    expect(within(normalBed).getByText('überbelegt', { exact: true })).toBeTruthy();
+    expect(normalBed.getAttribute('data-tooltip')).toBe('Normal: 2 überbelegt von 10 · 2 vorgemerkt, davon 1 vom OrgL');
+  });
+
   it('ignoriert eine alte Ankunft, sobald das Fahrzeug wieder Status 1 hat', () => {
     app.vehicles = [
       {

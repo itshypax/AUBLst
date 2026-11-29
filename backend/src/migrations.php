@@ -340,6 +340,13 @@ function migration_definitions(): array {
         '2026112901_mod_downloads' => static function (PDO $pdo): void {
             foreach (mod_download_tables() as $sql) $pdo->exec($sql);
         },
+        // Wer die Klinik zugewiesen hat: Disponent oder OrgL im Spiel.
+        '2026112910_hospital_reservation_origin' => static function (PDO $pdo): void {
+            if (!database_column_exists($pdo, 'hospital_reservations', 'assigned_by')) {
+                $pdo->exec("ALTER TABLE hospital_reservations
+                    ADD COLUMN assigned_by ENUM('dispatch','orgl') NOT NULL DEFAULT 'dispatch' AFTER baseline_available");
+            }
+        },
     ];
 }
 

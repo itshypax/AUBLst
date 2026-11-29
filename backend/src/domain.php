@@ -56,6 +56,34 @@ function hospital_reservation_should_clear($status): bool {
     return in_array((int)$status, [1, 2], true);
 }
 
+// Klinikzuweisung des OrgL aus dem Spiel, als Meldung mit Zusatzfeldern.
+function orgl_hospital_report(array $message): ?array {
+    $vehicle = (string)($message['entity_id'] ?? '');
+    $hospital = $message['orgl_hospital'] ?? null;
+    $bed = $message['bed_type'] ?? null;
+    if ($vehicle === '' || !is_int($hospital) || $hospital < 0 || $hospital > 3) return null;
+    if (!in_array($bed, ['ward', 'icu'], true)) return null;
+    return ['game_vehicle_id' => $vehicle, 'game_hospital_id' => $hospital, 'bed_type' => $bed];
+}
+
+// Wie im Spiel: Ist Normal voll, belegt der Patient ein Intensivbett. Ein
+// Intensivpatient bekommt nie ein Normalbett, das Spiel schickt ihn weiter.
+function hospital_bed_for(string $requested, int $freeWard, int $freeIcu): ?string {
+    if ($requested === 'icu') return $freeIcu > 0 ? 'icu' : null;
+    if ($requested !== 'ward') return null;
+    if ($freeWard > 0) return 'ward';
+    return $freeIcu > 0 ? 'icu' : null;
+}
+
+// Der Adapter schickt einen Stapel nach einem Netzfehler noch einmal.
+function orgl_reservation_unchanged(?array $current, int $hospitalId, string $bedType): bool {
+    return $current !== null
+        && ($current['status'] ?? '') === 'reserved'
+        && ($current['assigned_by'] ?? '') === 'orgl'
+        && (int)($current['hospital_id'] ?? 0) === $hospitalId
+        && ($current['bed_type'] ?? '') === $bedType;
+}
+
 function vehicle_has_incident_type(array $vehicle, string $type): bool {
     $text = strtoupper(implode(' ', array_filter([
         $vehicle['game_vehicle_id'] ?? null,

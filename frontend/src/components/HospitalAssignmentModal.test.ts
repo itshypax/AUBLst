@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app, resetSessionData } from '../lib/state.svelte';
@@ -45,6 +45,28 @@ describe('Klinikzuweisung', () => {
     const nearest = screen.getByText('500 m · Luftlinie (Fallback)');
     expect(nearest.classList.contains('nearest')).toBe(true);
     expect(screen.getByText('1,0 km · Luftlinie (Fallback)').classList.contains('nearest')).toBe(false);
+  });
+
+  it('bietet bei vollem Normalbereich das Intensivbett an, aber nie umgekehrt', async () => {
+    const user = userEvent.setup();
+    app.hospitals = [
+      { id: 2, name: 'Hanseklinik', x: 3000, y: 4000, ward_total: 10, ward_available: 0, icu_total: 4, icu_available: 2 },
+      { id: 3, name: 'Uniklinik', x: 10000, y: 0, ward_total: 12, ward_available: 6, icu_total: 6, icu_available: 0 },
+      { id: 4, name: 'Krankenhaus Berg', x: 0, y: 9000, ward_total: 16, ward_available: 0, icu_total: 6, icu_available: 0 },
+    ];
+    app.hospitalReservations = [];
+    render(HospitalAssignmentModal);
+
+    const bed = (hospital: string, label: string) =>
+      within(screen.getByText(hospital).closest('.hospital-row') as HTMLElement).getByRole('button', { name: new RegExp(label) });
+    const hanseWard = bed('Hanseklinik', 'Normal');
+    expect(hanseWard.hasAttribute('disabled')).toBe(false);
+    expect(hanseWard.textContent).toContain('auf Intensiv');
+    expect(bed('Uniklinik', 'Intensiv').hasAttribute('disabled')).toBe(true);
+    expect(bed('Krankenhaus Berg', 'Normal').hasAttribute('disabled')).toBe(true);
+
+    await user.click(hanseWard);
+    await waitFor(() => expect(mocks.api).toHaveBeenCalledWith('hospital_reservation_set', { vehicle_id: 1, hospital_id: 2, bed_type: 'ward' }));
   });
 
   it('kann eine bestehende Zuweisung nachträglich aufheben', async () => {
