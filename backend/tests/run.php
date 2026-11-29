@@ -944,6 +944,10 @@ test_case('Gleiches Stichwort ergibt keinen zweiten Journaleintrag, Signal an oh
     apply_event_keyword($pdo, $session, $event(), $fields(null, 1));
     expect_same(1, (int)$event()['keyword_signal'], 'Signal wieder an wird gespeichert');
     expect_same(0, $count('commands'), 'Ohne Stichwort und mit Signal kein 507');
+
+    apply_event_keyword($pdo, $session, $event(), $fields('B4', 1), false);
+    expect_same('B4', $event()['keyword'], 'Ohne Befehl wird trotzdem gespeichert');
+    expect_same(0, $count('commands'), 'Ohne Befehl kein 507');
 });
 
 test_case('Teilen-Code prüft die AAO grob', static function (): void {

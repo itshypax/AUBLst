@@ -415,7 +415,10 @@ function action_events_set_keyword(PDO $pdo): void {
         $pdo->rollBack();
         respond_json(404, ['error' => 'Der Einsatz ist nicht mehr aktiv.']);
     }
-    apply_event_keyword($pdo, $session, $event, $keyword['fields']);
+    // Die Mod deckt einen Einsatz auf, sobald ein 507 ihn sucht. Vor dem ersten Alarm geht das Stichwort darum erst mit dem Alarm raus.
+    $stmt = $pdo->prepare('SELECT 1 FROM assignments WHERE event_id = ? AND session_id = ? LIMIT 1');
+    $stmt->execute([$event_id, $sid]);
+    apply_event_keyword($pdo, $session, $event, $keyword['fields'], (bool)$stmt->fetchColumn());
     touch_session($pdo, $sid);
     $pdo->commit();
     revision_cache_refresh($pdo, $sid);

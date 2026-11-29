@@ -43,7 +43,7 @@ function keyword_command_needed(?string $saved_keyword, array $fields, ?string $
 }
 
 // Läuft in der Transaktion des Aufrufers.
-function apply_event_keyword(PDO $pdo, array $session, array $event, array $fields): void {
+function apply_event_keyword(PDO $pdo, array $session, array $event, array $fields, bool $send_command = true): void {
     $sid = (int)$session['id'];
     $event_id = (int)$event['id'];
     $stmt = $pdo->prepare('UPDATE events SET keyword = ?, keyword_text = ?, keyword_signal = ?, keyword_category = ?
@@ -63,7 +63,7 @@ function apply_event_keyword(PDO $pdo, array $session, array $event, array $fiel
 
     $game_event_id = trim((string)($event['game_event_id'] ?? ''));
     // Ohne Spiel-ID hat der Einsatz im Spiel noch keine Gegenseite, der Abgleich liefert sie später nicht nach.
-    if ($game_event_id === '' || !keyword_command_needed($event['keyword'] ?? null, $fields, $event['keyword_text'] ?? null)) return;
+    if (!$send_command || $game_event_id === '' || !keyword_command_needed($event['keyword'] ?? null, $fields, $event['keyword_text'] ?? null)) return;
     if (!game_command_enabled($session, 507, new DateTimeImmutable('now', app_time_zone()))) return;
     insert_game_command($pdo, $sid, 507, keyword_game_fields($game_event_id, $fields['keyword'], $fields['keyword_text'], (int)$fields['keyword_signal']));
 }
