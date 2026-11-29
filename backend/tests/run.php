@@ -344,8 +344,10 @@ test_case('AUBMP verwendet das neue Kartenbild mit separater Spielarea', static 
     expect_same(['x' => 104.0, 'y' => 200.0, 'width' => 4096.0, 'height' => 4096.0], $map['content_rect']);
 });
 
-test_case('Die Hypax-Submod teilt Karte und Straßennetz mit AUBMP', static function (): void {
-    expect_same(local_map_definition('AUBMP'), local_map_definition('AUBMP_Hypax_Submod'));
+test_case('Die Hypax-Submod hat eine eigene Karte und teilt das Straßennetz mit AUBMP', static function (): void {
+    $map = local_map_definition('AUBMP_Hypax_Submod');
+    expect_same('AUBMP_Hypax_Submod.webp', basename((string)$map['file']));
+    expect_same(local_map_definition('AUBMP')['content_rect'], $map['content_rect']);
     expect_same(routing_file_for_mod('AUBMP'), routing_file_for_mod('AUBMP_Hypax_Submod'));
     expect_true(routing_file_for_mod('AUBMP') !== null);
     expect_same(null, map_base_mod('../AUBMP'));
