@@ -6,9 +6,9 @@ export type MainTab = 'fire' | 'rescue';
 const RESCUE_TYPES = new Set(['RTW', 'KTW', 'NKTW', 'GRTW', 'ITW', 'NEF', 'NAW', 'RTH', 'ITH', 'GWSAN', 'GWRH', 'ORGL']);
 const RESCUE_STATIONS = new Set(['72', '74', '6', '7', 'CHRISTOPH']);
 
-// Die Hypax-Submod nummeriert ihre NEF als 3 vor der Wache, 35_NEF_A fährt aber von Wache 4; 5_ITW_A steht an
-// der Klinik (Wache 5), ihre externen Rettungswachen heißen 6 und 7 statt 72 und 74.
-const SUBMOD_NEF_STATIONS: Record<string, string> = { '32': '2', '34': '4', '35': '4', '36': '6', '37': '7' };
+// Die Hypax-Submod nummeriert ihre NEF als 3 vor der Wache. 35_NEF_A und 5_ITW_A stehen an der Klinik
+// (Wache 5), ihre externen Rettungswachen heißen 6 und 7 statt 72 und 74.
+const SUBMOD_NEF_STATIONS: Record<string, string> = { '32': '2', '34': '4', '35': '5', '36': '6', '37': '7' };
 
 // Einheiten ohne Kartenposition; alarmierbar, aber nicht in der Übersicht
 const HIDDEN_IDS = new Set(['ASF', 'BSW', 'JA', 'FUSTW', 'TD']);
