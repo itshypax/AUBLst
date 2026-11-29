@@ -163,10 +163,10 @@ test_case('Spielbefehlfelder bleiben eine Zeile', static function (): void {
 
 test_case('Abgleich schickt Freischaltung und nur offene Vormerkungen', static function (): void {
     $payloads = game_sync_payloads([501, 505, 506, 507], [
-        ['game_vehicle_id' => '1_RTW_A', 'game_hospital_id' => 2, 'status' => 'reserved'],
-        ['game_vehicle_id' => '2_RTW_A', 'game_hospital_id' => 0, 'status' => 'arrived'],
+        ['game_vehicle_id' => '1_RTW_A', 'game_hospital_id' => 2, 'status' => 'reserved', 'bed_type' => 'icu'],
+        ['game_vehicle_id' => '2_RTW_A', 'game_hospital_id' => 0, 'status' => 'arrived', 'bed_type' => 'ward'],
     ]);
-    expect_same([['code' => 501, 'fields' => [505, 506]], ['code' => 505, 'fields' => ['1_RTW_A', 2]]], $payloads);
+    expect_same([['code' => 501, 'fields' => [505, 506]], ['code' => 505, 'fields' => ['1_RTW_A', 2, 'icu']]], $payloads);
     expect_same([['code' => 501, 'fields' => [506]]], game_sync_payloads([501, 506], [
         ['game_vehicle_id' => '1_RTW_A', 'game_hospital_id' => 2, 'status' => 'reserved'],
     ]));

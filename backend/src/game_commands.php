@@ -40,7 +40,7 @@ function game_sync_payloads(array $announced, array $reservations): array {
     if (!in_array(505, $codes, true)) return $payloads;
     foreach ($reservations as $reservation) {
         if (($reservation['status'] ?? '') !== 'reserved') continue;
-        $payloads[] = ['code' => 505, 'fields' => [(string)$reservation['game_vehicle_id'], $reservation['game_hospital_id']]];
+        $payloads[] = ['code' => 505, 'fields' => [(string)$reservation['game_vehicle_id'], $reservation['game_hospital_id'], (string)($reservation['bed_type'] ?? 'ward')]];
     }
     return $payloads;
 }
@@ -55,7 +55,7 @@ function send_game_sync(PDO $pdo, array $session, DateTimeImmutable $now): void 
     $stmt->execute([$sid]);
     if ((int)$stmt->fetchColumn() > 0) return;
 
-    $stmt = $pdo->prepare("SELECT v.game_vehicle_id, h.game_hospital_id, r.status FROM hospital_reservations r
+    $stmt = $pdo->prepare("SELECT v.game_vehicle_id, h.game_hospital_id, r.status, r.bed_type FROM hospital_reservations r
         JOIN vehicles v ON v.id = r.vehicle_id AND v.session_id = r.session_id
         JOIN hospitals h ON h.id = r.hospital_id AND h.session_id = r.session_id
         WHERE r.session_id = ? AND r.status = 'reserved'");
@@ -70,10 +70,13 @@ function send_game_sync(PDO $pdo, array $session, DateTimeImmutable $now): void 
     $pdo->commit();
 }
 
-// Klinikzuweisung ins Spiel, -1 nimmt sie zurück.
-function send_hospital_assignment(PDO $pdo, array $session, string $game_vehicle_id, string $game_hospital_id): void {
+// Klinikzuweisung ins Spiel, -1 nimmt sie zurück. Der Bettentyp zieht die
+// Vormerkung im Spiel vom richtigen Bereich ab, alte Mods lesen nur zwei Felder.
+function send_hospital_assignment(PDO $pdo, array $session, string $game_vehicle_id, string $game_hospital_id, ?string $bed_type = null): void {
     if (!game_command_enabled($session, 505, new DateTimeImmutable('now', app_time_zone()))) return;
-    insert_game_command($pdo, (int)$session['id'], 505, [$game_vehicle_id, $game_hospital_id]);
+    $fields = [$game_vehicle_id, $game_hospital_id];
+    if ($bed_type !== null) $fields[] = $bed_type;
+    insert_game_command($pdo, (int)$session['id'], 505, $fields);
 }
 
 function insert_game_command(PDO $pdo, int $session_id, int $code, array $fields): bool {

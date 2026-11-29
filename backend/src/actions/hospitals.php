@@ -83,7 +83,7 @@ function store_hospital_reservation(PDO $pdo, array $session, array $vehicle, ar
             status = 'reserved', baseline_available = VALUES(baseline_available), arrived_at = NULL,
             assigned_by = VALUES(assigned_by), updated_at = CURRENT_TIMESTAMP");
     $stmt->execute([$sid, $vehicle_id, (int)$hospital['id'], $bed_type, $available, $origin]);
-    send_hospital_assignment($pdo, $session, (string)$vehicle['game_vehicle_id'], (string)$hospital['game_hospital_id']);
+    send_hospital_assignment($pdo, $session, (string)$vehicle['game_vehicle_id'], (string)$hospital['game_hospital_id'], $bed_type);
     $vehicleLabel = trim((string)($vehicle['name'] ?? '')) ?: (string)$vehicle['game_vehicle_id'];
     $hospitalLabel = trim((string)($hospital['name'] ?? '')) ?: 'Klinik #' . (int)$hospital['id'];
     $summary = $vehicleLabel . ' für ' . $hospitalLabel . ' vorgemerkt (' . ($bed_type === 'icu' ? 'Intensiv' : 'Normal') . ')';
@@ -127,7 +127,7 @@ function apply_orgl_hospital_report(PDO $pdo, array $session, array $report): ?s
     }
     if ($reason !== null) {
         send_hospital_assignment($pdo, $session, (string)$vehicle['game_vehicle_id'],
-            $current ? (string)$current['game_hospital_id'] : '-1');
+            $current ? (string)$current['game_hospital_id'] : '-1', $current ? (string)$current['bed_type'] : null);
         return $reason;
     }
     if (orgl_reservation_unchanged($current, (int)$hospital['id'], $booked)) return null;
