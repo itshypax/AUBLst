@@ -93,6 +93,8 @@ function action_events_assign(PDO $pdo): void {
     $modes = $data['modes'] ?? null;
     $signal = assign_signal($data);
     if ($signal === null) respond_json(400, ['error' => 'signal muss 0 oder 1 sein.']);
+    // Kennt das Spiel 507 nicht, fährt es mit Sondersignal, dann darf das Journal nichts anderes sagen.
+    if ($signal === 0 && !game_command_enabled($session, 507, new DateTimeImmutable('now', app_time_zone()))) $signal = 1;
 
     $is_frontend_event = $event['created_by'] === 'frontend';
     $has_game_event = $event['game_event_id'] !== null && trim((string)$event['game_event_id']) !== '';
