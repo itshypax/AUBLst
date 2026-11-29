@@ -301,6 +301,12 @@ function mod_catalog(PDO $pdo, array $codes): array {
                 'download_bytes' => (int)$version['download_bytes'],
             ],
             'versions' => array_map('strval', array_column($published, 'version')),
+            // Hinweise der letzten Versionen, der Hub zeigt sie zum Nachlesen.
+            'history' => array_map(static fn(array $v): array => [
+                'version' => (string)$v['version'],
+                'notes' => (string)$v['notes'],
+                'published_at' => (string)$v['published_at'],
+            ], array_slice($published, 0, 5)),
         ];
     }
     $unknown = array_values(array_filter($codes, static fn(string $code): bool => !isset($matched[mod_code_hash($code)])));
