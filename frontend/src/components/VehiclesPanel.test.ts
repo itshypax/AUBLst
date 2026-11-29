@@ -57,16 +57,14 @@ describe('Klinikziele in der Fahrzeugübersicht', () => {
     expect(intensive.closest('.vehicle-label')?.getAttribute('data-tooltip')).toContain('Ziel: Berg · Intensiv');
   });
 
-  it('kennzeichnet Zuweisungen des OrgL', async () => {
+  it('zeigt bei OrgL-Zuweisungen kein OrgL-Schild, das steht im FMS-Log', async () => {
     const user = userEvent.setup();
     app.hospitalReservations = [{ ...app.hospitalReservations[0], assigned_by: 'orgl' }, { ...app.hospitalReservations[1], assigned_by: 'dispatch' }];
     render(VehiclesPanel);
     await user.click(screen.getByRole('tab', { name: /Rettungsdienst/ }));
 
-    const badges = screen.getAllByText('OrgL', { exact: true });
-    expect(badges).toHaveLength(1);
-    expect(badges[0].closest('.destination')?.textContent).toContain('Uniklinik');
-    expect(badges[0].getAttribute('data-tooltip')).toBe('Zugewiesen vom OrgL');
+    expect(screen.getByText('→ Uniklinik')).toBeTruthy();
+    expect(screen.queryByText('OrgL', { exact: true })).toBeNull();
   });
 
   it('zeigt das Ziel in Status 8 und entfernt es ab Status 1', async () => {
