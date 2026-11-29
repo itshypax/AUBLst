@@ -83,6 +83,7 @@ AUENBURG_MONITOR_CALLSIGNS = (
     "72_NEF_A", "72_RTW_A", "72_RTW_B", "74_NEF_A", "74_RTW_A", "74_RTW_B",
     # AUBMP Hypax Submod
     "5_NEF_A", "6_NEF_A", "7_NEF_A", "32_NEF_A", "34_NEF_A", "35_NEF_A", "36_NEF_A", "37_NEF_A", "5_ITW_A", "2_MLF_1", "2_WLF_K_1", "6_RTW_A", "6_RTW_B", "7_RTW_A", "7_RTW_B",
+    "1_RTW_1", "2_RTW_1", "2_RTW_5", "2_NEF_1", "2_ITW_9", "3_RTW_1", "3_RTW_2", "4_NEF_1", "4_RTW_1", "4_RTW_2", "4_RTW_9", "5_ITW_1", "5_NEF_1", "6_NEF_1", "6_RTW_1", "6_RTW_2", "7_NEF_1", "7_RTW_1", "7_RTW_2",
     "2_DLK_1", "3_TMF_1", "4_DLK_1", "4_ORGL_1",
     "Christoph_82", "Christoph_84", "0_KLB_1", "0_FLB_1",
 )

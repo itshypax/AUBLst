@@ -112,6 +112,12 @@
       "7_RTW_A": 240,
       "7_RTW_B": 240,
       "37_NEF_A": 240,
+      "6_RTW_1": 240,
+      "6_RTW_2": 240,
+      "6_NEF_1": 240,
+      "7_RTW_1": 240,
+      "7_RTW_2": 240,
+      "7_NEF_1": 240,
       "CHRISTOPH_84": 240
     },
     "speech_request_timeout_seconds": 120
