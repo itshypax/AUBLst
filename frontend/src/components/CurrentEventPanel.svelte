@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { SvelteSet } from 'svelte/reactivity';
   import { calledVehicleIds } from '../lib/speech-requests';
   import FaIcon from './FaIcon.svelte';
   import {
+    Bell,
     BellRing,
+    BellSlash,
     ChevronDown,
     Clock3,
     MessageSquarePlus,
@@ -53,6 +56,8 @@
   let returning = $state<Set<number>>(new Set());
   let alarmTransitionVehicleIds = $state<Set<number>>(new Set());
   let alarmTransitionEventId = $state<number | null>(null);
+  // Kept per event, so follow-up alarms of a quiet call stay quiet.
+  const silentEventIds = new SvelteSet<number>();
   let errorMsg = $state('');
   let playerBusy = $state(false);
 
@@ -66,6 +71,7 @@
     app.assignEvent ? (app.events.find((event) => event.id === app.assignEvent?.id) ?? app.assignEvent) : null,
   );
   const currentEventId = $derived(currentEvent?.id ?? null);
+  const withSignal = $derived(currentEventId === null || !silentEventIds.has(currentEventId));
   const currentEventLocation = $derived(currentEvent ? roadLocationLabel(currentEvent, app.routing) : null);
   const assignedIds = $derived(
     new Set(
@@ -195,6 +201,12 @@
     document.addEventListener('pointerdown', closeOnOutsidePointer);
     return () => document.removeEventListener('pointerdown', closeOnOutsidePointer);
   });
+
+  function toggleSignal(): void {
+    if (currentEventId === null) return;
+    if (withSignal) silentEventIds.add(currentEventId);
+    else silentEventIds.delete(currentEventId);
+  }
 
   $effect(() => {
     const id = currentEventId;
@@ -355,6 +367,7 @@
         vehicle_ids: stagedVehicles.map((vehicle) => vehicle.id),
         player_id: null,
         modes: chosenModes,
+        ...(withSignal ? {} : { signal: 0 }),
       });
       const count = stagedVehicleCount;
       bridgeAlarmTransition(
@@ -438,6 +451,17 @@
           {#if eventTime()}<span class="event-time"><FaIcon icon={Clock3} size={12} />{eventTime()}</span>{/if}
         </div>
       </div>
+      <button
+        class="signal-toggle"
+        class:off={!withSignal}
+        aria-label="Sondersignal"
+        aria-pressed={withSignal}
+        data-tooltip={withSignal ? 'Mit Sondersignal' : 'Ohne Sondersignal'}
+        disabled={busy}
+        onclick={toggleSignal}
+      >
+        <FaIcon icon={withSignal ? Bell : BellSlash} size={14} />
+      </button>
       <button
         class="primary alarm"
         disabled={!stagedVehicles.length || busy || !canWrite() || !isAvailableInGame}
@@ -720,7 +744,7 @@
   }
   .event-summary {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 8px;
     padding: 8px;
@@ -812,6 +836,20 @@
   }
   .alarm {
     min-height: 30px;
+  }
+  .signal-toggle {
+    min-height: 30px;
+    justify-content: center;
+    min-width: 34px;
+  }
+  .signal-toggle.off {
+    background: var(--attention-bg);
+    border-color: var(--warn);
+    color: var(--warn-text);
+  }
+  .signal-toggle.off:hover:not(:disabled) {
+    background: var(--attention-bg-hover);
+    border-color: var(--warn);
   }
   .dispatch-toolbar {
     display: flex;

@@ -5,8 +5,8 @@ declare(strict_types=1);
 // und Mod sie gemeldet haben. Alte Adapter und die originale AUBMP bekommen so
 // nie etwas, das sie nicht kennen.
 
-// 505 Klinik zuweisen, 506 Sprechaufforderung (J). 501 schaltet frei.
-const GAME_COMMAND_CODES = [505, 506];
+// 505 Klinik zuweisen, 506 Sprechaufforderung (J), 507 nächste Alarmierung ohne Sondersignal. 501 schaltet frei.
+const GAME_COMMAND_CODES = [505, 506, 507];
 // Länger still, und der Adapter gilt als weg: ein J käme sonst Minuten später an.
 const GAME_COMMAND_ADAPTER_MAX_AGE = 15;
 const GAME_COMMAND_SYNC_SECONDS = 30;
@@ -77,6 +77,24 @@ function send_hospital_assignment(PDO $pdo, array $session, string $game_vehicle
     $fields = [$game_vehicle_id, $game_hospital_id];
     if ($bed_type !== null) $fields[] = $bed_type;
     insert_game_command($pdo, (int)$session['id'], 505, $fields);
+}
+
+// Ohne Feld wie bisher mit Sondersignal, null heißt ungültig.
+function assign_signal(array $data): ?int {
+    if (!array_key_exists('signal', $data)) return 1;
+    if (in_array($data['signal'], [1, true, '1'], true)) return 1;
+    if (in_array($data['signal'], [0, false, '0'], true)) return 0;
+    return null;
+}
+
+// 507 gilt für den folgenden Alarm des Fahrzeugs, deshalb direkt davor in derselben Transaktion.
+function insert_assign_command(PDO $pdo, array $session, array $payload, int $signal): int {
+    $game_vehicle_id = (string)($payload['game_vehicle_id'] ?? '');
+    if ($signal === 0 && $game_vehicle_id !== ''
+        && game_command_enabled($session, 507, new DateTimeImmutable('now', app_time_zone()))) {
+        insert_game_command($pdo, (int)$session['id'], 507, [$game_vehicle_id]);
+    }
+    return insert_command($pdo, (int)$session['id'], 'assign', $payload);
 }
 
 function insert_game_command(PDO $pdo, int $session_id, int $code, array $fields): bool {

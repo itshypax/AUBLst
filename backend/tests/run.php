@@ -166,11 +166,54 @@ test_case('Abgleich schickt Freischaltung und nur offene Vormerkungen', static f
         ['game_vehicle_id' => '1_RTW_A', 'game_hospital_id' => 2, 'status' => 'reserved', 'bed_type' => 'icu'],
         ['game_vehicle_id' => '2_RTW_A', 'game_hospital_id' => 0, 'status' => 'arrived', 'bed_type' => 'ward'],
     ]);
-    expect_same([['code' => 501, 'fields' => [505, 506]], ['code' => 505, 'fields' => ['1_RTW_A', 2, 'icu']]], $payloads);
+    expect_same([['code' => 501, 'fields' => [505, 506, 507]], ['code' => 505, 'fields' => ['1_RTW_A', 2, 'icu']]], $payloads);
     expect_same([['code' => 501, 'fields' => [506]]], game_sync_payloads([501, 506], [
         ['game_vehicle_id' => '1_RTW_A', 'game_hospital_id' => 2, 'status' => 'reserved'],
     ]));
     expect_same([], game_sync_payloads([505], []));
+});
+
+test_case('Spielbefehl 507 ist bekannt', static function (): void {
+    expect_same([505, 506, 507], GAME_COMMAND_CODES);
+});
+
+test_case('Alarmierung prüft das Sondersignal', static function (): void {
+    expect_same(1, assign_signal([]), 'Ohne Feld wie bisher');
+    foreach ([1, true, '1'] as $value) expect_same(1, assign_signal(['signal' => $value]));
+    foreach ([0, false, '0'] as $value) expect_same(0, assign_signal(['signal' => $value]));
+    foreach ([null, 2, -1, '', 'ja', '01', 0.0, 1.0, [], ['0']] as $value) {
+        expect_same(null, assign_signal(['signal' => $value]), 'Ungültig: ' . var_export($value, true));
+    }
+});
+
+test_case('Ohne Sondersignal geht 507 direkt vor jede Alarmierung', static function (): void {
+    $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $pdo->exec('CREATE TABLE commands (id INTEGER PRIMARY KEY, session_id INT, type TEXT, payload TEXT)');
+    $seen = (new DateTimeImmutable('now', app_time_zone()))->format('Y-m-d H:i:s');
+    $status = ['game' => true, 'round' => true, 'version' => '1.7.0', 'game_command' => 1, 'game_features' => ['commands' => [501, 507]]];
+    $session = ['id' => 3, 'adapter_status' => json_encode($status), 'adapter_seen_at' => $seen];
+    $without_507 = ['adapter_status' => json_encode(['game_features' => ['commands' => [501]]] + $status)] + $session;
+    $commands = static function () use ($pdo): array {
+        $rows = $pdo->query('SELECT type, payload FROM commands ORDER BY id')->fetchAll();
+        $pdo->exec('DELETE FROM commands');
+        return array_map(static function (array $row): string {
+            $payload = json_decode($row['payload'], true);
+            return $row['type'] === 'game_command'
+                ? $payload['code'] . '|' . implode('|', $payload['fields'])
+                : $row['type'] . ' ' . $payload['game_vehicle_id'];
+        }, $rows);
+    };
+
+    foreach (['1_HLF_1', '4_RTW_B'] as $vehicle) {
+        $id = insert_assign_command($pdo, $session, ['game_vehicle_id' => $vehicle], 0);
+        expect_same('assign', $pdo->query("SELECT type FROM commands WHERE id = $id")->fetchColumn(), 'Gibt die ID der Alarmierung zurück');
+    }
+    expect_same(['507|1_HLF_1', 'assign 1_HLF_1', '507|4_RTW_B', 'assign 4_RTW_B'], $commands());
+
+    insert_assign_command($pdo, $session, ['game_vehicle_id' => '1_HLF_1'], 1);
+    insert_assign_command($pdo, $without_507, ['game_vehicle_id' => '1_HLF_1'], 0);
+    insert_assign_command($pdo, $session, ['game_vehicle_id' => ''], 0);
+    expect_same(['assign 1_HLF_1', 'assign 1_HLF_1', 'assign '], $commands(), 'Mit Sondersignal, ohne Freischaltung oder ohne Spiel-ID kein 507');
 });
 
 test_case('Alarmierung akzeptiert nur verfügbare Status', static function (): void {
