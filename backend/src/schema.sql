@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS hospital_reservations (
   bed_type ENUM('ward','icu') NOT NULL,
   status ENUM('reserved','arrived') NOT NULL DEFAULT 'reserved',
   baseline_available INT NOT NULL DEFAULT 0,
+  assigned_by ENUM('dispatch','orgl') NOT NULL DEFAULT 'dispatch',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   arrived_at TIMESTAMP NULL,

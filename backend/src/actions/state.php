@@ -102,7 +102,7 @@ function state_monitor_hospital_capacities(PDO $pdo, int $session_id): array {
 }
 
 function state_hospital_reservations(PDO $pdo, int $session_id): array {
-    $stmt = $pdo->prepare('SELECT r.id, r.vehicle_id, r.hospital_id, r.bed_type, r.status,
+    $stmt = $pdo->prepare('SELECT r.id, r.vehicle_id, r.hospital_id, r.bed_type, r.status, r.assigned_by,
         r.created_at, r.updated_at, r.arrived_at, v.game_vehicle_id, v.name AS vehicle_name, h.name AS hospital_name
         FROM hospital_reservations r
         JOIN vehicles v ON v.id = r.vehicle_id AND v.session_id = r.session_id

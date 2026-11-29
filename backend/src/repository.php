@@ -457,14 +457,15 @@ function record_vehicle_event_journal(
     $session_id,
     int $vehicle_id,
     string $action_type,
-    string $summary
+    string $summary,
+    string $source = 'dispatcher'
 ): void {
     $stmt = $pdo->prepare("SELECT DISTINCT a.event_id FROM assignments a
         JOIN events e ON e.id = a.event_id AND e.session_id = a.session_id AND e.status = 'active'
         WHERE a.session_id = ? AND a.vehicle_id = ?");
     $stmt->execute([$session_id, $vehicle_id]);
     foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $eventId) {
-        record_event_journal($pdo, $session_id, (int)$eventId, 'dispatcher', $action_type, $summary);
+        record_event_journal($pdo, $session_id, (int)$eventId, $source, $action_type, $summary);
     }
 }
 
