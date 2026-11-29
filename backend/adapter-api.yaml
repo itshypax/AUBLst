@@ -128,7 +128,7 @@ paths:
                   commands:
                     type: array
                     description: >-
-                      Typ game_command (payload {"code": 505, "fields": ["1_RTW_A", "2"]}) kommt nur,
+                      Typ game_command (payload {"code": 505, "fields": ["1_RTW_A", "2", "icu"]}) kommt nur,
                       wenn der Adapter game_command meldet und die Mod den Code in game_features nennt.
                     items: { type: object }
                   poll_ms: { type: integer, enum: [1000, 5000] }
