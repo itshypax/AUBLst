@@ -215,6 +215,36 @@ test_case('Klinikvormerkung folgt dem Statusablauf', static function (): void {
     expect_true(hospital_reservation_should_clear(2));
 });
 
+test_case('OrgL-Meldung braucht Fahrzeug, Klinik 0 bis 3 und Bettenart', static function (): void {
+    expect_same(['game_vehicle_id' => '1_RTW_A', 'game_hospital_id' => 2, 'bed_type' => 'icu'],
+        orgl_hospital_report(['entity_id' => '1_RTW_A', 'orgl_hospital' => 2, 'bed_type' => 'icu']));
+    expect_same(null, orgl_hospital_report(['entity_id' => '1_RTW_A', 'message' => 'Sprechwunsch']));
+    expect_same(null, orgl_hospital_report(['entity_id' => '', 'orgl_hospital' => 0, 'bed_type' => 'ward']));
+    expect_same(null, orgl_hospital_report(['entity_id' => '1_RTW_A', 'orgl_hospital' => 4, 'bed_type' => 'ward']));
+    expect_same(null, orgl_hospital_report(['entity_id' => '1_RTW_A', 'orgl_hospital' => '1', 'bed_type' => 'ward']));
+    expect_same(null, orgl_hospital_report(['entity_id' => '1_RTW_A', 'orgl_hospital' => 1, 'bed_type' => 'bett']));
+});
+
+test_case('Bettenregel: Normal weicht wie im Spiel auf Intensiv aus, nie umgekehrt', static function (): void {
+    expect_same('ward', hospital_bed_for('ward', 1, 0));
+    expect_same('icu', hospital_bed_for('ward', 0, 2));
+    expect_same('icu', hospital_bed_for('ward', -1, 1));
+    expect_same(null, hospital_bed_for('ward', 0, 0));
+    expect_same('icu', hospital_bed_for('icu', 0, 1));
+    expect_same(null, hospital_bed_for('icu', 3, 0));
+    expect_same(null, hospital_bed_for('bett', 3, 3));
+});
+
+test_case('Doppelte OrgL-Meldung ändert nichts', static function (): void {
+    $row = ['hospital_id' => 5, 'bed_type' => 'ward', 'status' => 'reserved', 'assigned_by' => 'orgl'];
+    expect_true(orgl_reservation_unchanged($row, 5, 'ward'));
+    expect_true(!orgl_reservation_unchanged(['assigned_by' => 'dispatch'] + $row, 5, 'ward'));
+    expect_true(!orgl_reservation_unchanged(['status' => 'arrived'] + $row, 5, 'ward'));
+    expect_true(!orgl_reservation_unchanged($row, 6, 'ward'));
+    expect_true(!orgl_reservation_unchanged($row, 5, 'icu'));
+    expect_true(!orgl_reservation_unchanged(null, 5, 'ward'));
+});
+
 test_case('CORS erlaubt standardmäßig nur denselben Host', static function (): void {
     expect_true(cors_origin_allowed('https://aublst.hypax.wtf', '', 'aublst.hypax.wtf'));
     expect_true(!cors_origin_allowed('https://example.org', '', 'aublst.hypax.wtf'));
