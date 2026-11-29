@@ -9,14 +9,15 @@ const KEYWORD_CATEGORIES = ['fire', 'hazard', 'water', 'thl', 'medical', 'info',
 // Gemessen wird nach em4_safe_text, denn nur diese Form geht in den 507.
 function event_keyword_parse(array $data): array {
     $fields = ['keyword' => null, 'keyword_text' => null, 'keyword_signal' => 1, 'keyword_category' => null];
-    $limits = ['keyword' => [KEYWORD_MAX_BYTES, 'Das Stichwort ist zu lang.'], 'keyword_text' => [KEYWORD_TEXT_MAX_BYTES, 'Der Einsatztext ist zu lang.']];
-    foreach ($limits as $key => [$max, $too_long]) {
+    // Zeichenzahl gegen die Spalte, denn em4_safe_text verwirft z. B. Kombinationszeichen, die VARCHAR trotzdem zählt.
+    $limits = ['keyword' => [KEYWORD_MAX_BYTES, 64, 'Das Stichwort ist zu lang.'], 'keyword_text' => [KEYWORD_TEXT_MAX_BYTES, 255, 'Der Einsatztext ist zu lang.']];
+    foreach ($limits as $key => [$max, $max_chars, $too_long]) {
         $value = $data[$key] ?? null;
         if ($value === null) continue;
         if (!is_string($value) || preg_match('/[|\r\n]/', $value)) return ['error' => 'Ungültiges Stichwortfeld.', 'fields' => $fields];
         $value = preg_replace('/ {2,}/', ' ', trim($value));
         if ($value === '') continue;
-        if (strlen(em4_safe_text($value)) > $max) return ['error' => $too_long, 'fields' => $fields];
+        if (strlen(em4_safe_text($value)) > $max || mb_strlen($value) > $max_chars) return ['error' => $too_long, 'fields' => $fields];
         $fields[$key] = $value;
     }
     $category = $data['keyword_category'] ?? null;

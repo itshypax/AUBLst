@@ -700,6 +700,39 @@ test_case('Stichwortfelder werden geprüft und geleert', static function (): voi
     expect_true(event_keyword_parse(['keyword' => "B3\nB4"])['error'] !== null);
     expect_true(event_keyword_parse(['keyword_category' => 'police'])['error'] !== null);
     expect_true(event_keyword_parse(['keyword' => ['B3']])['error'] !== null);
+    // Zeichen, die em4_safe_text verwirft, zählen für die Spalte trotzdem mit.
+    expect_same('Das Stichwort ist zu lang.', event_keyword_parse(['keyword' => 'a' . str_repeat("\u{200D}", 64)])['error']);
+    expect_same(null, event_keyword_parse(['keyword' => 'a' . str_repeat("\u{200D}", 63)])['error'], 'Genau 64 Zeichen');
+    expect_same('Der Einsatztext ist zu lang.', event_keyword_parse(['keyword_text' => 'a' . str_repeat("\u{FE0F}", 255)])['error']);
+    expect_same(null, event_keyword_parse(['keyword_text' => 'a' . str_repeat("\u{FE0F}", 254)])['error'], 'Genau 255 Zeichen');
+});
+
+test_case('Gleiches Stichwort ergibt keinen zweiten Journaleintrag, Signal an ohne Stichwort keinen 507', static function (): void {
+    $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $pdo->exec('CREATE TABLE events (id INTEGER PRIMARY KEY, session_id INT, game_event_id TEXT, keyword TEXT, keyword_text TEXT, keyword_signal INT, keyword_category TEXT)');
+    $pdo->exec('CREATE TABLE event_journal (id INTEGER PRIMARY KEY, session_id INT, event_id INT, source TEXT, action_type TEXT, summary TEXT, payload TEXT)');
+    $pdo->exec('CREATE TABLE commands (id INTEGER PRIMARY KEY, session_id INT, type TEXT, payload TEXT)');
+    $pdo->exec("INSERT INTO events (id, session_id, game_event_id, keyword_signal) VALUES (1, 1, '17', 1)");
+    $session = [
+        'id' => 1,
+        'adapter_status' => json_encode(['game_command' => 1, 'game_features' => ['commands' => [507]]]),
+        'adapter_seen_at' => (new DateTimeImmutable('now', app_time_zone()))->format('Y-m-d H:i:s'),
+    ];
+    $event = static fn(): array => $pdo->query('SELECT * FROM events WHERE id = 1')->fetch();
+    $count = static fn(string $table): int => (int)$pdo->query("SELECT COUNT(*) FROM $table")->fetchColumn();
+    $fields = static fn(?string $kw, int $signal): array => ['keyword' => $kw, 'keyword_text' => null, 'keyword_signal' => $signal, 'keyword_category' => null];
+
+    apply_event_keyword($pdo, $session, $event(), $fields('B3', 1));
+    expect_same(1, $count('event_journal'));
+    expect_same(1, $count('commands'), 'Neues Stichwort geht als 507 raus');
+    apply_event_keyword($pdo, $session, $event(), $fields('B3', 1));
+    expect_same(1, $count('event_journal'), 'Gleiches Stichwort ohne zweiten Journaleintrag');
+
+    $pdo->exec('DELETE FROM commands');
+    $pdo->exec('UPDATE events SET keyword = NULL, keyword_signal = 0');
+    apply_event_keyword($pdo, $session, $event(), $fields(null, 1));
+    expect_same(1, (int)$event()['keyword_signal'], 'Signal wieder an wird gespeichert');
+    expect_same(0, $count('commands'), 'Ohne Stichwort und mit Signal kein 507');
 });
 
 test_case('Teilen-Code prüft die AAO grob', static function (): void {

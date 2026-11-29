@@ -29,7 +29,7 @@ function action_aao_get(PDO $pdo): void {
     $stmt = $pdo->prepare('SELECT code, name, mod_id, aao, updated_at FROM aao_library WHERE code = ?');
     $stmt->execute([$code]);
     $row = $stmt->fetch();
-    if (!$row) respond_json(404, ['error' => 'Kein AAO mit diesem Code.']);
+    if (!$row) respond_json(404, ['error' => 'Keine AAO mit diesem Code.']);
     $aao = json_decode((string)$row['aao'], true);
     respond_json(200, layout_row_to_summary($row) + ['aao' => is_array($aao) ? $aao : null]);
 }
@@ -80,6 +80,6 @@ function action_aao_delete(PDO $pdo): void {
     if ($code === null) respond_json(400, ['error' => 'Ungültiger AAO-Code.']);
     $stmt = $pdo->prepare('DELETE FROM aao_library WHERE code = ?');
     $stmt->execute([$code]);
-    if ($stmt->rowCount() === 0) respond_json(404, ['error' => 'Kein AAO mit diesem Code.']);
+    if ($stmt->rowCount() === 0) respond_json(404, ['error' => 'Keine AAO mit diesem Code.']);
     respond_json(200, ['ok' => true]);
 }
