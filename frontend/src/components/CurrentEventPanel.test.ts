@@ -776,6 +776,51 @@ describe('Stichworte', () => {
     expect((screen.getByRole('button', { name: 'Stichwort speichern' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('sends the bell again once it is back on after an alarm without signal', async () => {
+    stubAlarmApi();
+    app.dispatchVehicleIds = [1];
+    render(CurrentEventPanel);
+
+    const bell = screen.getByRole('button', { name: 'Sondersignal' });
+    await fireEvent.click(bell);
+    await fireEvent.click(screen.getByRole('button', { name: 'Alarmieren (1)' }));
+    await waitFor(() => expect(callsTo('events_assign')).toHaveLength(1));
+    expect(callsTo('events_assign')[0]).toMatchObject({ keyword_signal: 0 });
+
+    setEvent({ keyword_signal: 0 });
+    await tick();
+    await fireEvent.click(bell);
+    app.dispatchVehicleIds = [1];
+    await fireEvent.click(await screen.findByRole('button', { name: 'Alarmieren (1)' }));
+
+    await waitFor(() => expect(callsTo('events_assign')).toHaveLength(2));
+    expect(callsTo('events_assign')[1]).toMatchObject({ keyword_signal: 1 });
+  });
+
+  it('keeps the saved category when the local AAO does not know the keyword', async () => {
+    stubAlarmApi();
+    setEvent({ keyword: 'X', keyword_category: 'fire' });
+    app.dispatchVehicleIds = [1];
+    render(CurrentEventPanel);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Alarmieren (1)' }));
+
+    await waitFor(() => expect(callsTo('events_assign')).toHaveLength(1));
+    expect(callsTo('events_assign')[0]).toMatchObject({ keyword: 'X', keyword_category: 'fire' });
+  });
+
+  it('is not dirty after saving text with double spaces', async () => {
+    render(CurrentEventPanel);
+
+    await fireEvent.input(screen.getByRole('textbox', { name: 'Einsatztext' }), { target: { value: ' a  b ' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Stichwort speichern' }));
+    await waitFor(() => expect(callsTo('events_set_keyword')[0]).toMatchObject({ keyword_text: 'a b' }));
+    setEvent({ keyword_text: 'a b' });
+    await tick();
+
+    expect(screen.queryByRole('button', { name: 'Stichwort speichern' })).toBeNull();
+  });
+
   it('names what was not free', async () => {
     setEvent({ keyword: 'B3 Gebäudebrand' });
     render(CurrentEventPanel);

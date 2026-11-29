@@ -165,15 +165,20 @@
   const savedSignal = $derived(
     currentEvent?.keyword_signal == null ? pillsSignal(savedPills) : Number(currentEvent.keyword_signal) === 1,
   );
-  const keywordDirty = $derived(
-    pillsToText(pills) !== pillsToText(savedPills) || keywordText !== savedText || signal !== savedSignal,
-  );
+  // Mirrors the server, which trims and collapses runs of spaces before storing the text.
+  const cleanText = (text: string) => text.trim().replace(/ {2,}/g, ' ');
+  const keywordUnchanged = $derived(pillsToText(pills) === pillsToText(savedPills));
+  const keywordDirty = $derived(!keywordUnchanged || cleanText(keywordText) !== savedText || signal !== savedSignal);
   const keywordTooLong = $derived(
     em4ByteLength(pillsToText(pills)) > KEYWORD_MAX_BYTES || em4ByteLength(keywordText) > KEYWORD_TEXT_MAX_BYTES,
   );
   // Without any keyword state the alarm request keeps its old shape.
   const sendsKeyword = $derived(
-    pills.length > 0 || keywordText.trim() !== '' || !signal || Boolean(currentEvent?.keyword || currentEvent?.keyword_text),
+    pills.length > 0 ||
+      keywordText.trim() !== '' ||
+      !signal ||
+      keywordDirty ||
+      Boolean(currentEvent?.keyword || currentEvent?.keyword_text),
   );
 
   interface TimelineEntry {
@@ -369,9 +374,10 @@
   function keywordFields() {
     return {
       keyword: pillsToText(pills),
-      keyword_text: keywordText.trim(),
+      keyword_text: cleanText(keywordText),
       keyword_signal: signal ? 1 : 0,
-      keyword_category: pillsCategory(pills),
+      // Another dispatcher's AAO may not know the saved keyword, so its category must not be overwritten.
+      keyword_category: keywordUnchanged ? (currentEvent?.keyword_category ?? null) : pillsCategory(pills),
     };
   }
 
