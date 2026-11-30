@@ -428,6 +428,17 @@ test_case('Status 0 bleibt stehen, wenn danach Status 5 kommt', static function 
     expect_same(null, keep_urgent_speech_priority($normal, ['meta' => 'kaputt'])['priority'] ?? null);
 });
 
+test_case('Status 0 nach quittiertem Sprechwunsch braucht eine neue Quittung', static function (): void {
+    $urgent = ['entity_id' => '1_RTW_A', 'message' => 'Sprechwunsch', 'priority' => 'urgent'];
+    $normal = ['entity_id' => '1_RTW_A', 'message' => 'Sprechwunsch'];
+    $acked = ['acknowledged' => 1, 'meta' => json_encode($normal)];
+    expect_true(speech_request_reopens([$acked], $urgent));
+    expect_true(!speech_request_reopens([['acknowledged' => 0, 'meta' => json_encode($normal)]], $urgent));
+    expect_true(!speech_request_reopens([$acked], $normal));
+    expect_true(!speech_request_reopens([['acknowledged' => 1, 'meta' => json_encode($urgent)]], $urgent));
+    expect_true(!speech_request_reopens([], $urgent));
+});
+
 test_case('Der OrgL vor Ort ist immer Einsatzleiter RD', static function (): void {
     $vehicles = [
         ['id' => 1, 'game_vehicle_id' => '4_NEF_A', 'status' => 4, 'first_status_4_at' => '2026-08-18 10:02:00'],
