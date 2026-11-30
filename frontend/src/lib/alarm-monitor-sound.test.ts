@@ -119,6 +119,20 @@ describe('Alarmmonitor-Stimme', () => {
     ]);
   });
 
+  it('lässt bei Marvin Submod-Fahrzeuge ohne Aufnahme aus, statt die Ansage abzubrechen', () => {
+    expect(monitorVehicleSpeechSources('2_RTW_1', 'marvin')).toEqual([]);
+    expect(monitorAnnouncementSources([
+      { gameVehicleId: '2_RTW_1', displayName: '2-RTW-1' },
+      { gameVehicleId: '2_HLF_1', displayName: '2-HLF-1' },
+    ], 'marvin')).toEqual([
+      './sounds/monitor/tts-marvin/intro.m4a',
+      './sounds/monitor/tts-marvin/callsigns/2_hlf_1.m4a',
+    ]);
+    expect(monitorVehicleSpeechSources('2_RTW_1', 'conrad')).toEqual([
+      './sounds/monitor/tts-conrad/callsigns/2_rtw_1.mp3',
+    ]);
+  });
+
   it('merkt sich die gewählte Stimme und fällt bei Unbekanntem auf Conrad zurück', () => {
     let stored = '';
     saveMonitorSoundSettings(
