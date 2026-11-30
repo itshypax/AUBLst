@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+// Gleich INITIAL_LOG_CURSOR im Frontend.
+const LOG_CURSOR_START = '2000-01-01 00:00:00';
+
 function action_logs(PDO $pdo): void {
     $token = request_value('session_token');
     $since = request_value('since', 0);
@@ -9,16 +12,20 @@ function action_logs(PDO $pdo): void {
     // Der Startwert liegt bewusst weit über dem TIMESTAMP-Minimum, weil die
     // Verbindung mit Zeitzonen-Offset läuft und 1970-01-01 00:00:01 in UTC
     // umgerechnet außerhalb des gültigen Bereichs läge.
-    if (!$since || $since === '0') {
-        $since = '2000-01-01 00:00:00';
+    $initial = !$since || (string)$since <= LOG_CURSOR_START;
+    if ($initial) {
+        $since = LOG_CURSOR_START;
     }
     $session = require_session($pdo, $token);
     $sid = $session['id'];
 
+    // Erledigte Einträge erst nach dem ersten Abruf mitschicken: Sonst behalten
+    // andere Disponenten den Sprechwunsch, den einer erledigt hat.
+    $states = $initial ? "'active', 'disabled'" : "'active', 'disabled', 'inactive'";
     $stmt = $pdo->prepare("SELECT * FROM activity_logs
         WHERE session_id = ?
           AND (updated_at > ? OR (updated_at = ? AND id > ?))
-          AND (state = 'active' OR state = 'disabled')
+          AND state IN ($states)
         ORDER BY updated_at ASC, id ASC LIMIT 100");
     $stmt->execute([$sid, $since, $since, $sinceId]);
     respond_json(200, [
