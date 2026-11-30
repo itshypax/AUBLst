@@ -99,7 +99,8 @@ export interface KapaCell {
 
 export function kapaLevel(free: number, total: number): 'ok' | 'low' | 'full' {
   if (free <= 0) return 'full';
-  if (free === 1 || free < total / 4) return 'low';
+  // Knapp ab einem Drittel: 1 von 3 ist knapp, das einzige freie Bett einer Einbettstation nicht.
+  if (free * 3 <= total) return 'low';
   return 'ok';
 }
 

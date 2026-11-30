@@ -186,8 +186,18 @@
     color: var(--text);
   }
 
+  /* Gleich breite Fachbereichsspalten, sonst macht "Schockraum/Intensiv" SI breiter als den Rest. */
+  .matrix {
+    table-layout: fixed;
+  }
+
+  .matrix th.hospital {
+    width: 9.5rem;
+  }
+
   .matrix th:not(.hospital) {
     text-align: center;
+    overflow-wrap: anywhere;
   }
 
   .matrix th strong,

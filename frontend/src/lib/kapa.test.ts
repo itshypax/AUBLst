@@ -14,10 +14,12 @@ describe('KAPA', () => {
   it('stuft 0 rot, 1 oder unter einem Viertel gelb, sonst grün ein', () => {
     expect(kapaLevel(0, 6)).toBe('full');
     expect(kapaLevel(-1, 6)).toBe('full');
-    expect(kapaLevel(1, 2)).toBe('low');
-    expect(kapaLevel(2, 12)).toBe('low');
-    expect(kapaLevel(3, 12)).toBe('ok');
-    expect(kapaLevel(2, 6)).toBe('ok');
+    expect(kapaLevel(1, 1)).toBe('ok');
+    expect(kapaLevel(1, 2)).toBe('ok');
+    expect(kapaLevel(1, 3)).toBe('low');
+    expect(kapaLevel(2, 6)).toBe('low');
+    expect(kapaLevel(4, 12)).toBe('low');
+    expect(kapaLevel(5, 12)).toBe('ok');
   });
 
   it('liest Zellen je Fachbereich, Rückfallklinik und fehlende Daten', () => {
