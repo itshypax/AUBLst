@@ -354,6 +354,11 @@ test_case('Die Hypax-Submod hat eine eigene Karte und teilt das Straßennetz mit
     expect_same(null, local_map_definition('Unbekannt'));
 });
 
+test_case('Auenburg+ (AUBPlus) zeigt dieselbe Karte wie die Hypax-Submod, aus der sie hervorging', static function (): void {
+    expect_same(local_map_definition('AUBMP_Hypax_Submod'), local_map_definition('AUBPlus'));
+    expect_same(routing_file_for_mod('AUBMP'), routing_file_for_mod('AUBPlus'));
+});
+
 test_case('Klinikkapazitäten verwenden Rot, Gelb und Grün mit den neuen Grenzen', static function (): void {
     expect_same('full', state_hospital_capacity_level(0));
     expect_same('low', state_hospital_capacity_level(1));
