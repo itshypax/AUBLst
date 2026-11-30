@@ -347,6 +347,24 @@ function migration_definitions(): array {
                     ADD COLUMN assigned_by ENUM('dispatch','orgl') NOT NULL DEFAULT 'dispatch' AFTER baseline_available");
             }
         },
+        // KAPA, siehe kapa.php.
+        '2026113001_kapa' => static function (PDO $pdo): void {
+            $area = "ENUM('int','trauma','icu','cath','burn','iso') NULL";
+            if (!database_column_exists($pdo, 'hospitals', 'areas')) {
+                $pdo->exec('ALTER TABLE hospitals
+                    ADD COLUMN areas JSON NULL,
+                    ADD COLUMN fallback TINYINT(1) NOT NULL DEFAULT 0');
+            }
+            if (!database_column_exists($pdo, 'vehicles', 'patient_code')) {
+                $pdo->exec("ALTER TABLE vehicles
+                    ADD COLUMN patient_code VARCHAR(5) NULL,
+                    ADD COLUMN patient_area $area,
+                    ADD COLUMN patient_doctor TINYINT(1) NULL");
+            }
+            if (!database_column_exists($pdo, 'hospital_reservations', 'area')) {
+                $pdo->exec("ALTER TABLE hospital_reservations ADD COLUMN area $area");
+            }
+        },
     ];
 }
 

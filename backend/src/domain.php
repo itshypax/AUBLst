@@ -180,7 +180,7 @@ function vehicle_change_kinds($saved, array $row): array {
     if (!$saved) return ['positions' => true, 'data' => true];
     $positions = (float)$saved['x'] !== (float)$row['x'] || (float)$saved['y'] !== (float)$row['y'];
     $data = (int)$saved['status'] !== (int)$row['status'];
-    foreach (['name', 'type', 'modes'] as $field) {
+    foreach (['name', 'type', 'modes', 'patient_code', 'patient_area', 'patient_doctor'] as $field) {
         if ((string)($saved[$field] ?? '') !== (string)($row[$field] ?? '')) $data = true;
     }
     return ['positions' => $positions, 'data' => $data];

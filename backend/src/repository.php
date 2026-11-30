@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/kapa.php';
+
 // Priority when merging updates: value from the request wins, then the stored
 // row, then the default. Lets the game send partial updates.
 function check_options(string $key, $saved, array $sent, $default = null) {
@@ -223,12 +225,14 @@ function upsert_vehicles(PDO $pdo, $session_id, array $vehicles, ?bool &$leaders
     $savedByGameId = [];
     foreach ($lookup->fetchAll() as $row) $savedByGameId[(string)$row['game_vehicle_id']] = $row;
 
-    $upsert = $pdo->prepare('INSERT INTO vehicles (session_id, game_vehicle_id, name, type, modes, x, y, status, game_status, unavailable_override, alarm_from_status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    $upsert = $pdo->prepare('INSERT INTO vehicles (session_id, game_vehicle_id, name, type, modes, x, y, status, game_status, unavailable_override, alarm_from_status,
+            patient_code, patient_area, patient_doctor)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), name = VALUES(name), type = VALUES(type),
             modes = VALUES(modes), x = VALUES(x), y = VALUES(y), status = VALUES(status),
             game_status = VALUES(game_status), unavailable_override = VALUES(unavailable_override),
-            alarm_from_status = VALUES(alarm_from_status), updated_at = CURRENT_TIMESTAMP');
+            alarm_from_status = VALUES(alarm_from_status), patient_code = VALUES(patient_code),
+            patient_area = VALUES(patient_area), patient_doctor = VALUES(patient_doctor), updated_at = CURRENT_TIMESTAMP');
     $history = $pdo->prepare('INSERT INTO vehicle_status_history
         (session_id, vehicle_id, game_vehicle_id, vehicle_name, status) VALUES (?, ?, ?, ?, ?)');
 
@@ -255,7 +259,7 @@ function upsert_vehicles(PDO $pdo, $session_id, array $vehicles, ?bool &$leaders
             'game_status' => $effective['game_status'],
             'unavailable_override' => $effective['override'] ? 1 : 0,
             'alarm_from_status' => vehicle_alarm_from_status($saved, (int)$effective['status']),
-        ];
+        ] + kapa_vehicle_patient($vehicle, $saved);
         $kinds = vehicle_change_kinds($saved, $row);
         if ($changes !== null) {
             $changes['positions'] = ($changes['positions'] ?? false) || $kinds['positions'];
@@ -264,6 +268,7 @@ function upsert_vehicles(PDO $pdo, $session_id, array $vehicles, ?bool &$leaders
         $upsert->execute([
             $session_id, $gameId, $row['name'], $row['type'], $row['modes'], $row['x'], $row['y'],
             $row['status'], $row['game_status'], $row['unavailable_override'], $row['alarm_from_status'],
+            $row['patient_code'], $row['patient_area'], $row['patient_doctor'],
         ]);
         $vehicleId = $saved ? (int)$saved['id'] : (int)$pdo->lastInsertId();
         $current = array_merge($saved ?: [], $row, [
@@ -576,6 +581,7 @@ function upsert_hospital(PDO $pdo, $session_id, array $h): void {
         $session_id, $h['game_hospital_id'], $h['name'] ?? null, $h['x'] ?? null, $h['y'] ?? null,
         $h['icu_available'] ?? null, $h['ward_available'] ?? null, $h['icu_total'] ?? null, $h['ward_total'] ?? null,
     ]);
+    kapa_store_hospital($pdo, $session_id, $h);
 
     $stmt = $pdo->prepare('SELECT id, ward_available, icu_available FROM hospitals WHERE session_id = ? AND game_hospital_id = ?');
     $stmt->execute([$session_id, $h['game_hospital_id']]);

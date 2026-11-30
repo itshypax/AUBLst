@@ -10,6 +10,7 @@ export const PANEL_IDS = [
   'speech_requests',
   'hospitals',
   'bmas',
+  'kapa',
 ] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
@@ -22,6 +23,7 @@ export const PANEL_LABELS: Record<PanelId, string> = {
   speech_requests: 'Sprechwünsche',
   hospitals: 'Krankenhäuser',
   bmas: 'BMAs',
+  kapa: 'KAPA',
 };
 
 export const GRID_COLUMNS = 24;

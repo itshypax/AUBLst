@@ -44,6 +44,8 @@ function action_hospital_reservation_set(PDO $pdo): void {
     $stmt->execute([$sid, $hospital_id]);
     $hospital = $stmt->fetch();
     if (!$hospital) respond_json(404, ['error' => 'Klinik nicht gefunden.']);
+    $refusal = kapa_assignment_refusal($vehicle, $hospital);
+    if ($refusal !== null) respond_json(409, ['error' => $refusal]);
 
     $free = hospital_free_beds($pdo, $sid, $hospital, $vehicle_id);
     $booked = hospital_bed_for($bed_type, $free['ward'], $free['icu']);
@@ -77,12 +79,13 @@ function store_hospital_reservation(PDO $pdo, array $session, array $vehicle, ar
     $vehicle_id = (int)$vehicle['id'];
     $available = (int)$hospital[$bed_type === 'icu' ? 'icu_available' : 'ward_available'];
     $stmt = $pdo->prepare("INSERT INTO hospital_reservations
-        (session_id, vehicle_id, hospital_id, bed_type, status, baseline_available, assigned_by)
-        VALUES (?, ?, ?, ?, 'reserved', ?, ?)
+        (session_id, vehicle_id, hospital_id, bed_type, status, baseline_available, assigned_by, area)
+        VALUES (?, ?, ?, ?, 'reserved', ?, ?, ?)
         ON DUPLICATE KEY UPDATE hospital_id = VALUES(hospital_id), bed_type = VALUES(bed_type),
             status = 'reserved', baseline_available = VALUES(baseline_available), arrived_at = NULL,
-            assigned_by = VALUES(assigned_by), updated_at = CURRENT_TIMESTAMP");
-    $stmt->execute([$sid, $vehicle_id, (int)$hospital['id'], $bed_type, $available, $origin]);
+            assigned_by = VALUES(assigned_by), area = VALUES(area), updated_at = CURRENT_TIMESTAMP");
+    $stmt->execute([$sid, $vehicle_id, (int)$hospital['id'], $bed_type, $available, $origin,
+        kapa_known_area($vehicle['patient_area'] ?? null)]);
     send_hospital_assignment($pdo, $session, (string)$vehicle['game_vehicle_id'], (string)$hospital['game_hospital_id'], $bed_type);
     $vehicleLabel = trim((string)($vehicle['name'] ?? '')) ?: (string)$vehicle['game_vehicle_id'];
     $hospitalLabel = trim((string)($hospital['name'] ?? '')) ?: 'Klinik #' . (int)$hospital['id'];

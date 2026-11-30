@@ -69,6 +69,23 @@ describe('Klinikzuweisung', () => {
     await waitFor(() => expect(mocks.api).toHaveBeenCalledWith('hospital_reservation_set', { vehicle_id: 1, hospital_id: 2, bed_type: 'ward' }));
   });
 
+  it('zeigt den Patientencode und sperrt Kliniken ohne den Fachbereich', () => {
+    app.vehicles = [{ ...app.vehicles[0], patient_code: '410-1', patient_area: 'cath', patient_doctor: 1 }];
+    app.hospitals = [
+      { ...app.hospitals[0], areas: '{"int":{"total":4,"free":2},"cath":{"total":1,"free":1}}', fallback: 0 },
+      { id: 4, name: 'Krankenhaus Berg', x: 0, y: 9000, ward_total: 16, ward_available: 8, icu_total: 6, icu_available: 3, areas: '{"int":{"total":6,"free":3}}', fallback: 0 },
+      { id: 5, name: 'Krankenhaus Lichtenau', x: 0, y: 20000, ward_total: 16, ward_available: 8, icu_total: 6, icu_available: 3, areas: null, fallback: 1 },
+    ];
+    render(HospitalAssignmentModal);
+
+    expect(screen.getByText('410-1 Herzinfarkt, Herzkatheter, Notarzt an Bord')).toBeTruthy();
+    const row = (hospital: string) => screen.getByText(hospital).closest('.hospital-row') as HTMLElement;
+    expect(within(row('Krankenhaus Berg')).getByText('Herzkatheter nicht vorhanden')).toBeTruthy();
+    expect(within(row('Krankenhaus Berg')).getAllByRole('button').every((button) => button.hasAttribute('disabled'))).toBe(true);
+    expect(within(row('Hanseklinik')).getByLabelText('1 von 1 frei')).toBeTruthy();
+    expect(within(row('Krankenhaus Lichtenau')).getByRole('button', { name: /Normal/ }).hasAttribute('disabled')).toBe(false);
+  });
+
   it('kann eine bestehende Zuweisung nachträglich aufheben', async () => {
     const user = userEvent.setup();
     render(HospitalAssignmentModal);

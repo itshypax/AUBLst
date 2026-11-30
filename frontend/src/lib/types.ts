@@ -34,6 +34,10 @@ export interface Vehicle {
   // Status vor der Alarmierung, solange Status 0 anliegt (Anzeige "2C")
   alarm_from_status?: number | null;
   assigned_player_id: number | null;
+  // KAPA, siehe kapa.ts
+  patient_code?: string | null;
+  patient_area?: string | null;
+  patient_doctor?: number | boolean | null;
 }
 
 export interface EventItem {
@@ -59,6 +63,9 @@ export interface Hospital {
   icu_available: number;
   ward_total: number;
   ward_available: number;
+  // KAPA: JSON je Fachbereich, fallback bei der Rückfallklinik
+  areas?: string | null;
+  fallback?: number | boolean;
 }
 
 export interface HospitalReservation {
@@ -74,6 +81,7 @@ export interface HospitalReservation {
   vehicle_name: string | null;
   hospital_name: string | null;
   assigned_by?: 'dispatch' | 'orgl';
+  area?: string | null;
 }
 
 export interface MonitorHospitalCapacity {

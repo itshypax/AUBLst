@@ -965,6 +965,57 @@ test_case('Monitor-Weiterleitung schickt nur den Pfad ohne Schrägstrich', stati
     expect_same(null, monitor_redirect_target('/backend/monitor.php'));
 });
 
+test_case('KAPA: Klinik speichert Fachbereiche und lässt fehlende Felder stehen', static function (): void {
+    $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $pdo->exec('CREATE TABLE hospitals (id INTEGER PRIMARY KEY, session_id INT, game_hospital_id TEXT, areas TEXT NULL, fallback INT NOT NULL DEFAULT 0)');
+    $pdo->exec("INSERT INTO hospitals (session_id, game_hospital_id) VALUES (1, '2'), (1, '3')");
+    $row = static fn(string $id): array => $pdo->query("SELECT areas, fallback FROM hospitals WHERE game_hospital_id = '$id'")->fetch();
+
+    kapa_store_hospital($pdo, 1, ['game_hospital_id' => 2, 'areas' => [
+        'int' => ['total' => 6, 'free' => 3], 'icu' => ['total' => 4, 'free' => 9],
+        'mars' => ['total' => 1, 'free' => 1], 'trauma' => ['total' => '6', 'free' => 3],
+    ]]);
+    expect_same('{"int":{"total":6,"free":3},"icu":{"total":4,"free":4}}', $row('2')['areas'], 'Unbekannte Bereiche und falsche Typen fallen weg, frei höchstens gesamt');
+    kapa_store_hospital($pdo, 1, ['game_hospital_id' => 2, 'ward_available' => 3]);
+    expect_same('{"int":{"total":6,"free":3},"icu":{"total":4,"free":4}}', $row('2')['areas'], 'Älteres Spiel ohne areas überschreibt nichts');
+
+    kapa_store_hospital($pdo, 1, ['game_hospital_id' => 3, 'fallback' => true]);
+    expect_same(['areas' => null, 'fallback' => 1], $row('3'));
+    kapa_store_hospital($pdo, 1, ['game_hospital_id' => 3, 'fallback' => 'ja']);
+    expect_same(1, (int)$row('3')['fallback'], 'Kein Wahrheitswert, nichts geändert');
+    expect_same([], kapa_hospital_fields(['areas' => 'kaputt']));
+    expect_same(['areas' => '{}'], kapa_hospital_fields(['areas' => []]));
+});
+
+test_case('KAPA: Patient am Fahrzeug wird geprüft und bleibt ohne Feld stehen', static function (): void {
+    $saved = ['patient_code' => '310-1', 'patient_area' => 'icu', 'patient_doctor' => 1];
+    expect_same($saved, kapa_vehicle_patient(['status' => 7], $saved), 'Fehlendes Feld, älteres Spiel');
+    $none = ['patient_code' => null, 'patient_area' => null, 'patient_doctor' => null];
+    expect_same($none, kapa_vehicle_patient(['status' => 3], false));
+    expect_same($none, kapa_vehicle_patient(['patient' => null], $saved), 'null leert');
+    foreach (['31-1', '310-4', '310-1x', 310] as $code) {
+        expect_same($none, kapa_vehicle_patient(['patient' => ['code' => $code, 'area' => 'icu']], $saved), 'Ungültig: ' . var_export($code, true));
+    }
+    expect_same(['patient_code' => '410-1', 'patient_area' => 'cath', 'patient_doctor' => 1],
+        kapa_vehicle_patient(['patient' => ['code' => '410-1', 'area' => 'cath', 'doctor' => true]], false));
+    expect_same(['patient_code' => '220-2', 'patient_area' => null, 'patient_doctor' => 0],
+        kapa_vehicle_patient(['patient' => ['code' => '220-2', 'area' => 'mars', 'doctor' => 'ja']], false));
+
+    $vehicle = ['x' => 1, 'y' => 1, 'status' => 7, 'name' => 'RTW', 'type' => 'RTW', 'modes' => null];
+    expect_true(vehicle_change_kinds($vehicle + $none, $vehicle + $saved)['data'], 'Neuer Patient erhöht die Revision');
+});
+
+test_case('KAPA: Disponent darf keine Klinik ohne passenden Fachbereich anfahren lassen', static function (): void {
+    $berg = ['name' => 'Krankenhaus Berg', 'fallback' => 0, 'areas' => '{"int":{"total":6,"free":3},"trauma":{"total":6,"free":3},"icu":{"total":4,"free":0}}'];
+    $herz = ['patient_area' => 'cath'];
+    expect_same('Krankenhaus Berg hat keinen Fachbereich Herzkatheter.', kapa_assignment_refusal($herz, $berg));
+    expect_same(null, kapa_assignment_refusal(['patient_area' => 'icu'], $berg), 'Bereich vorhanden, auch wenn voll');
+    expect_same(null, kapa_assignment_refusal([], $berg), 'Ohne Patientencode wie bisher');
+    expect_same(null, kapa_assignment_refusal($herz, ['name' => 'Uniklinik', 'areas' => null, 'fallback' => 0]), 'Klinik ohne KAPA-Daten wie bisher');
+    expect_same(null, kapa_assignment_refusal($herz, ['name' => 'Krankenhaus Lichtenau', 'areas' => null, 'fallback' => 1]), 'Lichtenau nimmt immer auf');
+    expect_same(null, kapa_assignment_refusal($herz, ['fallback' => 1] + $berg));
+});
+
 $failed = 0;
 test_case('Alarmierung erbt den Spieler des Einsatzes', static function (): void {
     expect_same(['player_id' => 7, 'adopt' => false], assign_player_choice(null, 7));

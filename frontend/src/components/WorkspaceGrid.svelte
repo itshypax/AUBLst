@@ -21,6 +21,7 @@
   import CurrentEventPanel from './CurrentEventPanel.svelte';
   import EventsPanel from './EventsPanel.svelte';
   import HospitalsPanel from './HospitalsPanel.svelte';
+  import KapaPanel from './KapaPanel.svelte';
   import LogPanel from './LogPanel.svelte';
   import MapPanel from './MapPanel.svelte';
   import SpeechRequestsPanel from './SpeechRequestsPanel.svelte';
@@ -179,6 +180,8 @@
     <HospitalsPanel />
   {:else if panel.type === 'bmas'}
     <BmaPanel />
+  {:else if panel.type === 'kapa'}
+    <KapaPanel />
   {/if}
 {/snippet}
 

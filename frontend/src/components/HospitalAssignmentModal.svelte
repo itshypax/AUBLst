@@ -5,6 +5,7 @@
   import { focusTrap } from '../lib/focus';
   import { hospitalBedFor } from '../lib/hospital-capacity';
   import { reservationAffectsCapacity } from '../lib/hospital-reservations';
+  import { kapaCell, kapaPatient, kapaPatientSummary, kapaRefusal, kapaReserved, kapaUrgency } from '../lib/kapa';
   import { refreshState } from '../lib/polling';
   import { createRouteCalculator, formatDistance, type RouteDistance } from '../lib/routing';
   import { app, canWrite, showNotice } from '../lib/state.svelte';
@@ -15,6 +16,7 @@
   const vehicle = $derived(app.vehicles.find((item) => item.id === vehicleId));
   const routeFromVehicle = $derived(vehicle ? createRouteCalculator(vehicle, app.routing) : null);
   const current = $derived(app.hospitalReservations.find((item) => item.vehicle_id === vehicleId && item.status === 'reserved'));
+  const patient = $derived(kapaPatient(vehicle));
   let busy = $state(false);
   let errorMsg = $state('');
 
@@ -67,8 +69,23 @@
     return booked && booked !== bedType ? 'auf Intensiv' : `${Math.max(0, free(hospital, bedType))} frei`;
   }
 
+  function refusal(hospital: HospitalRow): string | null {
+    return kapaRefusal(hospital, patient?.area ?? null);
+  }
+
+  function areaCell(hospital: HospitalRow) {
+    const area = patient?.area;
+    return area ? kapaCell(hospital, area, kapaReserved(app.hospitalReservations, app.vehicles, hospital.id, area, vehicleId)) : null;
+  }
+
+  function areaText(cell: NonNullable<ReturnType<typeof areaCell>>): string {
+    if (cell.level === 'always') return 'nimmt immer auf';
+    if (cell.level === 'none') return 'nicht vorhanden';
+    return `${Math.max(0, cell.free)} von ${cell.total} frei`;
+  }
+
   async function assign(hospital: HospitalRow, bedType: 'ward' | 'icu'): Promise<void> {
-    if (busy || !bookable(hospital, bedType)) return;
+    if (busy || !bookable(hospital, bedType) || refusal(hospital)) return;
     busy = true;
     errorMsg = '';
     try {
@@ -113,6 +130,9 @@
     </header>
 
     <div class="body">
+      {#if patient}
+        <div class="patient urgency-{kapaUrgency(patient.code)}">{kapaPatientSummary(patient)}</div>
+      {/if}
       <p>
         {#if current}
           Aktuell: {current.hospital_name || 'Klinik'} · {current.bed_type === 'icu' ? 'Intensiv' : 'Normal'}. Eine andere Auswahl ersetzt diese Zuweisung.
@@ -123,16 +143,22 @@
       <div class="hospital-list">
         <div class="hospital-list-head"><span>Klinik</span><span>Normal</span><span>Intensiv</span></div>
         {#each app.hospitals as hospital (hospital.id)}
-          <div class="hospital-row">
+          {@const cell = areaCell(hospital)}
+          {@const reason = refusal(hospital)}
+          <div class="hospital-row" class:refused={reason}>
             <div class="hospital-name">
-              <strong>{hospital.name || 'Krankenhaus'}</strong>
+              <strong>
+                {#if cell}<span class="kapa-dot {cell.level}" aria-label={areaText(cell)} data-tooltip={areaText(cell)}></span>{/if}
+                {hospital.name || 'Krankenhaus'}
+              </strong>
               <span class:nearest={hospital.id === nearestHospitalId}>{distanceText(hospital)}</span>
               {#if hospital.id === nearestHospitalId}<small>Am nächsten</small>{/if}
+              {#if reason}<span class="refusal">{reason}</span>{/if}
             </div>
             <button
               class:active={current?.hospital_id === hospital.id && current?.bed_type === 'ward'}
               class:switch={bookable(hospital, 'ward') === 'icu'}
-              disabled={busy || !canWrite() || !bookable(hospital, 'ward')}
+              disabled={busy || !canWrite() || !bookable(hospital, 'ward') || !!reason}
               onclick={() => void assign(hospital, 'ward')}
             >
               {#if current?.hospital_id === hospital.id && current?.bed_type === 'ward'}<FaIcon icon={Check} size={14} />{:else}<FaIcon icon={Bed} size={14} />{/if}
@@ -140,7 +166,7 @@
             </button>
             <button
               class:active={current?.hospital_id === hospital.id && current?.bed_type === 'icu'}
-              disabled={busy || !canWrite() || !bookable(hospital, 'icu')}
+              disabled={busy || !canWrite() || !bookable(hospital, 'icu') || !!reason}
               onclick={() => void assign(hospital, 'icu')}
             >
               {#if current?.hospital_id === hospital.id && current?.bed_type === 'icu'}<FaIcon icon={Check} size={14} />{:else}<FaIcon icon={ShieldPlus} size={14} />{/if}
@@ -186,6 +212,18 @@
   .hospital-row button .bed-label { color: inherit; font-size: 11px; }
   .hospital-row button.switch span:last-child { color: var(--danger-text); }
   .hospital-row button.active { border-color: var(--selection); background: var(--accent-soft); }
+  .patient { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-raised); color: var(--text); font-size: 13px; font-weight: 600; }
+  .patient.urgency-1 { border-left: 4px solid var(--danger); }
+  .patient.urgency-2 { border-left: 4px solid var(--hospital-capacity-low); }
+  .patient.urgency-3 { border-left: 4px solid var(--good); }
+  .kapa-dot { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; vertical-align: 1px; }
+  .kapa-dot.ok { background: var(--good); }
+  .kapa-dot.low { background: var(--hospital-capacity-low); }
+  .kapa-dot.full { background: var(--danger); }
+  .kapa-dot.always { background: var(--status-5-border); }
+  .kapa-dot.none { border: 1px dashed var(--border-strong); }
+  .hospital-row.refused .hospital-name strong { color: var(--text-dim); }
+  .hospital-name .refusal { color: var(--danger-text); font-weight: 600; }
   .error { margin-top: 10px; padding: 8px 10px; border-left: 3px solid var(--danger); background: rgba(255, 82, 82, 0.08); color: var(--danger); font-size: 12px; }
   footer { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
   footer span { flex: 1; }
