@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kapaCell, kapaCodeText, kapaLevel, kapaPatient, kapaPatientSummary, kapaRefusal, kapaReserved } from './kapa';
+import { kapaCell, kapaCodeText, kapaLevel, kapaPatient, kapaPatientSummary, kapaRefusal, kapaReserved, reservationArea } from './kapa';
 import type { Hospital, HospitalReservation, Vehicle } from './types';
 
 function hospital(extra: Partial<Hospital>): Hospital {
@@ -51,6 +51,13 @@ describe('KAPA', () => {
     ] as HospitalReservation[];
     expect(kapaReserved(reservations, vehicles, 1, 'icu')).toBe(2);
     expect(kapaReserved(reservations, vehicles, 1, 'icu', 7)).toBe(1);
+  });
+
+  it('nimmt für eine Anmeldung ohne Fachbereich den des geladenen Patienten', () => {
+    const vehicles = [{ id: 12, status: 7, patient_code: '120-1', patient_area: 'int', patient_doctor: 1 }] as Vehicle[];
+    const reservations = [{ vehicle_id: 12, hospital_id: 1, area: null, status: 'reserved' }] as HospitalReservation[];
+    expect(reservationArea(reservations[0], vehicles)).toBe('int');
+    expect(kapaReserved(reservations, vehicles, 1, 'int')).toBe(1);
   });
 
   it('beschreibt den Patienten mit Code, Text, Fachbereich und Notarzt', () => {

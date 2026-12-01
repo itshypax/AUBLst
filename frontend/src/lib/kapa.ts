@@ -104,6 +104,12 @@ export function kapaLevel(free: number, total: number): 'ok' | 'low' | 'full' {
   return 'ok';
 }
 
+// Eine Anmeldung vor dem Einladen kennt den Fachbereich noch nicht, dann gilt der des Patienten im Fahrzeug.
+export function reservationArea(reservation: HospitalReservation, vehicles: Vehicle[]): KapaArea | null {
+  if (KAPA_AREAS.some((item) => item.id === reservation.area)) return reservation.area as KapaArea;
+  return kapaPatient(vehicles.find((vehicle) => vehicle.id === reservation.vehicle_id))?.area ?? null;
+}
+
 // Offene Anmeldungen ziehen vom gemeldeten Stand ab wie bei Normal/Intensiv.
 export function kapaReserved(
   reservations: HospitalReservation[],
@@ -115,7 +121,7 @@ export function kapaReserved(
   return reservations.filter(
     (item) =>
       item.hospital_id === hospitalId &&
-      item.area === area &&
+      reservationArea(item, vehicles) === area &&
       item.vehicle_id !== exceptVehicleId &&
       reservationAffectsCapacity(item, vehicles),
   ).length;

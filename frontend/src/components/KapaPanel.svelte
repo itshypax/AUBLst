@@ -9,6 +9,7 @@
     kapaPatient,
     kapaReserved,
     kapaUrgency,
+    reservationArea,
     type KapaArea,
     type KapaCell,
   } from '../lib/kapa';
@@ -115,7 +116,7 @@
               </td>
               <td>{patient ? (patient.doctor ? 'ja' : 'nein') : '-'}</td>
               <td>{reservation.hospital_name || 'Klinik'}</td>
-              <td>{kapaAreaName(reservation.area) || '-'}</td>
+              <td>{kapaAreaName(reservationArea(reservation, app.vehicles)) || '-'}</td>
               <td>{reservation.assigned_by === 'orgl' ? 'OrgL' : 'Leitstelle'}</td>
               <td>{reservation.status === 'arrived' ? 'angekommen' : 'reserviert'}</td>
             </tr>
