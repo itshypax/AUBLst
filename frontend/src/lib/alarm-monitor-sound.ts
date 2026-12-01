@@ -32,12 +32,51 @@ export const MONITOR_GONGS: ReadonlyArray<{ id: MonitorGongId; label: string; so
   },
 ];
 
+// Rufnamen des AUBMP, für beide Stimmen aufgenommen.
+const AUBMP_MONITOR_CALLSIGNS = [
+  '1_DLK_1', '1_ELW_1', '1_GWAS_1', '1_HLF_1', '1_HLF_2', '1_KDOW_1', '1_KLAF_1', '1_RTW_A',
+  '11_HLF_1', '11_TLF_1',
+  '2_ELW_1', '2_HLF_1', '2_ITW_R', '2_KRAN_1', '2_NEF_A', '2_RTW_A', '2_RTW_Z', '2_RW_1',
+  '2_TMF_1', '2_WLF_1',
+  '3_DLK_1', '3_ELW_1', '3_GWW_1', '3_HLF_1', '3_RTW_A', '3_RTW_B', '3_TLF_1', '3_WLF_1',
+  '31_GWL_1', '31_HLF_1',
+  '4_ELW_1', '4_GWRH_1', '4_GWSAN_1', '4_HLF_1', '4_ITW_A', '4_KMB_1', '4_NEF_A', '4_NEF_K',
+  '4_RTW_A', '4_RTW_B', '4_RTW_R', '4_WLF_1',
+  '72_NEF_A', '72_RTW_A', '72_RTW_B', '74_NEF_A', '74_RTW_A', '74_RTW_B',
+  'CHRISTOPH_82', 'CHRISTOPH_84', '0_KLB_1', '0_FLB_1',
+];
+// Nur Conrad (generiert). Für Marvin gibt es diese Aufnahmen nicht, eine fehlende Datei
+// würde die Ansage beim ersten Submod-Fahrzeug abbrechen.
+const SUBMOD_MONITOR_CALLSIGNS = [
+  '5_NEF_A', '6_NEF_A', '7_NEF_A', '32_NEF_A', '34_NEF_A', '35_NEF_A', '36_NEF_A', '37_NEF_A', '5_ITW_A', '2_MLF_1', '2_WLF_K_1', '6_RTW_A', '6_RTW_B', '7_RTW_A', '7_RTW_B',
+  // ab V0.1.7 zählt der Rettungsdienst der Submod mit Ziffern (R wird 9, Z wird 5)
+  '1_RTW_1', '2_RTW_1', '2_RTW_5', '2_NEF_1', '2_ITW_9', '3_RTW_1', '3_RTW_2', '4_NEF_1', '4_RTW_1', '4_RTW_2', '4_RTW_9', '5_ITW_1', '5_NEF_1', '6_NEF_1', '6_RTW_1', '6_RTW_2', '7_NEF_1', '7_RTW_1', '7_RTW_2',
+  '2_DLK_1', '3_TMF_1', '4_DLK_1', '4_ORGL_1',
+];
+
 // Vorab aufgenommene Fahrzeugansagen. Conrad ist die Microsoft-Stimme aus
 // scripts/generate-monitor-tts.py (mp3), Marvin eine eigene Aufnahme (m4a).
-// Beide Ordner enthalten dieselben Rufnamen plus intro.
-export const MONITOR_VOICES: ReadonlyArray<{ id: MonitorVoiceId; label: string; root: string; extension: string }> = [
-  { id: 'conrad', label: 'Stimme Conrad', root: './sounds/monitor/tts-conrad', extension: 'mp3' },
-  { id: 'marvin', label: 'Stimme Marvin', root: './sounds/monitor/tts-marvin', extension: 'm4a' },
+export const MONITOR_VOICES: ReadonlyArray<{
+  id: MonitorVoiceId;
+  label: string;
+  root: string;
+  extension: string;
+  callsigns: ReadonlySet<string>;
+}> = [
+  {
+    id: 'conrad',
+    label: 'Stimme Conrad',
+    root: './sounds/monitor/tts-conrad',
+    extension: 'mp3',
+    callsigns: new Set([...AUBMP_MONITOR_CALLSIGNS, ...SUBMOD_MONITOR_CALLSIGNS]),
+  },
+  {
+    id: 'marvin',
+    label: 'Stimme Marvin',
+    root: './sounds/monitor/tts-marvin',
+    extension: 'm4a',
+    callsigns: new Set(AUBMP_MONITOR_CALLSIGNS),
+  },
 ];
 
 export const DEFAULT_MONITOR_SOUND_SETTINGS: MonitorSoundSettings = {
@@ -50,23 +89,7 @@ export const DEFAULT_MONITOR_SOUND_SETTINGS: MonitorSoundSettings = {
 
 const SETTINGS_KEY = 'alarmMonitorSound';
 const SETTINGS_VERSION = 2;
-const AUENBURG_MONITOR_CALLSIGNS = new Set([
-  '1_DLK_1', '1_ELW_1', '1_GWAS_1', '1_HLF_1', '1_HLF_2', '1_KDOW_1', '1_KLAF_1', '1_RTW_A',
-  '11_HLF_1', '11_TLF_1',
-  '2_ELW_1', '2_HLF_1', '2_ITW_R', '2_KRAN_1', '2_NEF_A', '2_RTW_A', '2_RTW_Z', '2_RW_1',
-  '2_TMF_1', '2_WLF_1',
-  '3_DLK_1', '3_ELW_1', '3_GWW_1', '3_HLF_1', '3_RTW_A', '3_RTW_B', '3_TLF_1', '3_WLF_1',
-  '31_GWL_1', '31_HLF_1',
-  '4_ELW_1', '4_GWRH_1', '4_GWSAN_1', '4_HLF_1', '4_ITW_A', '4_KMB_1', '4_NEF_A', '4_NEF_K',
-  '4_RTW_A', '4_RTW_B', '4_RTW_R', '4_WLF_1',
-  '72_NEF_A', '72_RTW_A', '72_RTW_B', '74_NEF_A', '74_RTW_A', '74_RTW_B',
-  // AUBMP Hypax Submod
-  '5_NEF_A', '6_NEF_A', '7_NEF_A', '32_NEF_A', '34_NEF_A', '35_NEF_A', '36_NEF_A', '37_NEF_A', '5_ITW_A', '2_MLF_1', '2_WLF_K_1', '6_RTW_A', '6_RTW_B', '7_RTW_A', '7_RTW_B',
-  // ab V0.1.7 zählt der Rettungsdienst der Submod mit Ziffern (R wird 9, Z wird 5)
-  '1_RTW_1', '2_RTW_1', '2_RTW_5', '2_NEF_1', '2_ITW_9', '3_RTW_1', '3_RTW_2', '4_NEF_1', '4_RTW_1', '4_RTW_2', '4_RTW_9', '5_ITW_1', '5_NEF_1', '6_NEF_1', '6_RTW_1', '6_RTW_2', '7_NEF_1', '7_RTW_1', '7_RTW_2',
-  '2_DLK_1', '3_TMF_1', '4_DLK_1', '4_ORGL_1',
-  'CHRISTOPH_82', 'CHRISTOPH_84', '0_KLB_1', '0_FLB_1',
-]);
+
 
 let activeAudio: HTMLAudioElement | null = null;
 let finishActiveAudio: ((played: boolean) => void) | null = null;
@@ -121,8 +144,8 @@ export function saveMonitorSoundSettings(
 
 export function monitorVehicleSpeechSources(gameVehicleId: string, voiceId: MonitorVoiceId = 'conrad'): string[] {
   const identifier = gameVehicleId.trim().toLocaleUpperCase('de').replaceAll('-', '_');
-  if (!AUENBURG_MONITOR_CALLSIGNS.has(identifier)) return [];
   const voice = voiceById(voiceId);
+  if (!voice.callsigns.has(identifier)) return [];
   return [`${voice.root}/callsigns/${identifier.toLocaleLowerCase('de')}.${voice.extension}`];
 }
 

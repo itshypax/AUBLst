@@ -220,7 +220,9 @@ function upsert_vehicles(PDO $pdo, $session_id, array $vehicles, ?bool &$leaders
     if (!$updates) return [];
 
     $gameIds = array_keys($updates);
-    $lookup = $pdo->prepare('SELECT * FROM vehicles WHERE session_id = ? AND game_vehicle_id IN (' . sql_placeholders($gameIds) . ')');
+    // FOR UPDATE: Der Upsert schreibt unavailable_override aus diesem Stand zurück.
+    // Ohne Sperre ginge ein Status 6 verloren, den der Disponent während des Syncs setzt.
+    $lookup = $pdo->prepare('SELECT * FROM vehicles WHERE session_id = ? AND game_vehicle_id IN (' . sql_placeholders($gameIds) . ') FOR UPDATE');
     $lookup->execute(array_merge([$session_id], $gameIds));
     $savedByGameId = [];
     foreach ($lookup->fetchAll() as $row) $savedByGameId[(string)$row['game_vehicle_id']] = $row;
@@ -633,6 +635,19 @@ function keep_urgent_speech_priority(array $message, $saved): array {
     return $message;
 }
 
+// Wird ein schon quittierter Sprechwunsch zum Notruf, ist das eine neue Lage:
+// Die Quittung fällt weg, damit der Wiederholton läuft und J neu gegeben wird.
+function speech_request_reopens(array $occurrence_rows, array $message): bool {
+    if (($message['priority'] ?? null) !== 'urgent') return false;
+    $acknowledged = false;
+    foreach ($occurrence_rows as $row) {
+        $meta = json_decode((string)($row['meta'] ?? ''), true);
+        if (is_array($meta) && ($meta['priority'] ?? null) === 'urgent') return false;
+        $acknowledged = $acknowledged || (int)($row['acknowledged'] ?? 0) === 1;
+    }
+    return $acknowledged;
+}
+
 function open_speech_request_occurrence_id(PDO $pdo, $session_id, string $game_vehicle_id, ?int $event_id): ?int {
     if ($game_vehicle_id === '') return null;
     $stmt = $pdo->prepare("INSERT INTO speech_request_occurrences
@@ -684,11 +699,14 @@ function upsert_message(PDO $pdo, $session_id, array $m) {
     if ($is_speech_request) $m = keep_urgent_speech_priority($m, $saved);
     $state = $is_speech_request ? 'active' : check_options('state', $saved, $m, 'active');
     $acknowledged = 0;
+    $reopens = false;
     if ($is_speech_request && $occurrence_id > 0) {
-        $stmt = $pdo->prepare('SELECT COALESCE(MAX(acknowledged), 0) FROM activity_logs
+        $stmt = $pdo->prepare('SELECT acknowledged, meta FROM activity_logs
             WHERE session_id = ? AND occurrence_id = ?');
         $stmt->execute([$session_id, $occurrence_id]);
-        $acknowledged = (int)$stmt->fetchColumn();
+        $rows = $stmt->fetchAll();
+        $reopens = speech_request_reopens($rows, $m);
+        $acknowledged = $reopens ? 0 : (int)max([0, ...array_column($rows, 'acknowledged')]);
     }
 
     $stmt = $pdo->prepare('INSERT INTO activity_logs
@@ -704,7 +722,8 @@ function upsert_message(PDO $pdo, $session_id, array $m) {
                 CURRENT_TIMESTAMP(6), updated_at
             ),
             event_id = VALUES(event_id), type = VALUES(type), long_message = VALUES(long_message),
-            meta = VALUES(meta), state = VALUES(state), acknowledged = GREATEST(acknowledged, VALUES(acknowledged)),
+            meta = VALUES(meta), state = VALUES(state),
+            acknowledged = IF(?, 0, GREATEST(acknowledged, VALUES(acknowledged))),
             id = LAST_INSERT_ID(id)');
     $stmt->execute([
         $session_id,
@@ -717,7 +736,13 @@ function upsert_message(PDO $pdo, $session_id, array $m) {
         json_encode($m),
         $state,
         $acknowledged,
+        (int)$reopens,
     ]);
+    if ($reopens) {
+        $stmt = $pdo->prepare('UPDATE activity_logs SET acknowledged = 0, updated_at = CURRENT_TIMESTAMP(6)
+            WHERE session_id = ? AND occurrence_id = ? AND acknowledged = 1');
+        $stmt->execute([$session_id, $occurrence_id]);
+    }
 
     $stmt = $pdo->prepare('SELECT * FROM activity_logs WHERE id = ? AND session_id = ?');
     $stmt->execute([(int)$pdo->lastInsertId(), $session_id]);

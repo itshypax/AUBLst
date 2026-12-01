@@ -354,6 +354,11 @@ test_case('Die Hypax-Submod hat eine eigene Karte und teilt das Straßennetz mit
     expect_same(null, local_map_definition('Unbekannt'));
 });
 
+test_case('Auenburg+ (AUBPlus) zeigt dieselbe Karte wie die Hypax-Submod, aus der sie hervorging', static function (): void {
+    expect_same(local_map_definition('AUBMP_Hypax_Submod'), local_map_definition('AUBPlus'));
+    expect_same(routing_file_for_mod('AUBMP'), routing_file_for_mod('AUBPlus'));
+});
+
 test_case('Klinikkapazitäten verwenden Rot, Gelb und Grün mit den neuen Grenzen', static function (): void {
     expect_same('full', state_hospital_capacity_level(0));
     expect_same('low', state_hospital_capacity_level(1));
@@ -426,6 +431,17 @@ test_case('Status 0 bleibt stehen, wenn danach Status 5 kommt', static function 
     expect_same(null, keep_urgent_speech_priority($normal, ['meta' => json_encode($normal)])['priority'] ?? null);
     expect_same(null, keep_urgent_speech_priority($normal, [])['priority'] ?? null);
     expect_same(null, keep_urgent_speech_priority($normal, ['meta' => 'kaputt'])['priority'] ?? null);
+});
+
+test_case('Status 0 nach quittiertem Sprechwunsch braucht eine neue Quittung', static function (): void {
+    $urgent = ['entity_id' => '1_RTW_A', 'message' => 'Sprechwunsch', 'priority' => 'urgent'];
+    $normal = ['entity_id' => '1_RTW_A', 'message' => 'Sprechwunsch'];
+    $acked = ['acknowledged' => 1, 'meta' => json_encode($normal)];
+    expect_true(speech_request_reopens([$acked], $urgent));
+    expect_true(!speech_request_reopens([['acknowledged' => 0, 'meta' => json_encode($normal)]], $urgent));
+    expect_true(!speech_request_reopens([$acked], $normal));
+    expect_true(!speech_request_reopens([['acknowledged' => 1, 'meta' => json_encode($urgent)]], $urgent));
+    expect_true(!speech_request_reopens([], $urgent));
 });
 
 test_case('Der OrgL vor Ort ist immer Einsatzleiter RD', static function (): void {

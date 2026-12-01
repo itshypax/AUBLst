@@ -1,0 +1,10 @@
+{
+  "base": "AUBMP",
+  "image": "AUBMP_Hypax_Submod.webp",
+  "content_rect": {
+    "x": 104,
+    "y": 200,
+    "width": 4096,
+    "height": 4096
+  }
+}

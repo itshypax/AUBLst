@@ -147,6 +147,8 @@ function stationLabel(key: string): string {
   if (key === '0') return 'Feuerwehrboote';
   if (key === 'CHRISTOPH') return 'Hubschrauber';
   if (['72', '74', '6', '7'].includes(key)) return `Rettungswache ${key}`;
+  // Nur die Hypax-Submod hat eine Wache 5: NEF und ITW an der Hanseklinik.
+  if (key === '5') return 'Notarztwache 5';
   return `Wache ${key}`;
 }
 
@@ -257,7 +259,7 @@ const ALARM_LAYOUT: { key: string; label: string; stations: string[] }[] = [
   { key: '2', label: 'Wache 2', stations: ['2'] },
   { key: '3', label: 'Wache 3', stations: ['3'] },
   { key: '4', label: 'Wache 4', stations: ['4'] },
-  { key: '5', label: 'Wache 5', stations: ['5'] },
+  { key: '5', label: 'Notarztwache 5', stations: ['5'] },
   { key: 'boote', label: 'Feuerwehrboote', stations: ['0'] },
   { key: 'fw-extern', label: 'Feuerwehr extern', stations: ['11', '31'] },
   { key: 'rd-extern', label: 'Rettungsdienst extern', stations: ['72', '74', '6', '7'] },
