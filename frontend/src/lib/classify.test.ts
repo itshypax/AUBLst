@@ -182,6 +182,24 @@ describe('Fahrzeugliste ohne Tabtrennung', () => {
     expect(isHospitalTransportUnit(unit(8, '2_ITW_9'))).toBe(true);
   });
 
+  it('ordnet die Submod-Nummern 21, 41 und 42 den Wachen 2, 4 und 5 zu', () => {
+    const columns = stationColumnsMixed([
+      unit(1, '21_NEF_1'),
+      unit(2, '41_RTW_9'),
+      unit(3, '42_NEF_1'),
+      unit(4, '6_RTW_1'),
+      unit(5, '41_NEF_1'),
+      unit(6, '7_RTW_2'),
+      unit(7, '42_ITW_1'),
+    ]);
+
+    const ids = (group: { vehicles: Vehicle[] }) => group.vehicles.map((v) => v.game_vehicle_id);
+    expect(columns[1].map(ids)).toEqual([['21_NEF_1'], ['6_RTW_1']]);
+    expect(columns[2].map(ids)).toEqual([['42_ITW_1', '42_NEF_1']]);
+    expect(columns[3].map(ids)).toEqual([['41_NEF_1', '41_RTW_9'], ['7_RTW_2']]);
+    expect(station(unit(8, '41_HLF_1'))).toBe('41');
+  });
+
   it('stellt den OrgL der Submod zum Rettungsdienst seiner Wache', () => {
     const orgl = unit(1, '4_ORGL_1');
     expect(mainTab(orgl)).toBe('rescue');
