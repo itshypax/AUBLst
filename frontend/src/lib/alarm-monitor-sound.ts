@@ -52,6 +52,8 @@ const SUBMOD_MONITOR_CALLSIGNS = [
   // ab V0.1.7 zählt der Rettungsdienst der Submod mit Ziffern (R wird 9, Z wird 5)
   '1_RTW_1', '2_RTW_1', '2_RTW_5', '2_NEF_1', '2_ITW_9', '3_RTW_1', '3_RTW_2', '4_NEF_1', '4_RTW_1', '4_RTW_2', '4_RTW_9', '5_ITW_1', '5_NEF_1', '6_NEF_1', '6_RTW_1', '6_RTW_2', '7_NEF_1', '7_RTW_1', '7_RTW_2',
   '2_DLK_1', '3_TMF_1', '4_DLK_1', '4_ORGL_1',
+  // nach V0.2.3.2 tragen die RD-Fahrzeuge der Wachen 2, 4 und 5 die Nummern 21, 41 und 42
+  '41_NEF_1', '41_RTW_1', '41_RTW_2', '41_RTW_9', '21_NEF_1', '42_NEF_1', '42_ITW_1',
 ];
 
 // Vorab aufgenommene Fahrzeugansagen. Conrad ist die Microsoft-Stimme aus
