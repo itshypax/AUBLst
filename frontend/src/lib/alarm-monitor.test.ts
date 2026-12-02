@@ -149,6 +149,23 @@ describe('Alarmmonitor', () => {
     expect(additionalVehiclesAssignedToEvent(fleet, assignments, 11, ['1', '2'])).toEqual([]);
   });
 
+  it('zeigt die Submod-Wachen 21, 41 und 42 auf dem Monitor ihrer Hauptwache', () => {
+    const fleet = ['21_NEF_1', '41_RTW_1', '42_ITW_1'].map((gameId, i): Vehicle => ({
+      id: 20 + i,
+      game_vehicle_id: gameId,
+      name: gameId.replaceAll('_', '-'),
+      type: gameId.split('_')[1],
+      modes: null,
+      x: 0,
+      y: 0,
+      status: 2,
+      assigned_player_id: null,
+    }));
+
+    expect(monitorVehicles(fleet, ['2']).map((vehicle) => vehicle.game_vehicle_id)).toEqual(['21_NEF_1']);
+    expect(monitorVehicles(fleet, ['4']).map((vehicle) => vehicle.game_vehicle_id).sort()).toEqual(['41_RTW_1', '42_ITW_1']);
+  });
+
   it('lässt mit dem Zusatz FW den Rettungsdienst der Wachen weg', () => {
     const fleet = [
       ...vehicles,

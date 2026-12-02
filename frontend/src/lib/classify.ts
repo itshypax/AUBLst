@@ -10,9 +10,11 @@ const RESCUE_STATIONS = new Set(['72', '74', '6', '7', 'CHRISTOPH']);
 // 2_NEF_A bis 7_NEF_A. 5_NEF_A und 5_ITW_A stehen an der Klinik (Wache 5), die externen Rettungswachen
 // heißen 6 und 7 statt 72 und 74. Ab V0.1.7 zählt ihr Rettungsdienst mit Ziffern: 4_RTW_1 statt 4_RTW_A,
 // R wird 9 und Z wird 5.
-const SUBMOD_NEF_STATIONS: Record<string, string> = { '32': '2', '34': '4', '35': '5', '36': '6', '37': '7' };
-// Nach V0.2.3.2 heißen 2_NEF_1, 4_NEF_1, 4_RTW_1/2/9, 5_NEF_1 und 5_ITW_1 21_..., 41_... und 42_...; sie bleiben bei ihren Wachen.
-const SUBMOD_RD_STATIONS: Record<string, string> = { '21': '2', '41': '4', '42': '5' };
+const SUBMOD_NEF_STATIONS: Record<string, string> = { '32': '2', '34': '4', '35': '42', '36': '6', '37': '7' };
+// Nach V0.2.3.2 heißen 2_NEF_1, 4_NEF_1, 4_RTW_1/2/9, 5_NEF_1 und 5_ITW_1 21_..., 41_... und 42_....
+// Sie sind eigene Wachen: 21 steht unter Wache 2, 41 und 42 unter Wache 4. Die Klinik (früher 5) heißt auch
+// bei älteren Ständen 42.
+const NOTARZT_STATIONS = new Set(['21', '42']);
 
 // Einheiten ohne Kartenposition; alarmierbar, aber nicht in der Übersicht
 const HIDDEN_IDS = new Set(['ASF', 'BSW', 'JA', 'FUSTW', 'TD']);
@@ -22,7 +24,7 @@ const ACTION_PREFIX = 'FS_LST';
 
 // Die Feuerwehrboote (Wache 0) hängen unter Wache 4
 const FIRE_ORDER = ['1', '11', '2', '3', '31', '4', '0'];
-const RESCUE_ORDER = ['1', 'CHRISTOPH', '2', '72', '6', '3', '5', '4', '74', '7'];
+const RESCUE_ORDER = ['1', 'CHRISTOPH', '2', '21', '72', '6', '3', '4', '41', '42', '74', '7'];
 
 const OTHER_KEY = '_other';
 
@@ -36,7 +38,8 @@ function idParts(v: Vehicle): string[] {
 
 export function station(v: Vehicle): string {
   const [first = '', type] = idParts(v);
-  return (type === 'NEF' && SUBMOD_NEF_STATIONS[first]) || (['NEF', 'RTW', 'ITW'].includes(type) && SUBMOD_RD_STATIONS[first]) || first;
+  if (first === '5') return '42';
+  return (type === 'NEF' && SUBMOD_NEF_STATIONS[first]) || first;
 }
 
 export function typeToken(v: Vehicle): string {
@@ -148,9 +151,9 @@ function stationLabel(key: string): string {
   if (key === OTHER_KEY) return 'Weitere';
   if (key === '0') return 'Feuerwehrboote';
   if (key === 'CHRISTOPH') return 'Hubschrauber';
-  if (['72', '74', '6', '7'].includes(key)) return `Rettungswache ${key}`;
-  // Nur die Hypax-Submod hat eine Wache 5: NEF und ITW an der Hanseklinik.
-  if (key === '5') return 'Notarztwache 5';
+  if (['72', '74', '6', '7', '41'].includes(key)) return `Rettungswache ${key}`;
+  // Nur die Hypax-Submod: NEF an Wache 2 (21), NEF und ITW an der Hanseklinik (42)
+  if (NOTARZT_STATIONS.has(key)) return `Notarztwache ${key}`;
   return `Wache ${key}`;
 }
 
@@ -191,8 +194,7 @@ export function actionUnits(vehicles: Vehicle[]): Vehicle[] {
 // Die vier Hauptwachen stehen nebeneinander, Anbauwachen und Boote
 // darunter im selben Strang
 const FIRE_COLUMNS = [['1', '11'], ['2'], ['3', '31'], ['4', '0']];
-// Wache 5 (Klinik) steht unter Wache 3, die Spalte ist sonst die kürzeste
-const RESCUE_COLUMNS = [['1', 'CHRISTOPH'], ['2', '72', '6'], ['3', '5'], ['4', '74', '7']];
+const RESCUE_COLUMNS = [['1', 'CHRISTOPH'], ['2', '21', '72', '6'], ['3'], ['4', '41', '42', '74', '7']];
 
 export function stationColumns(vehicles: Vehicle[], tab: MainTab): StationGroup[][] {
   const groups = stationGroups(vehicles, tab);
@@ -223,9 +225,9 @@ export function stationColumns(vehicles: Vehicle[], tab: MainTab): StationGroup[
 // Rettungsdienst, darunter die Anbauten wie in den einzelnen Tabs.
 const MIXED_COLUMNS: [MainTab, string][][] = [
   [['fire', '1'], ['rescue', '1'], ['fire', '11'], ['rescue', 'CHRISTOPH']],
-  [['fire', '2'], ['rescue', '2'], ['rescue', '72'], ['rescue', '6']],
-  [['fire', '3'], ['rescue', '3'], ['fire', '31'], ['rescue', '5']],
-  [['fire', '4'], ['rescue', '4'], ['fire', '0'], ['rescue', '74'], ['rescue', '7']],
+  [['fire', '2'], ['rescue', '2'], ['rescue', '21'], ['rescue', '72'], ['rescue', '6']],
+  [['fire', '3'], ['rescue', '3'], ['fire', '31']],
+  [['fire', '4'], ['rescue', '4'], ['rescue', '41'], ['rescue', '42'], ['fire', '0'], ['rescue', '74'], ['rescue', '7']],
 ];
 
 export function stationColumnsMixed(vehicles: Vehicle[]): StationGroup[][] {
@@ -259,9 +261,11 @@ export function stationColumnsMixed(vehicles: Vehicle[]): StationGroup[][] {
 const ALARM_LAYOUT: { key: string; label: string; stations: string[] }[] = [
   { key: '1', label: 'Wache 1', stations: ['1'] },
   { key: '2', label: 'Wache 2', stations: ['2'] },
+  { key: '21', label: 'Notarztwache 21', stations: ['21'] },
   { key: '3', label: 'Wache 3', stations: ['3'] },
   { key: '4', label: 'Wache 4', stations: ['4'] },
-  { key: '5', label: 'Notarztwache 5', stations: ['5'] },
+  { key: '41', label: 'Rettungswache 41', stations: ['41'] },
+  { key: '42', label: 'Notarztwache 42', stations: ['42'] },
   { key: 'boote', label: 'Feuerwehrboote', stations: ['0'] },
   { key: 'fw-extern', label: 'Feuerwehr extern', stations: ['11', '31'] },
   { key: 'rd-extern', label: 'Rettungsdienst extern', stations: ['72', '74', '6', '7'] },

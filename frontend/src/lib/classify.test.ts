@@ -138,12 +138,11 @@ describe('Fahrzeugliste ohne Tabtrennung', () => {
     const ids = (group: { vehicles: Vehicle[] }) => group.vehicles.map((v) => v.game_vehicle_id);
     expect(columns[1].map((group) => group.label)).toEqual(['Wache 2', 'Rettungswache 6']);
     expect(columns[1].map(ids)).toEqual([['32_NEF_A'], ['36_NEF_A', '6_RTW_A']]);
-    expect(columns[2].map((group) => group.label)).toEqual(['Notarztwache 5']);
-    expect(columns[2].map(ids)).toEqual([['5_ITW_A', '35_NEF_A']]);
-    expect(columns[3].map((group) => group.label)).toEqual(['Wache 4', 'Rettungswache 7']);
-    expect(columns[3].map(ids)).toEqual([['34_NEF_A'], ['37_NEF_A', '7_RTW_B']]);
+    expect(columns[2]).toEqual([]);
+    expect(columns[3].map((group) => group.label)).toEqual(['Wache 4', 'Notarztwache 42', 'Rettungswache 7']);
+    expect(columns[3].map(ids)).toEqual([['34_NEF_A'], ['5_ITW_A', '35_NEF_A'], ['37_NEF_A', '7_RTW_B']]);
     expect(alarmGroups([unit(1, '36_NEF_A'), unit(2, '7_RTW_A')]).map((group) => group.label)).toEqual(['Rettungsdienst extern']);
-    expect(alarmGroups([unit(1, '5_ITW_A'), unit(2, '4_HLF_1')]).map((group) => group.label)).toEqual(['Wache 4', 'Notarztwache 5']);
+    expect(alarmGroups([unit(1, '5_ITW_A'), unit(2, '4_HLF_1')]).map((group) => group.label)).toEqual(['Wache 4', 'Notarztwache 42']);
   });
 
   it('ordnet die NEF der Hypax-Submod ab V0.1.6 mit Wachennummer ihren Wachen zu', () => {
@@ -160,8 +159,7 @@ describe('Fahrzeugliste ohne Tabtrennung', () => {
 
     const ids = (group: { vehicles: Vehicle[] }) => group.vehicles.map((v) => v.game_vehicle_id);
     expect(columns[1].map(ids)).toEqual([['2_NEF_A'], ['6_NEF_A', '6_RTW_A']]);
-    expect(columns[2].map(ids)).toEqual([['5_ITW_A', '5_NEF_A']]);
-    expect(columns[3].map(ids)).toEqual([['4_NEF_A'], ['7_NEF_A', '7_RTW_B']]);
+    expect(columns[3].map(ids)).toEqual([['4_NEF_A'], ['5_ITW_A', '5_NEF_A'], ['7_NEF_A', '7_RTW_B']]);
   });
 
   it('ordnet den Rettungsdienst der Submod ab V0.1.7 mit Ziffern seinen Wachen zu', () => {
@@ -177,12 +175,11 @@ describe('Fahrzeugliste ohne Tabtrennung', () => {
 
     const ids = (group: { vehicles: Vehicle[] }) => group.vehicles.map((v) => v.game_vehicle_id);
     expect(columns[1].map(ids)).toEqual([['2_NEF_1'], ['6_NEF_1', '6_RTW_1']]);
-    expect(columns[2].map(ids)).toEqual([['5_ITW_1', '5_NEF_1']]);
-    expect(columns[3].map(ids)).toEqual([['4_RTW_9'], ['7_RTW_2']]);
+    expect(columns[3].map(ids)).toEqual([['4_RTW_9'], ['5_ITW_1', '5_NEF_1'], ['7_RTW_2']]);
     expect(isHospitalTransportUnit(unit(8, '2_ITW_9'))).toBe(true);
   });
 
-  it('ordnet die Submod-Nummern 21, 41 und 42 den Wachen 2, 4 und 5 zu', () => {
+  it('stellt die Submod-Wachen 21 unter Wache 2, 41 und 42 unter Wache 4', () => {
     const columns = stationColumnsMixed([
       unit(1, '21_NEF_1'),
       unit(2, '41_RTW_9'),
@@ -194,10 +191,13 @@ describe('Fahrzeugliste ohne Tabtrennung', () => {
     ]);
 
     const ids = (group: { vehicles: Vehicle[] }) => group.vehicles.map((v) => v.game_vehicle_id);
+    const labels = (column: { label: string }[]) => column.map((group) => group.label);
+    expect(labels(columns[1])).toEqual(['Notarztwache 21', 'Rettungswache 6']);
     expect(columns[1].map(ids)).toEqual([['21_NEF_1'], ['6_RTW_1']]);
-    expect(columns[2].map(ids)).toEqual([['42_ITW_1', '42_NEF_1']]);
-    expect(columns[3].map(ids)).toEqual([['41_NEF_1', '41_RTW_9'], ['7_RTW_2']]);
-    expect(station(unit(8, '41_HLF_1'))).toBe('41');
+    expect(labels(columns[3])).toEqual(['Rettungswache 41', 'Notarztwache 42', 'Rettungswache 7']);
+    expect(columns[3].map(ids)).toEqual([['41_NEF_1', '41_RTW_9'], ['42_ITW_1', '42_NEF_1'], ['7_RTW_2']]);
+    expect(alarmGroups([unit(1, '42_ITW_1'), unit(2, '21_NEF_1'), unit(3, '41_RTW_1')]).map((group) => group.label))
+      .toEqual(['Notarztwache 21', 'Rettungswache 41', 'Notarztwache 42']);
   });
 
   it('stellt den OrgL der Submod zum Rettungsdienst seiner Wache', () => {

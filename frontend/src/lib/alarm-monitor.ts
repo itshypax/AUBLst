@@ -42,9 +42,13 @@ export function monitorStationsLabel(stations: readonly MonitorStation[]): strin
   return `Wache ${items.join(' + ')}${suffix}`;
 }
 
+// Die eigenen Wachen der Submod laufen auf dem Monitor ihrer Hauptwache mit
+const MONITOR_HOME: Record<string, string> = { '21': '2', '41': '4', '42': '4' };
+
 function belongsToStations(vehicle: Vehicle, stations: readonly MonitorStation[]): boolean {
   const rescue = mainTab(vehicle) === 'rescue';
-  if (stations.includes(station(vehicle) as MonitorStation)) {
+  const key = station(vehicle);
+  if (stations.includes((MONITOR_HOME[key] ?? key) as MonitorStation)) {
     if (!rescue || !stations.includes(MONITOR_FIRE_ONLY)) return true;
   }
   return rescue && stations.includes('RD');
