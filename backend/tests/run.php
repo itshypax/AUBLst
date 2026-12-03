@@ -900,7 +900,7 @@ function mod_test_db(): PDO {
     $pdo->exec('CREATE TABLE mods (mod_id TEXT PRIMARY KEY, name TEXT)');
     $pdo->exec('CREATE TABLE mod_channels (id INTEGER PRIMARY KEY, mod_id TEXT, name TEXT, is_public INT, code_hash TEXT)');
     $pdo->exec('CREATE TABLE mod_versions (id INTEGER PRIMARY KEY, channel_id INT, mod_id TEXT, version TEXT, folder TEXT, base_folder TEXT, base_label TEXT,
-        notes TEXT, manifest BLOB, mod_hashes TEXT, file_count INT, total_bytes INT, download_bytes INT, status TEXT, created_at TEXT, published_at TEXT)');
+        notes TEXT, manifest BLOB, mod_hashes TEXT, file_count INT, total_bytes INT, download_bytes INT, status TEXT, created_at TEXT, published_at TEXT, discord_error TEXT)');
     $pdo->exec('CREATE TABLE mod_files (sha256 TEXT PRIMARY KEY, size INT, created_at TEXT)');
     $pdo->exec('CREATE TABLE mod_uploads (sha256 TEXT PRIMARY KEY, size INT, chunk_size INT, received TEXT, created_at TEXT, updated_at TEXT)');
     $pdo->exec("INSERT INTO mods VALUES ('SUB', 'Hypax Submod')");
@@ -970,6 +970,50 @@ test_case('Mod-Download: cleanup löscht nur Dateien ohne Version und alte Uploa
     } finally {
         mod_test_remove($store);
     }
+});
+
+test_case('Mod-Download: Discord meldet eine stabile Version nur beim ersten Veröffentlichen', static function (): void {
+    $pdo = mod_test_db();
+    $sent = [];
+    $post = static function (array $message) use (&$sent): ?string {
+        $sent[] = $message;
+        return null;
+    };
+    $row = static fn(int $id): array => $pdo->query("SELECT status, discord_error FROM mod_versions WHERE id = $id")->fetch();
+
+    expect_same(null, mod_publish_version($pdo, 3, $post), 'Entwurf 1.2 im Kanal Stabil');
+    expect_same(1, count($sent));
+    expect_same(['title' => 'Hypax Submod 1.2', 'description' => "**Changelog**\nEntwurf", 'color' => 13111342], $sent[0]['embeds'][0]);
+    expect_same(['status' => 'published', 'discord_error' => null], $row(3));
+
+    $pdo->exec("UPDATE mod_versions SET status = 'withdrawn' WHERE id = 3");
+    expect_same(null, mod_publish_version($pdo, 3, $post));
+    expect_same('published', $row(3)['status']);
+    expect_same(1, count($sent), 'Nach Zurückziehen wieder veröffentlicht: keine zweite Meldung');
+
+    $pdo->exec("INSERT INTO mod_versions (id, channel_id, mod_id, version, notes, status) VALUES (6, 2, 'SUB', '1.5-test', 'x', 'draft')");
+    mod_publish_version($pdo, 6, $post);
+    expect_same('published', $row(6)['status']);
+    expect_same(1, count($sent), 'Der Testkanal geht nicht nach Discord');
+
+    $pdo->exec("INSERT INTO mod_versions (id, channel_id, mod_id, version, notes, status) VALUES (7, 1, 'SUB', '1.6', 'y', 'draft')");
+    $down = static fn(array $message): ?string => 'Discord antwortet 503';
+    $log = tempnam(sys_get_temp_dir(), 'log');
+    $previous = ini_set('error_log', $log);
+    try {
+        expect_same('Discord antwortet 503', mod_publish_version($pdo, 7, $down));
+        expect_true(str_contains((string)file_get_contents($log), 'Discord-Meldung zu SUB 1.6 fehlgeschlagen: Discord antwortet 503'));
+    } finally {
+        ini_set('error_log', (string)$previous);
+        unlink($log);
+    }
+    expect_same(['status' => 'published', 'discord_error' => 'Discord antwortet 503'], $row(7), 'Veröffentlicht trotz Fehler');
+    expect_same(null, mod_announce_version($pdo, 7, $post), 'Erneut senden');
+    expect_same(2, count($sent));
+    expect_same(null, $row(7)['discord_error']);
+
+    $long = mod_announcement('A', '1', str_repeat('ä', 5000));
+    expect_true(mb_strlen($long['embeds'][0]['description']) <= 4096, 'Discord nimmt höchstens 4096 Zeichen');
 });
 
 test_case('Monitor-Weiterleitung schickt nur den Pfad ohne Schrägstrich', static function (): void {

@@ -549,16 +549,76 @@ function action_mod_version_create(PDO $pdo): void {
 function action_mod_version_publish(PDO $pdo): void {
     require_operator_key($pdo);
     mod_respond(static function () use ($pdo): void {
-        $stmt = $pdo->prepare("UPDATE mod_versions SET status = 'published', published_at = COALESCE(published_at, CURRENT_TIMESTAMP)
-            WHERE mod_id = ? AND version = ?");
+        $stmt = $pdo->prepare('SELECT id FROM mod_versions WHERE mod_id = ? AND version = ?');
         $stmt->execute([mod_path_param('mod_id'), mod_path_param('version')]);
-        if ($stmt->rowCount() === 0) {
-            $check = $pdo->prepare('SELECT 1 FROM mod_versions WHERE mod_id = ? AND version = ?');
-            $check->execute([mod_path_param('mod_id'), mod_path_param('version')]);
-            if (!$check->fetchColumn()) throw new ModRequestError(404, 'Diese Version gibt es nicht.');
-        }
-        respond_json(200, ['ok' => true, 'status' => 'published']);
+        $id = $stmt->fetchColumn();
+        if ($id === false) throw new ModRequestError(404, 'Diese Version gibt es nicht.');
+        respond_json(200, ['ok' => true, 'status' => 'published', 'discord_error' => mod_publish_version($pdo, (int)$id)]);
     });
+}
+
+// ---------------------------------------------------------------- Discord
+
+// Nur Stabil geht in den News-Kanal, Testversionen sind für Tester mit Code.
+const MOD_ANNOUNCED_CHANNEL = 'Stabil';
+
+function mod_announcement(string $name, string $version, string $notes): array {
+    // Eine Embed-Beschreibung fasst 4096 Zeichen.
+    return ['embeds' => [[
+        'title' => "$name $version",
+        'description' => "**Changelog**\n" . mb_substr($notes, 0, 3900),
+        'color' => 0xC8102E,
+    ]]];
+}
+
+// Null heißt gesendet oder kein Webhook eingerichtet. Die Fehlermeldung nennt
+// nie die Webhook-Adresse, sie enthält den Token.
+function mod_discord_post(array $message): ?string {
+    $url = DISCORD_RELEASE_WEBHOOK;
+    if ($url === '') return null;
+    if (!function_exists('curl_init')) return 'PHP hat kein curl.';
+    $curl = curl_init($url . (str_contains($url, '?') ? '&' : '?') . 'wait=true');
+    curl_setopt_array($curl, [
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => json_encode($message, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT => 15,
+    ]);
+    $body = curl_exec($curl);
+    if ($body === false) return 'Discord nicht erreicht: ' . curl_error($curl);
+    $status = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+    if ($status >= 200 && $status < 300) return null;
+    return mb_substr("Discord antwortet $status " . trim((string)$body), 0, 500);
+}
+
+// Hub und Zentrale veröffentlichen beide hierüber. Gemeldet wird nur beim ersten
+// Veröffentlichen, nicht nach Zurückziehen. Ein Discord-Fehler hält die
+// Veröffentlichung nicht auf, er kommt zurück und bleibt an der Version stehen.
+function mod_publish_version(PDO $pdo, int $id, ?callable $post = null): ?string {
+    $first = $pdo->prepare("UPDATE mod_versions SET status = 'published', published_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND published_at IS NULL");
+    $first->execute([$id]);
+    if ($first->rowCount() === 0) {
+        $pdo->prepare("UPDATE mod_versions SET status = 'published' WHERE id = ?")->execute([$id]);
+        return null;
+    }
+    return mod_announce_version($pdo, $id, $post);
+}
+
+function mod_announce_version(PDO $pdo, int $id, ?callable $post = null): ?string {
+    $stmt = $pdo->prepare('SELECT v.mod_id, v.version, v.notes, c.name AS channel, m.name AS mod_name
+        FROM mod_versions v JOIN mod_channels c ON c.id = v.channel_id LEFT JOIN mods m ON m.mod_id = v.mod_id
+        WHERE v.id = ?');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$row || $row['channel'] !== MOD_ANNOUNCED_CHANNEL) return null;
+    $message = mod_announcement((string)($row['mod_name'] ?: $row['mod_id']), (string)$row['version'], (string)$row['notes']);
+    $error = ($post ?? 'mod_discord_post')($message);
+    if ($error !== null) error_log("Discord-Meldung zu {$row['mod_id']} {$row['version']} fehlgeschlagen: $error");
+    $pdo->prepare('UPDATE mod_versions SET discord_error = ? WHERE id = ?')->execute([$error, $id]);
+    return $error;
 }
 
 // ---------------------------------------------------------------- Zentrale
@@ -567,7 +627,7 @@ function action_admin_mod_releases(PDO $pdo): void {
     require_operator_key($pdo);
     $channels = $pdo->query('SELECT id, mod_id, name, is_public, code_hash IS NOT NULL AS has_code, created_at
         FROM mod_channels ORDER BY mod_id, is_public DESC, name')->fetchAll(PDO::FETCH_ASSOC);
-    $versions = $pdo->query('SELECT id, channel_id, version, base_label, status, file_count, total_bytes, download_bytes, created_at, published_at
+    $versions = $pdo->query('SELECT id, channel_id, version, base_label, status, file_count, total_bytes, download_bytes, created_at, published_at, discord_error
         FROM mod_versions ORDER BY created_at DESC, id DESC')->fetchAll(PDO::FETCH_ASSOC);
     $by_channel = [];
     foreach ($versions as $v) {
@@ -581,6 +641,7 @@ function action_admin_mod_releases(PDO $pdo): void {
             'download_bytes' => (int)$v['download_bytes'],
             'created_at' => (string)$v['created_at'],
             'published_at' => $v['published_at'] !== null ? (string)$v['published_at'] : null,
+            'discord_error' => $v['discord_error'] !== null ? (string)$v['discord_error'] : null,
         ];
     }
     $store = $pdo->query('SELECT COUNT(*) AS files, COALESCE(SUM(size), 0) AS bytes FROM mod_files')->fetch(PDO::FETCH_ASSOC);
@@ -625,10 +686,22 @@ function action_admin_mod_version_status(PDO $pdo): void {
     $data = get_json_input();
     $status = (string)($data['status'] ?? '');
     if (!in_array($status, ['published', 'withdrawn'], true)) respond_json(400, ['error' => 'status muss published oder withdrawn sein.']);
-    $published_at = $status === 'published' ? 'COALESCE(published_at, CURRENT_TIMESTAMP)' : 'published_at';
-    $stmt = $pdo->prepare("UPDATE mod_versions SET status = ?, published_at = $published_at WHERE id = ?");
-    $stmt->execute([$status, (int)($data['version_id'] ?? 0)]);
-    respond_json(200, ['ok' => true, 'status' => $status]);
+    $id = (int)($data['version_id'] ?? 0);
+    $error = null;
+    if ($status === 'published') $error = mod_publish_version($pdo, $id);
+    else $pdo->prepare("UPDATE mod_versions SET status = 'withdrawn' WHERE id = ?")->execute([$id]);
+    respond_json(200, ['ok' => true, 'status' => $status, 'discord_error' => $error]);
+}
+
+function action_admin_mod_version_announce(PDO $pdo): void {
+    require_operator_key($pdo);
+    $stmt = $pdo->prepare("SELECT id FROM mod_versions WHERE id = ? AND status = 'published' AND discord_error IS NOT NULL");
+    $stmt->execute([(int)(get_json_input()['version_id'] ?? 0)]);
+    $id = $stmt->fetchColumn();
+    if ($id === false) respond_json(409, ['error' => 'Für diese Version steht keine Discord-Meldung aus.']);
+    $error = mod_announce_version($pdo, (int)$id);
+    if ($error !== null) respond_json(502, ['error' => "Discord-Meldung fehlgeschlagen: $error"]);
+    respond_json(200, ['ok' => true]);
 }
 
 // Die Dateien räumt der nächste cleanup-Lauf weg, sobald keine Version mehr auf sie zeigt.

@@ -91,6 +91,7 @@ const ACTIONS = [
     'admin_mod_channel_update' => 'action_admin_mod_channel_update',
     'admin_mod_version_status' => 'action_admin_mod_version_status',
     'admin_mod_version_delete' => 'action_admin_mod_version_delete',
+    'admin_mod_version_announce' => 'action_admin_mod_version_announce',
     'logs'                   => 'action_logs',
     'log_acknowledge'        => 'action_log_acknowledge',
     'log_viewed'             => 'action_log_viewed',

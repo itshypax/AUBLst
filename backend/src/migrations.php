@@ -347,6 +347,12 @@ function migration_definitions(): array {
                     ADD COLUMN assigned_by ENUM('dispatch','orgl') NOT NULL DEFAULT 'dispatch' AFTER baseline_available");
             }
         },
+        // Fehlgeschlagene Discord-Meldung, die Zentrale bietet dann "Erneut senden" an.
+        '2026120301_mod_version_discord_error' => static function (PDO $pdo): void {
+            if (!database_column_exists($pdo, 'mod_versions', 'discord_error')) {
+                $pdo->exec('ALTER TABLE mod_versions ADD COLUMN discord_error VARCHAR(500) NULL AFTER published_at');
+            }
+        },
     ];
 }
 

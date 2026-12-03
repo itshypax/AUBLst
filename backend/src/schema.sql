@@ -367,6 +367,7 @@ CREATE TABLE IF NOT EXISTS mod_versions (
   status ENUM('draft','published','withdrawn') NOT NULL DEFAULT 'draft',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   published_at TIMESTAMP NULL DEFAULT NULL,
+  discord_error VARCHAR(500) NULL,
   UNIQUE KEY uniq_mod_version (mod_id, version),
   INDEX idx_mod_version_channel (channel_id, status, published_at),
   CONSTRAINT fk_mod_version_channel FOREIGN KEY (channel_id) REFERENCES mod_channels(id) ON DELETE CASCADE
