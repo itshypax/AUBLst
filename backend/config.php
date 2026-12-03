@@ -34,6 +34,8 @@ if (!defined('OPERATOR_KEY')) define('OPERATOR_KEY', trim((string)(getenv('OPERA
 if (!defined('MOD_STORE_DIR')) define('MOD_STORE_DIR', rtrim((string)(getenv('MOD_STORE_DIR') ?: ''), '/\\'));
 if (!defined('DL_BASE_URL')) define('DL_BASE_URL', rtrim((string)(getenv('DL_BASE_URL') ?: 'https://dl.aublst.de'), '/'));
 if (!defined('DL_SIGNING_KEY')) define('DL_SIGNING_KEY', (string)(getenv('DL_SIGNING_KEY') ?: ''));
+// Discord-Webhook des News-Kanals für neue stabile Mod-Versionen. Leer: keine Meldung.
+if (!defined('DISCORD_RELEASE_WEBHOOK')) define('DISCORD_RELEASE_WEBHOOK', trim((string)(getenv('DISCORD_RELEASE_WEBHOOK') ?: '')));
 if (!defined('ENABLE_REALTIME_STREAM')) define('ENABLE_REALTIME_STREAM', env_flag('ENABLE_REALTIME_STREAM', true));
 if (!defined('STATE_CACHE_SECONDS')) define('STATE_CACHE_SECONDS', max(0, (int)(getenv('STATE_CACHE_SECONDS') ?: 5)));
 if (!defined('SESSION_TTL_SECONDS')) define('SESSION_TTL_SECONDS', max(900, (int)(getenv('SESSION_TTL_SECONDS') ?: 3600)));

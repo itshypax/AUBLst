@@ -36,6 +36,7 @@ const releases: AdminModReleases = {
           download_bytes: 180 * 1024 * 1024,
           created_at: '2026-11-29 10:00:00',
           published_at: '2026-11-29 10:05:00',
+          discord_error: null,
         },
       ],
     },
@@ -89,5 +90,19 @@ describe('Downloads in der Zentrale', () => {
     answerConfirm(true);
 
     await vi.waitFor(() => expect(fetchMock.mock.calls.map(actionOf)).toContain('admin_mod_version_delete'));
+  });
+
+  it('sendet eine fehlgeschlagene Discord-Meldung erneut', async () => {
+    const failed = structuredClone(releases);
+    failed.channels[0].versions[0].discord_error = 'Discord antwortet 503';
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, failed)));
+    render(AdminDownloads, { key: 'geheim' });
+
+    await screen.findByText(/Discord-Meldung fehlgeschlagen: Discord antwortet 503/);
+    await fireEvent.click(screen.getByRole('button', { name: 'Erneut senden' }));
+
+    await vi.waitFor(() => expect(fetchMock.mock.calls.map(actionOf)).toContain('admin_mod_version_announce'));
+    const call = fetchMock.mock.calls.find((c) => actionOf(c) === 'admin_mod_version_announce');
+    expect(JSON.parse(call![1].body)).toEqual({ operator_key: 'geheim', version_id: 5 });
   });
 });

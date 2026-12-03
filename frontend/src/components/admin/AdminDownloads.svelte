@@ -6,6 +6,7 @@
     formatLogTime,
     MOD_VERSION_STATUS_LABELS,
     newChannelCode,
+    resendModAnnouncement,
     setChannelPublic,
     setModVersionStatus,
     type AdminModChannel,
@@ -70,6 +71,10 @@
 
   function toggleVersion(version: AdminModVersion): Promise<void> {
     return run(() => setModVersionStatus(key, version.id, version.status === 'published' ? 'withdrawn' : 'published'));
+  }
+
+  function resend(version: AdminModVersion): Promise<void> {
+    return run(() => resendModAnnouncement(key, version.id));
   }
 
   function remove(channel: AdminModChannel, version: AdminModVersion): Promise<void> {
@@ -150,6 +155,14 @@
                 <button class="ghost" disabled={busy} onclick={() => remove(channel, version)}>Löschen</button>
               </td>
             </tr>
+            {#if version.discord_error}
+              <tr>
+                <td colspan="8" class="discord">
+                  Discord-Meldung fehlgeschlagen: {version.discord_error}
+                  <button class="ghost" disabled={busy} onclick={() => resend(version)}>Erneut senden</button>
+                </td>
+              </tr>
+            {/if}
           {/each}
           {#if !channel.versions.length}
             <tr><td colspan="8" class="hint">Keine Version in diesem Kanal.</td></tr>
@@ -240,6 +253,9 @@
     margin: 0;
     color: var(--danger-text);
     font-size: 13px;
+  }
+  .discord {
+    color: var(--danger-text);
   }
   .warn {
     margin: 0;

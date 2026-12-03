@@ -382,5 +382,20 @@ paths:
         - { name: mod_id, in: path, required: true, schema: { type: string } }
         - { name: version, in: path, required: true, schema: { type: string } }
       responses:
-        "200": { description: Veröffentlicht }
+        "200":
+          description: Veröffentlicht
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  status: { type: string, enum: [published] }
+                  discord_error:
+                    type: string
+                    nullable: true
+                    description: |
+                      Fehler der Discord-Meldung, die beim ersten Veröffentlichen einer Version im
+                      Kanal Stabil rausgeht. Die Version ist trotzdem veröffentlicht, die Zentrale
+                      bietet "Erneut senden" an.
         "404": { $ref: "#/components/responses/Error" }

@@ -271,6 +271,8 @@ export interface AdminModVersion {
   download_bytes: number;
   created_at: string;
   published_at: string | null;
+  /** Fehler der Discord-Meldung, bis sie doch gesendet ist. */
+  discord_error: string | null;
 }
 
 export interface AdminModChannel {
@@ -311,6 +313,10 @@ export async function newChannelCode(key: string, channelId: number): Promise<st
 
 export async function setModVersionStatus(key: string, versionId: number, status: 'published' | 'withdrawn'): Promise<void> {
   await operatorPost('admin_mod_version_status', key, { version_id: versionId, status });
+}
+
+export async function resendModAnnouncement(key: string, versionId: number): Promise<void> {
+  await operatorPost('admin_mod_version_announce', key, { version_id: versionId });
 }
 
 export async function deleteModVersion(key: string, versionId: number): Promise<void> {
