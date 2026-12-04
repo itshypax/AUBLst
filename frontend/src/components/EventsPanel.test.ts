@@ -87,6 +87,16 @@ describe('Einsatzübersicht', () => {
     expect(screen.getByLabelText('Leitstellen-Einsatz').closest('.row')?.classList.contains('control-room')).toBe(true);
   });
 
+  it('gibt Info-Meldungen keinen Klassennamen, den der Textblock nutzt', () => {
+    app.events = [{ id: 15, game_event_id: '15', name: 'Unwetterwarnung STURM', x: 0, y: 0, status: 'active', created_by: 'game' }];
+    render(EventsPanel);
+
+    const row = screen.getByText('Unwetterwarnung STURM').closest('.row');
+    expect(row?.classList.contains('info')).toBe(true);
+    // Die Kategorie ist Klasse an Zeile und Symbol; in der Zeile darf nur das Symbol .info tragen.
+    expect([...(row?.querySelectorAll('.info') ?? [])].map((el) => el.getAttribute('aria-label'))).toEqual(['Info-Meldung']);
+  });
+
   it('zeigt disponierte Einsätze unter Aktuell mit Fahrzeugzahl ohne letzte Funkzeit', async () => {
     app.assignments = [{ event_id: 12, vehicle_id: 7 }];
     app.logs = [{

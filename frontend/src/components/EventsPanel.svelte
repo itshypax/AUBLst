@@ -133,7 +133,7 @@
       <div class="row {cat}" role="group" class:control-room={isControlRoomEvent} class:highlighted={app.highlightedEventId === ev.id} class:open={app.assignEvent?.id === ev.id} onmouseenter={() => setHighlightedEvent(ev.id)} onmouseleave={() => setHighlightedEvent(null)}>
         <button class="event-open" onclick={() => openAssign(ev)}>
           <span class="cat {cat}" class:control-room={isControlRoomEvent} data-tooltip={iconTitle} aria-label={iconTitle}><FaIcon icon={Icon} size={16} /></span>
-          <span class="info">
+          <span class="details">
             <span class="name">{ev.name || 'Einsatz'}</span>
             <span class="meta">
               {#if age}{age} · {/if}#{ev.id} · {assignedCount(ev.id)} {assignedCount(ev.id) === 1 ? 'Fahrzeug' : 'Fahrzeuge'}
@@ -239,7 +239,7 @@
     color: var(--accent);
   }
 
-  .info {
+  .details {
     display: flex;
     flex-direction: column;
     gap: 1px;
