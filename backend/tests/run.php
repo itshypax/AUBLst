@@ -1016,6 +1016,30 @@ test_case('Mod-Download: Discord meldet eine stabile Version nur beim ersten Ver
     expect_true(mb_strlen($long['embeds'][0]['description']) <= 4096, 'Discord nimmt höchstens 4096 Zeichen');
 });
 
+test_case('Mod-Download: Abschnitte der Versionshinweise werden Felder im Discord-Embed', static function (): void {
+    $notes = "Kurz vorweg.\n\n**Wache 2 neu gebaut**\nDurchfahrtswache mit **Hof**.\n\n## Fahrzeuge\n- 1-HLF-2 neu\n* GW-L 1:2\n## Leer";
+    $embed = mod_announcement('Auenburg+', '0.3.0', $notes)['embeds'][0];
+    expect_same('Kurz vorweg.', $embed['description']);
+    expect_same([
+        ['name' => 'Wache 2 neu gebaut', 'value' => 'Durchfahrtswache mit **Hof**.'],
+        ['name' => 'Fahrzeuge', 'value' => "• 1-HLF-2 neu\n• GW-L 1:2"],
+        ['name' => 'Leer', 'value' => "\u{200B}"],
+    ], $embed['fields']);
+
+    $plain = mod_announcement('A', '1', "Neuer AB-AS\n#5 behoben")['embeds'][0];
+    expect_same("**Changelog**\nNeuer AB-AS\n#5 behoben", $plain['description'], 'Ohne Abschnitte wie bisher');
+    expect_true(!isset($plain['fields']));
+
+    $long = "# Viel\n" . str_repeat("- " . str_repeat('x', 60) . "\n", 40);
+    $fields = mod_announcement('A', '1', $long)['embeds'][0]['fields'];
+    expect_same(['Viel', "\u{200B}", "\u{200B}"], array_column($fields, 'name'), 'Lange Abschnitte laufen in weiteren Feldern weiter');
+    foreach ($fields as $f) expect_true(mb_strlen($f['value']) <= 1024);
+
+    $huge = mod_announcement('A', '1', str_repeat("# T\n" . str_repeat("- " . str_repeat('y', 300) . "\n", 10), 20))['embeds'][0];
+    $total = mb_strlen($huge['title']) + array_sum(array_map(static fn($f) => mb_strlen($f['name']) + mb_strlen($f['value']), $huge['fields']));
+    expect_true($total <= 6000 && count($huge['fields']) <= 25, 'Discord nimmt höchstens 6000 Zeichen und 25 Felder');
+});
+
 test_case('Monitor-Weiterleitung schickt nur den Pfad ohne Schrägstrich', static function (): void {
     expect_same('/monitor?wache=1', monitor_redirect_target('/monitor/?wache=1'));
     expect_same('/sub/monitor', monitor_redirect_target('/sub/monitor/'));

@@ -562,13 +562,79 @@ function action_mod_version_publish(PDO $pdo): void {
 // Nur Stabil geht in den News-Kanal, Testversionen sind für Tester mit Code.
 const MOD_ANNOUNCED_CHANNEL = 'Stabil';
 
+// Hinweise als kleines Markdown wie im Hub (src/notes.rs im Adapter): "# Titel" oder eine
+// Zeile ganz in **...** beginnt einen Abschnitt, "- ", "* " oder "• " einen Punkt.
+function mod_notes_blocks(string $notes): array {
+    $blocks = [];
+    foreach (preg_split('/\R/u', $notes) as $line) {
+        $line = trim($line);
+        if ($line === '') continue;
+        if (preg_match('/^#{1,3} +(.+)$/u', $line, $m)) $blocks[] = ['heading', trim($m[1])];
+        elseif (preg_match('/^\*\*(.+)\*\*$/u', $line, $m) && !str_contains($m[1], '**')) $blocks[] = ['heading', trim($m[1])];
+        elseif (preg_match('/^[-*•] +(.+)$/u', $line, $m)) $blocks[] = ['point', trim($m[1])];
+        else $blocks[] = ['text', $line];
+    }
+    return $blocks;
+}
+
+// Jeder Abschnitt wird ein Feld im Embed. Hinweise ohne Abschnitt bleiben eine Beschreibung.
 function mod_announcement(string $name, string $version, string $notes): array {
-    // Eine Embed-Beschreibung fasst 4096 Zeichen.
-    return ['embeds' => [[
-        'title' => "$name $version",
-        'description' => "**Changelog**\n" . mb_substr($notes, 0, 3900),
-        'color' => 0xC8102E,
-    ]]];
+    $embed = ['title' => "$name $version"];
+    $intro = [];
+    $sections = [];
+    foreach (mod_notes_blocks($notes) as [$kind, $text]) {
+        if ($kind === 'heading') {
+            $sections[] = [$text, []];
+            continue;
+        }
+        $line = $kind === 'point' ? "• $text" : $text;
+        if ($sections) $sections[count($sections) - 1][1][] = $line;
+        else $intro[] = $line;
+    }
+    if (!$sections) {
+        // Eine Embed-Beschreibung fasst 4096 Zeichen.
+        $embed['description'] = "**Changelog**\n" . mb_substr($notes, 0, 3900);
+        $embed['color'] = 0xC8102E;
+        return ['embeds' => [$embed]];
+    }
+    if ($intro) $embed['description'] = mb_substr(implode("\n", $intro), 0, 3900);
+    $embed['color'] = 0xC8102E;
+    // Discord: höchstens 25 Felder, Name 256 und Wert 1024 Zeichen, das Embed zusammen 6000.
+    // Was darüber hinausgeht, fehlt im Post; im Hub steht der ganze Text.
+    $budget = 6000 - mb_strlen($embed['title']) - mb_strlen($embed['description'] ?? '');
+    $fields = [];
+    foreach ($sections as [$title, $lines]) {
+        $field_name = mb_substr($title, 0, 256);
+        foreach (mod_field_chunks($lines) as $value) {
+            $cost = mb_strlen($field_name) + mb_strlen($value);
+            if (count($fields) === 25 || $cost > $budget) break 2;
+            $fields[] = ['name' => $field_name, 'value' => $value];
+            $budget -= $cost;
+            // Fortsetzung eines langen Abschnitts ohne zweite Überschrift.
+            $field_name = "\u{200B}";
+        }
+    }
+    $embed['fields'] = $fields;
+    return ['embeds' => [$embed]];
+}
+
+// Feldwerte bis 1024 Zeichen, geteilt an Zeilengrenzen.
+function mod_field_chunks(array $lines): array {
+    if (!$lines) return ["\u{200B}"];
+    $chunks = [];
+    $current = '';
+    foreach ($lines as $line) {
+        $line = mb_substr($line, 0, 1024);
+        $next = $current === '' ? $line : "$current\n$line";
+        if (mb_strlen($next) > 1024) {
+            $chunks[] = $current;
+            $current = $line;
+        } else {
+            $current = $next;
+        }
+    }
+    $chunks[] = $current;
+    return $chunks;
 }
 
 // Null heißt gesendet oder kein Webhook eingerichtet. Die Fehlermeldung nennt
