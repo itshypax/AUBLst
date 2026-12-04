@@ -172,6 +172,26 @@ describe('Alarmmonitor', () => {
     expect(monitorStationsLabel(['1', 'FW'])).toBe('Wache 1 ohne RD');
   });
 
+  it('zeigt die Notarztwache 42 beim Spieler der Wache 4', () => {
+    const unit = (id: number, game_vehicle_id: string, type: string): Vehicle => ({
+      id,
+      game_vehicle_id,
+      name: game_vehicle_id.replaceAll('_', '-'),
+      type,
+      modes: null,
+      x: 0,
+      y: 0,
+      status: 2,
+      assigned_player_id: null,
+    });
+    const fleet = [unit(6, '42_NEF_1', 'NEF'), unit(7, '42_ITW_1', 'ITW'), unit(8, '41_RTW_1', 'RTW')];
+
+    expect(monitorVehicles(fleet, ['4']).map((vehicle) => vehicle.id).sort()).toEqual([6, 7, 8]);
+    expect(monitorVehicles(fleet, ['4', 'FW'])).toEqual([]);
+    expect(monitorVehicles(fleet, ['2'])).toEqual([]);
+    expect(monitorVehicles(fleet, ['RD']).length).toBe(3);
+  });
+
   it('ordnet einer Wache nur aktive Einsätze ihrer Fahrzeuge zu', () => {
     expect(monitorEvents(events, assignments, vehicles, ['1']).map((event) => event.id)).toEqual([11, 10]);
     expect(monitorEvents(events, assignments, vehicles, ['2']).map((event) => event.id)).toEqual([11]);
