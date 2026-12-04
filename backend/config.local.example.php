@@ -16,5 +16,7 @@ define('OPERATOR_KEY', '');
 define('MOD_STORE_DIR', '');
 define('DL_BASE_URL', 'https://dl.aublst.de');
 define('DL_SIGNING_KEY', '');
+// Discord-Webhook, der neue Versionen im Kanal Stabil mit Changelog meldet. Leer: aus.
+define('DISCORD_RELEASE_WEBHOOK', '');
 // Zeitzone für alle Zeitstempel (PHP und Datenbankverbindung).
 define('APP_TIMEZONE', 'Europe/Berlin');

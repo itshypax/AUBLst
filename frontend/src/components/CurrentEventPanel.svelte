@@ -606,7 +606,7 @@
                   >
                   {#if hospitalReservation}<span
                       class="destination"
-                      class:intensive={hospitalReservation.bed_type === 'icu'}>→ {destination}{#if hospitalReservation.assigned_by === 'orgl'} <span class="orgl-badge" data-tooltip="Zugewiesen vom OrgL">OrgL</span>{/if}</span
+                      class:intensive={hospitalReservation.bed_type === 'icu'}>→ {destination}</span
                     >{/if}
                 </button>
               {:else}
@@ -618,7 +618,7 @@
                   >
                   {#if hospitalReservation}<span
                       class="destination"
-                      class:intensive={hospitalReservation.bed_type === 'icu'}>→ {destination}{#if hospitalReservation.assigned_by === 'orgl'} <span class="orgl-badge" data-tooltip="Zugewiesen vom OrgL">OrgL</span>{/if}</span
+                      class:intensive={hospitalReservation.bed_type === 'icu'}>→ {destination}</span
                     >{/if}
                 </span>
               {/if}
