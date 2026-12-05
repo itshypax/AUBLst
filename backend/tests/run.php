@@ -222,6 +222,16 @@ test_case('Alarmierung akzeptiert nur verfügbare Status', static function (): v
     expect_true(!vehicle_available_for_alarm(['game_vehicle_id' => '1_HLF_1', 'type' => 'HLF', 'status' => 4]));
 });
 
+test_case('Abbruch in Status C fasst bei Status 3 nach', static function (): void {
+    expect_same('none', vehicle_cancel_followup(null, 3), 'Ohne Marke kein Nachfassen');
+    expect_same('wait', vehicle_cancel_followup(5, 0), 'In C wird gewartet');
+    expect_same('release', vehicle_cancel_followup(5, 2), 'Status 2 bestätigt den Abbruch');
+    expect_same('release', vehicle_cancel_followup(5, 1), 'Status 1 bestätigt den Abbruch');
+    expect_same('resend', vehicle_cancel_followup(40, 3), 'Status 3 bekommt den Abbruch noch einmal');
+    expect_same('resend', vehicle_cancel_followup(VEHICLE_CANCEL_WINDOW_SECONDS, 3));
+    expect_same('expired', vehicle_cancel_followup(VEHICLE_CANCEL_WINDOW_SECONDS + 1, 3), 'Ein später Alarm aus dem Spiel bleibt');
+});
+
 test_case('Nicht getrackte Einheiten bleiben alarmierbar', static function (): void {
     expect_true(vehicle_available_for_alarm(['game_vehicle_id' => 'ASF', 'type' => 'ASF', 'status' => 6]));
     expect_true(vehicle_available_for_alarm(['game_vehicle_id' => 'extern', 'type' => 'FUSTW', 'status' => 0]));

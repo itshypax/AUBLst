@@ -31,6 +31,23 @@ function vehicle_available_for_alarm(array $vehicle): bool {
     return is_untracked_alarm_unit($vehicle) || in_array((int)($vehicle['status'] ?? -1), [1, 2], true);
 }
 
+// Ein Abbruch in Status C geht sofort als 204 ins Spiel. Dort klappt er nur,
+// solange das Fahrzeug an der Wache steht oder mit voller Besatzung fährt; fährt
+// es trotzdem in Status 3 los, geht der Abbruch noch einmal raus. Die Marke
+// läuft ab, damit ein späterer Alarm aus dem Spiel selbst nicht abgebrochen wird.
+const VEHICLE_CANCEL_WINDOW_SECONDS = 180;
+
+// 'resend' bei Status 3, 'release' bei 1 oder 2 (Zuordnung lösen, Marke bleibt
+// für den Fall, dass das Spiel nach dem Lösen der Alarmsperre doch noch losfährt),
+// 'expired' räumt die Marke ab, 'wait' und 'none' tun nichts.
+function vehicle_cancel_followup(?int $age_seconds, int $status): string {
+    if ($age_seconds === null) return 'none';
+    if ($age_seconds > VEHICLE_CANCEL_WINDOW_SECONDS) return 'expired';
+    if ($status === 3) return 'resend';
+    if ($status === 1 || $status === 2) return 'release';
+    return 'wait';
+}
+
 function vehicle_supports_multiple_assignments(array $vehicle): bool {
     return is_untracked_alarm_unit($vehicle);
 }
