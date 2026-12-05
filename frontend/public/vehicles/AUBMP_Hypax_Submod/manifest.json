@@ -22,7 +22,7 @@
     { "game_vehicle_id": "2_DLK_1", "file": "2_DLK_1.webp" },
     { "game_vehicle_id": "2_HLF_1", "file": "2_HLF_1.webp" },
     { "game_vehicle_id": "2_ITW_9", "file": "2_ITW_9.webp" },
-    { "game_vehicle_id": "2_MLF_1", "file": "2_MLF_1.webp" },
+    { "game_vehicle_id": "2_VLF_1", "file": "2_VLF_1.webp" },
     { "game_vehicle_id": "2_NEF_1", "file": "21_NEF_1.webp" },
     { "game_vehicle_id": "2_RTW_1", "file": "2_RTW_1.webp" },
     { "game_vehicle_id": "2_RTW_5", "file": "2_RTW_5.webp" },
@@ -33,6 +33,7 @@
     { "game_vehicle_id": "3_WLF_1", "file": "3_WLF_1.webp" },
     { "game_vehicle_id": "4_DLK_1", "file": "4_DLK_1.webp" },
     { "game_vehicle_id": "4_HLF_1", "file": "4_HLF_1.webp" },
+    { "game_vehicle_id": "4_KEF_1", "file": "4_KEF_1.webp" },
     { "game_vehicle_id": "4_NEF_1", "file": "41_NEF_1.webp" },
     { "game_vehicle_id": "4_ORGL_1", "file": "4_ORGL_1.webp" },
     { "game_vehicle_id": "4_RTW_1", "file": "41_RTW_1.webp" },
@@ -75,6 +76,7 @@
     { "game_vehicle_id": "31_HLF_1", "file": "31_HLF_1.webp" },
     { "game_vehicle_id": "2_RW_1", "file": "2_RW_1.webp" },
     { "game_vehicle_id": "3_GWW_1", "file": "3_GWW_1.webp" },
-    { "game_vehicle_id": "4_GWRH_1", "file": "4_GWRH_1.webp" }
+    { "game_vehicle_id": "4_GWRH_1", "file": "4_GWRH_1.webp" },
+    { "game_vehicle_id": "2_MLF_1", "file": "2_VLF_1.webp" }
   ]
 }
