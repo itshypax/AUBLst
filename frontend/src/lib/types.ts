@@ -33,6 +33,8 @@ export interface Vehicle {
   unavailable_override?: number | boolean;
   // Status vor der Alarmierung, solange Status 0 anliegt (Anzeige "2C")
   alarm_from_status?: number | null;
+  // Abbruch in C angefordert, siehe cancelPending
+  cancel_requested_at?: string | null;
   assigned_player_id: number | null;
 }
 

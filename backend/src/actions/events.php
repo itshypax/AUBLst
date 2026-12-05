@@ -155,6 +155,9 @@ function action_events_assign(PDO $pdo): void {
             VALUES (?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE assigned_player_id = VALUES(assigned_player_id), status = VALUES(status), updated_at = CURRENT_TIMESTAMP');
         $stmt->execute([$sid, $event_id, $vid, $player_id, 'enroute']);
+        // Ein neuer Alarm darf nicht vom Nachfassen eines alten Abbruchs getroffen werden.
+        $stmt = $pdo->prepare('UPDATE vehicles SET cancel_requested_at = NULL WHERE id = ? AND session_id = ?');
+        $stmt->execute([$vid, $sid]);
 
         $payload = [
             'event_id' => (int)$event_id,
@@ -454,10 +457,11 @@ function action_events_unassign(PDO $pdo): void {
         respond_json(400, ['error' => 'Ungültige event_id']);
     }
 
-    $vehLookup = $pdo->prepare('SELECT id, game_vehicle_id, name FROM vehicles WHERE id = ? AND session_id = ?');
+    $vehLookup = $pdo->prepare('SELECT id, game_vehicle_id, name, status FROM vehicles WHERE id = ? AND session_id = ?');
 
     $pdo->beginTransaction();
     $removedByEvent = [];
+    $cancelledByEvent = [];
     foreach ($vehicle_ids as $vid) {
         $vehLookup->execute([$vid, $sid]);
         $veh = $vehLookup->fetch();
@@ -465,16 +469,24 @@ function action_events_unassign(PDO $pdo): void {
             continue;
         }
         $label = trim((string)($veh['name'] ?? '')) ?: (string)$veh['game_vehicle_id'];
+        // In Status C bleibt die Zuordnung, bis das Spiel den Abbruch bestätigt
+        // (Status 1 oder 2) oder doch losfährt (Status 3), siehe upsert_vehicles.
+        $inAlarm = (int)$veh['status'] === 0;
         if ($event_id !== null) {
-            $removedByEvent[$event_id][] = $label;
+            if ($inAlarm) $cancelledByEvent[$event_id][] = $label;
+            else $removedByEvent[$event_id][] = $label;
         } else {
             $assigned = $pdo->prepare('SELECT event_id FROM assignments WHERE session_id = ? AND vehicle_id = ?');
             $assigned->execute([$sid, $vid]);
             foreach ($assigned->fetchAll(PDO::FETCH_COLUMN) as $assignedEventId) {
-                $removedByEvent[(int)$assignedEventId][] = $label;
+                if ($inAlarm) $cancelledByEvent[(int)$assignedEventId][] = $label;
+                else $removedByEvent[(int)$assignedEventId][] = $label;
             }
         }
-        if ($event_id !== null) {
+        if ($inAlarm) {
+            $stmt = $pdo->prepare('UPDATE vehicles SET cancel_requested_at = NOW() WHERE id = ? AND session_id = ?');
+            $stmt->execute([$vid, $sid]);
+        } elseif ($event_id !== null) {
             unassign_vehicle_from_event($pdo, $sid, $vid, $event_id);
         } else {
             unassign_vehicle($pdo, $sid, $vid);
@@ -494,6 +506,16 @@ function action_events_unassign(PDO $pdo): void {
             'dispatcher',
             'vehicles_unassigned',
             'Aus Einsatz gelöst: ' . implode(', ', array_values(array_unique($labels)))
+        );
+    }
+    foreach ($cancelledByEvent as $cancelledEventId => $labels) {
+        record_event_journal(
+            $pdo,
+            $sid,
+            (int)$cancelledEventId,
+            'dispatcher',
+            'vehicles_unassigned',
+            'Alarm abgebrochen: ' . implode(', ', array_values(array_unique($labels)))
         );
     }
     reconcile_event_leaders($pdo, $sid);

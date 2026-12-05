@@ -6,7 +6,7 @@
   import { focusTrap } from '../lib/focus';
   import { refreshState } from '../lib/polling';
   import { roadLocationLabel } from '../lib/routing';
-  import { statusDisplay } from '../lib/status';
+  import { canSendHome, statusDisplay } from '../lib/status';
   import { app, assignedEventForVehicle, canWrite, closeVehicleMenu, focusVehicle, showNotice } from '../lib/state.svelte';
   import type { IncidentLeaderRole } from '../lib/types';
   import StatusBadge from './StatusBadge.svelte';
@@ -198,6 +198,8 @@
           {/each}
         </div>
       {/if}
+    {/if}
+    {#if Number(vehicle.status) === 4 || canSendHome(vehicle)}
       <button class="item" role="menuitem" disabled={!canWrite()} onclick={() => void sendHome()}>
         <FaIcon icon={Undo2} size={14} />
         Einrücken lassen

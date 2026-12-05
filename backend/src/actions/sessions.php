@@ -214,8 +214,8 @@ function action_sync(PDO $pdo): void {
         mark_session_activity($pdo, $sid);
     }
     $pdo->commit();
-    // Ein 505 aus der Transaktion, siehe command_cache_bump.
-    if ($orgl_reports) command_cache_bump($sid);
+    // Ein 505 oder nachgefasster 204 aus der Transaktion, siehe command_cache_bump.
+    if ($orgl_reports || !empty($vehicle_changes['commands'])) command_cache_bump($sid);
     revision_cache_refresh($pdo, $sid);
     respond_json(200, ['ok' => true, 'session_id' => $sid]);
 }

@@ -353,6 +353,12 @@ function migration_definitions(): array {
                 $pdo->exec('ALTER TABLE mod_versions ADD COLUMN discord_error VARCHAR(500) NULL AFTER published_at');
             }
         },
+        // Abbruch in Status C, siehe vehicle_cancel_followup.
+        '2026120501_vehicle_cancel_requested' => static function (PDO $pdo): void {
+            if (!database_column_exists($pdo, 'vehicles', 'cancel_requested_at')) {
+                $pdo->exec('ALTER TABLE vehicles ADD COLUMN cancel_requested_at DATETIME NULL AFTER alarm_from_status');
+            }
+        },
     ];
 }
 

@@ -42,3 +42,20 @@ export function statusClass(value: number | string, called = false): string {
   if (code === 0) return 'status-0';
   return called ? 'status-called' : `status-${code}`;
 }
+
+export interface CancelableVehicle {
+  status: number | string;
+  cancel_requested_at?: string | null;
+}
+
+// Abbruch in C: das Backend schickt ihn sofort und fasst bei Status 3 nach,
+// bis dahin bleibt das Fahrzeug im Einsatz.
+export function cancelPending(vehicle: CancelableVehicle): boolean {
+  return statusCode(vehicle.status) === 0 && Boolean(vehicle.cancel_requested_at);
+}
+
+// "Einrücken lassen" in den Listen: auf Anfahrt und schon in C.
+export function canSendHome(vehicle: CancelableVehicle): boolean {
+  const code = statusCode(vehicle.status);
+  return code === 3 || (code === 0 && !cancelPending(vehicle));
+}
