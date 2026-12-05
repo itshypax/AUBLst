@@ -613,6 +613,17 @@ test_case('Fahrzeugupdate: identische Werte ändern nichts', static function ():
     expect_same(['positions' => false, 'data' => false], $kinds);
 });
 
+test_case('Fahrzeugupdate: neuer Spurstand der Autobahn ist eine Datenänderung', static function (): void {
+    $saved = ['name' => 'Autobahn', 'type' => 'None', 'modes' => null, 'lanes' => '00', 'x' => 1.0, 'y' => 2.0, 'status' => 2];
+    $kinds = vehicle_change_kinds($saved, array_merge($saved, ['lanes' => '30']));
+    expect_same(['positions' => false, 'data' => true], $kinds);
+});
+
+test_case('Spurstand: nur zwei Ziffern von 0 bis 3 gelten', static function (): void {
+    foreach (['00', '30', '12', '33'] as $ok) expect_true(valid_vehicle_lanes($ok), $ok);
+    foreach (['', '0', '000', '40', '3a', 30, null] as $bad) expect_true(!valid_vehicle_lanes($bad), var_export($bad, true));
+});
+
 test_case('Sync-Fingerabdruck ignoriert Positionen und Fahrzeugreihenfolge, nicht aber Status, Einsätze und Uhrzeit', static function (): void {
     $base = [
         'vehicles' => [

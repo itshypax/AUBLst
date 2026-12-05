@@ -6,6 +6,7 @@
   import { eventCategory, station, type EventCategory } from '../lib/classify';
   import { dismissibleDetails } from '../lib/dismissible-details';
   import { MapLayerScheduler, drawMarkerLayer, eventUnitProgress, NO_UNITS, type MapLayer } from '../lib/map-layers';
+  import { drawMotorwaySigns, motorwayLanes } from '../lib/motorway-signs';
   import { canvasToWorld, imageDrawRect, mapContentDrawRect, screenPointInMapContent, toScreen, worldToCanvas, type MapView, type Point } from '../lib/mapview';
   import { cloneRoutingConfig, formatDistance, nearestRoadSnap, parseRoutingConfig, roadLocationLabel, roadRoutePreview, validateRoutingNetwork, type BmaZone, type RoadEdge, type RoadKind, type RoadNode, type RoadRoutePreview, type RoadSnap, type RoutingConfig, type RoutingNetworkReport } from '../lib/routing';
   import { app, askConfirm, assignedEventForVehicle, canWrite, openAssign, openVehicleMenu, setHighlightedEvent, setHighlightedVehicle, showNotice } from '../lib/state.svelte';
@@ -1603,6 +1604,8 @@
     // Je Zeichenvorgang einmal zusammengezählt, damit der Ring nicht für
     // jeden Einsatz erneut durch alle Zuordnungen läuft.
     const unitsPerEvent = eventUnitProgress(app.assignments, app.vehicles);
+    const lanes = motorwayLanes(app.vehicles);
+    if (lanes) drawMotorwaySigns(ctx, lanes, app.mapBounds, view());
     drawMarkerLayer(ctx, {
       events: visibleEvents,
       vehicles: visibleVehicles,

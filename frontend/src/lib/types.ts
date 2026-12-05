@@ -24,6 +24,8 @@ export interface Vehicle {
   name: string | null;
   type: string | null;
   modes: string | null;
+  // Nur die Aktions-Einheit "Autobahn": Spurstand der Schilderbrücken, siehe motorway-signs.ts
+  lanes?: string | null;
   x: number;
   y: number;
   status: number;

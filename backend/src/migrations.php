@@ -353,6 +353,12 @@ function migration_definitions(): array {
                 $pdo->exec('ALTER TABLE mod_versions ADD COLUMN discord_error VARCHAR(500) NULL AFTER published_at');
             }
         },
+        // Spurstand der Autobahn-Schilderbrücken, siehe valid_vehicle_lanes().
+        '2026120501_vehicle_lanes' => static function (PDO $pdo): void {
+            if (!database_column_exists($pdo, 'vehicles', 'lanes')) {
+                $pdo->exec('ALTER TABLE vehicles ADD COLUMN lanes CHAR(2) NULL AFTER modes');
+            }
+        },
     ];
 }
 

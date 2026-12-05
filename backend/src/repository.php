@@ -225,10 +225,10 @@ function upsert_vehicles(PDO $pdo, $session_id, array $vehicles, ?bool &$leaders
     $savedByGameId = [];
     foreach ($lookup->fetchAll() as $row) $savedByGameId[(string)$row['game_vehicle_id']] = $row;
 
-    $upsert = $pdo->prepare('INSERT INTO vehicles (session_id, game_vehicle_id, name, type, modes, x, y, status, game_status, unavailable_override, alarm_from_status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    $upsert = $pdo->prepare('INSERT INTO vehicles (session_id, game_vehicle_id, name, type, modes, lanes, x, y, status, game_status, unavailable_override, alarm_from_status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), name = VALUES(name), type = VALUES(type),
-            modes = VALUES(modes), x = VALUES(x), y = VALUES(y), status = VALUES(status),
+            modes = VALUES(modes), lanes = VALUES(lanes), x = VALUES(x), y = VALUES(y), status = VALUES(status),
             game_status = VALUES(game_status), unavailable_override = VALUES(unavailable_override),
             alarm_from_status = VALUES(alarm_from_status), updated_at = CURRENT_TIMESTAMP');
     $history = $pdo->prepare('INSERT INTO vehicle_status_history
@@ -251,6 +251,7 @@ function upsert_vehicles(PDO $pdo, $session_id, array $vehicles, ?bool &$leaders
             'name' => check_options('name', $saved, $vehicle, $gameId),
             'type' => check_options('type', $saved, $vehicle, 'None'),
             'modes' => check_options('modes', $saved, $vehicle, null),
+            'lanes' => valid_vehicle_lanes($vehicle['lanes'] ?? null) ? $vehicle['lanes'] : ($saved['lanes'] ?? null),
             'x' => check_options('x', $saved, $vehicle, 0),
             'y' => check_options('y', $saved, $vehicle, 0),
             'status' => $effective['status'],
@@ -264,7 +265,7 @@ function upsert_vehicles(PDO $pdo, $session_id, array $vehicles, ?bool &$leaders
             $changes['data'] = ($changes['data'] ?? false) || $kinds['data'];
         }
         $upsert->execute([
-            $session_id, $gameId, $row['name'], $row['type'], $row['modes'], $row['x'], $row['y'],
+            $session_id, $gameId, $row['name'], $row['type'], $row['modes'], $row['lanes'], $row['x'], $row['y'],
             $row['status'], $row['game_status'], $row['unavailable_override'], $row['alarm_from_status'],
         ]);
         $vehicleId = $saved ? (int)$saved['id'] : (int)$pdo->lastInsertId();
