@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "extends": "AUBMP",
   "icons": [
     { "game_vehicle_id": "41_NEF_1", "file": "41_NEF_1.webp" },
@@ -14,7 +14,11 @@
     { "game_vehicle_id": "1_HLF_1", "file": "1_HLF_1.webp" },
     { "game_vehicle_id": "1_HLF_2", "file": "1_HLF_2.webp" },
     { "game_vehicle_id": "1_KDOW_1", "file": "1_KDOW_1.webp" },
+    { "game_vehicle_id": "1_ELW_1", "file": "1_ELW_1.webp" },
+    { "game_vehicle_id": "2_ELW_1", "file": "2_ELW_1.webp" },
+    { "game_vehicle_id": "4_ELW_1", "file": "4_ELW_1.webp" },
     { "game_vehicle_id": "1_RTW_1", "file": "1_RTW_1.webp" },
+    { "game_vehicle_id": "1_DLK_1", "file": "1_DLK_1.webp" },
     { "game_vehicle_id": "2_DLK_1", "file": "2_DLK_1.webp" },
     { "game_vehicle_id": "2_HLF_1", "file": "2_HLF_1.webp" },
     { "game_vehicle_id": "2_ITW_9", "file": "2_ITW_9.webp" },
