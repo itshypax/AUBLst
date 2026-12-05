@@ -1081,6 +1081,16 @@ test_case('Mod-Download: Abschnitte der Versionshinweise werden Felder im Discor
     expect_true($total <= 6000 && count($huge['fields']) <= 25, 'Discord nimmt höchstens 6000 Zeichen und 25 Felder');
 });
 
+test_case('Mod-Download: Bekannte Abschnitte bekommen ihr Server-Emoji', static function (): void {
+    $fields = mod_announcement('Auenburg+', '0.2.4', "## Neu\n- A\n**Behoben:**\n- B\n# Neue Wachen\n- C\n## Fahrzeuge\n- D\n## Hinweise\n- E")['embeds'][0]['fields'];
+    $names = array_column($fields, 'name');
+    expect_true((bool)preg_match('/^<:aub_neu:\w+> Neu$/', $names[0]));
+    expect_true((bool)preg_match('/^<:aub_behoben:\w+> Behoben:$/', $names[1]), 'Satzzeichen hinter dem Wort stören nicht');
+    expect_true(str_starts_with($names[2], '<:aub_neu:'), 'Das erste Wort zählt');
+    expect_same('Fahrzeuge', $names[3], 'Unbekannte Abschnitte bleiben ohne Emoji');
+    expect_true(str_starts_with($names[4], '<:aub_hinweis:'));
+});
+
 test_case('Monitor-Weiterleitung schickt nur den Pfad ohne Schrägstrich', static function (): void {
     expect_same('/monitor?wache=1', monitor_redirect_target('/monitor/?wache=1'));
     expect_same('/sub/monitor', monitor_redirect_target('/sub/monitor/'));
