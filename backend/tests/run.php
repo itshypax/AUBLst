@@ -1154,6 +1154,14 @@ test_case('Discord: Ohne Hub-Rolle kein roles, Rolle setzen toleriert 404', stat
     expect_same(null, discord_set_hub_role($cfg, '5', true, $missing));
 });
 
+test_case('Discord: Rollen-PUT schickt einen leeren Body statt null', static function () use ($discord_cfg): void {
+    $calls = [];
+    $http = function (string $m, string $u, array $h, ?string $b) use (&$calls) { $calls[] = [$m, $u, $h, $b]; return ['status' => 204, 'body' => null, 'error' => null]; };
+    discord_set_hub_role($discord_cfg, '5', true, $http);
+    expect_same('PUT', $calls[0][0]);
+    expect_same('', $calls[0][3]);
+});
+
 test_case('Discord: Code-Tausch und Nutzer', static function () use ($discord_cfg, $discord_fake): void {
     $cfg = $discord_cfg;
     $calls = [];

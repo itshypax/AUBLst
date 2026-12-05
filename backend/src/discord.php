@@ -42,7 +42,9 @@ function discord_request(string $method, string $url, array $headers, ?string $b
 function discord_bot_call(array $cfg, string $method, string $path, ?array $json, callable $http): array {
     $headers = ['Authorization: Bot ' . $cfg['bot_token']];
     if ($json !== null) $headers[] = 'Content-Type: application/json';
-    return $http($method, DISCORD_API . $path, $headers, $json === null ? null : json_encode($json));
+    // Ein PUT ohne Body bekäme von Discord 411, also leer mit Content-Length 0.
+    $body = $json !== null ? json_encode($json) : (in_array($method, ['PUT', 'POST'], true) ? '' : null);
+    return $http($method, DISCORD_API . $path, $headers, $body);
 }
 
 // Nur Status und Discord-Meldung, nie Token oder Geheimnis.
