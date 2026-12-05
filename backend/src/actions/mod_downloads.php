@@ -577,6 +577,24 @@ function mod_notes_blocks(string $notes): array {
     return $blocks;
 }
 
+// Emoji vor Abschnitten, deren Überschrift mit einem dieser Wörter beginnt. Die Emojis liegen
+// auf dem AUBPlus-Server; ein Webhook in einem anderen Server zeigt nur ihren Namen.
+const MOD_SECTION_EMOJIS = [
+    '<:aub_neu:1578766641192247417>' => ['neu', 'neue', 'neues', 'hinzugefügt'],
+    '<:aub_geaendert:1578766593511526451>' => ['geändert', 'änderungen', 'angepasst'],
+    '<:aub_behoben:1578766585773039708>' => ['behoben', 'fixes', 'bugfixes', 'fehlerbehebungen'],
+    '<:aub_entfernt:1578766590902796411>' => ['entfernt'],
+    '<:aub_hinweis:1578766582727966931>' => ['hinweis', 'hinweise', 'wichtig', 'achtung'],
+];
+
+function mod_section_title(string $title): string {
+    $first = mb_strtolower(preg_split('/[^\p{L}]+/u', $title, -1, PREG_SPLIT_NO_EMPTY)[0] ?? '');
+    foreach (MOD_SECTION_EMOJIS as $emoji => $words) {
+        if (in_array($first, $words, true)) return "$emoji $title";
+    }
+    return $title;
+}
+
 // Jeder Abschnitt wird ein Feld im Embed. Hinweise ohne Abschnitt bleiben eine Beschreibung.
 function mod_announcement(string $name, string $version, string $notes): array {
     $embed = ['title' => "$name $version"];
@@ -604,7 +622,7 @@ function mod_announcement(string $name, string $version, string $notes): array {
     $budget = 6000 - mb_strlen($embed['title']) - mb_strlen($embed['description'] ?? '');
     $fields = [];
     foreach ($sections as [$title, $lines]) {
-        $field_name = mb_substr($title, 0, 256);
+        $field_name = mb_substr(mod_section_title($title), 0, 256);
         foreach (mod_field_chunks($lines) as $value) {
             $cost = mb_strlen($field_name) + mb_strlen($value);
             if (count($fields) === 25 || $cost > $budget) break 2;
