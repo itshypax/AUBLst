@@ -11,6 +11,7 @@
     type MapView,
     type Point,
   } from '../lib/mapview';
+  import { DEFAULT_MAP_STYLE, mapStyleSource, type MapStyle } from '../lib/map-style';
   import { app } from '../lib/state.svelte';
   import { statusClass, statusCode, statusDisplay } from '../lib/status';
   import type { EventItem, Vehicle } from '../lib/types';
@@ -24,7 +25,14 @@
     incidents,
     focusEventId = null,
     calledIds = new Set<number>(),
-  }: { incidents: AlarmMonitorIncident[]; focusEventId?: number | null; calledIds?: ReadonlySet<number> } = $props();
+    mapStyle = DEFAULT_MAP_STYLE,
+  }: {
+    incidents: AlarmMonitorIncident[];
+    focusEventId?: number | null;
+    calledIds?: ReadonlySet<number>;
+    mapStyle?: MapStyle;
+  } = $props();
+  const styledMap = $derived(mapStyleSource(app.mapImageUrl, mapStyle, app.mapStyles));
 
   let frame: HTMLDivElement;
   let image = $state<HTMLImageElement>();
@@ -115,7 +123,13 @@
 
 <div class="map" bind:this={frame} aria-label={`Karte für ${incidents.length} Einsatzstellen`}>
   {#if app.mapImageUrl}
-    <img bind:this={image} src={app.mapImageUrl} alt="" onload={updatePositions} style={`transform:${mapTransform}`} />
+    <img
+      bind:this={image}
+      src={styledMap.src}
+      alt=""
+      onload={updatePositions}
+      style={`transform:${mapTransform};filter:${styledMap.filter}`}
+    />
   {:else}
     <div class="map-missing">
       <span>Kartenbild nicht verfügbar</span>

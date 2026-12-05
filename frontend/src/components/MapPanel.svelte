@@ -6,6 +6,7 @@
   import { eventCategory, station, type EventCategory } from '../lib/classify';
   import { dismissibleDetails } from '../lib/dismissible-details';
   import { MapLayerScheduler, drawMarkerLayer, eventUnitProgress, NO_UNITS, type MapLayer } from '../lib/map-layers';
+  import { mapStyleSource } from '../lib/map-style';
   import { drawMotorwaySigns, motorwayLanes } from '../lib/motorway-signs';
   import { canvasToWorld, imageDrawRect, mapContentDrawRect, screenPointInMapContent, toScreen, worldToCanvas, type MapView, type Point } from '../lib/mapview';
   import { cloneRoutingConfig, formatDistance, nearestRoadSnap, parseRoutingConfig, roadLocationLabel, roadRoutePreview, validateRoutingNetwork, type BmaZone, type RoadEdge, type RoadKind, type RoadNode, type RoadRoutePreview, type RoadSnap, type RoutingConfig, type RoutingNetworkReport } from '../lib/routing';
@@ -293,14 +294,25 @@
     return () => observer.disconnect();
   });
 
+  // Neues Kartenbild: Ansicht zurücksetzen. Nur ein anderer Kartenstil: Ansicht behalten
+  // und das alte Bild zeigen, bis das neue geladen ist.
+  let shownBaseUrl = '';
+  let imageLoad = 0;
+  const styledMap = $derived(mapStyleSource(app.mapImageUrl, app.mapStyle, app.mapStyles));
   $effect(() => {
-    const url = app.mapImageUrl;
-    img = null;
-    natural = { w: 0, h: 0 };
-    resetView();
+    const url = styledMap.src;
+    void styledMap.filter;
+    const load = ++imageLoad;
+    if (app.mapImageUrl !== shownBaseUrl) {
+      shownBaseUrl = app.mapImageUrl;
+      img = null;
+      natural = { w: 0, h: 0 };
+      resetView();
+    }
     if (url) {
       const image = new Image();
       image.onload = () => {
+        if (load !== imageLoad) return;
         img = image;
         natural = { w: image.naturalWidth, h: image.naturalHeight };
         if (standaloneModId && (!editorGraph.map_width_px || !editorGraph.map_height_px)) {
@@ -1316,7 +1328,9 @@
     const v = view();
     const d = imageDrawRect(v);
     if (img && natural.w && natural.h) {
+      ctx.filter = styledMap.filter;
       ctx.drawImage(img, d.x, d.y, d.w, d.h);
+      ctx.filter = 'none';
     }
 
     if (editorOpen && showEditorGrid && editorMapMetric) {

@@ -338,6 +338,7 @@ test_case('Monitor-Sitzungsdaten enthalten Kartengrenzen ohne interne Felder', s
             'width' => 4096.0,
             'height' => 4096.0,
         ],
+        'map_styles' => [],
         'map_bounds' => [
             'min_x' => -100.5,
             'min_y' => -200.0,
@@ -367,6 +368,24 @@ test_case('Die Hypax-Submod hat eine eigene Karte und teilt das Straßennetz mit
 test_case('Auenburg+ (AUBPlus) zeigt dieselbe Karte wie die Hypax-Submod, aus der sie hervorging', static function (): void {
     expect_same(local_map_definition('AUBMP_Hypax_Submod'), local_map_definition('AUBPlus'));
     expect_same(routing_file_for_mod('AUBMP'), routing_file_for_mod('AUBPlus'));
+});
+
+test_case('Auenburg+ bietet Stadtplan und Einsatzplan hell und dunkel, AUBMP keine Stile', static function (): void {
+    expect_same(['stadtplan-light', 'stadtplan-dark', 'einsatzplan-light', 'einsatzplan-dark'], map_styles_for_mod('AUBPlus'));
+    expect_same([], map_styles_for_mod('AUBMP'));
+    expect_same([], map_styles_for_mod(null));
+    foreach (local_map_definition('AUBPlus')['styles'] as $file) {
+        expect_same(getimagesize((string)local_map_definition('AUBPlus')['file'])[0], getimagesize($file)[0]);
+    }
+});
+
+test_case('Kartenstil: nur Name mit -light oder -dark gilt', static function (): void {
+    expect_true(valid_map_style('stadtplan-dark'));
+    expect_true(!valid_map_style('stadtplan'));
+    expect_true(!valid_map_style('../x-dark'));
+    expect_true(!valid_map_style(['stadtplan-dark']));
+    $styles = map_style_files(['styles' => ['stadtplan-dark' => '../secret.webp', 'evil' => 'AUBMP_2.webp', 'kontrast-dark' => 'fehlt.webp']], __DIR__ . '/../maps/');
+    expect_same([], $styles);
 });
 
 test_case('Klinikkapazitäten verwenden Rot, Gelb und Grün mit den neuen Grenzen', static function (): void {

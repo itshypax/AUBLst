@@ -10,6 +10,7 @@
     ExternalLink,
     Flame,
     LoaderCircle,
+    Map as MapIcon,
     MessageSquareText,
     RadioTower,
     TriangleAlert,
@@ -50,6 +51,14 @@
   import type { HospitalReservation, Vehicle } from '../lib/types';
   import { switchSession } from '../lib/polling';
   import { roadLocationLabel } from '../lib/routing';
+  import {
+    loadMapStyle,
+    MAP_STYLE_KINDS,
+    saveMapStyle,
+    type MapStyle,
+    type MapStyleKind,
+    type MapStyleMode,
+  } from '../lib/map-style';
   import { app } from '../lib/state.svelte';
   import { statusClass, statusCode, statusDisplay, statusLabel } from '../lib/status';
   import { userFacingError } from '../lib/user-facing-error';
@@ -76,6 +85,9 @@
   let knownStationKey = '';
   let eventTrackingInitialized = false;
   let monitorSound = $state<MonitorSoundSettings>(loadMonitorSoundSettings());
+  // Eigener Schlüssel: Monitor und Leitstelle laufen oft im selben Browser.
+  const MONITOR_MAP_STYLE_STORAGE = 'monitorMapStyle';
+  let monitorMapStyle = $state<MapStyle>(loadMapStyle(MONITOR_MAP_STYLE_STORAGE));
 
   const stationVehicles = $derived(monitorVehicles(app.vehicles, selectedStations));
   const stationsLabel = $derived(monitorStationsLabel(selectedStations));
@@ -304,6 +316,11 @@
     else await document.documentElement.requestFullscreen();
   }
 
+  function updateMonitorMapStyle(patch: Partial<MapStyle>): void {
+    monitorMapStyle = { ...monitorMapStyle, ...patch };
+    saveMapStyle(MONITOR_MAP_STYLE_STORAGE, monitorMapStyle);
+  }
+
   function updateMonitorSound(patch: Partial<MonitorSoundSettings>): void {
     monitorSound = { ...monitorSound, ...patch };
     saveMonitorSoundSettings(monitorSound);
@@ -506,6 +523,37 @@
             ><FaIcon icon={Volume2} size={14} /> Hörprobe abspielen</button>
           </div>
         </details>
+        {#if app.mapStyles.length}
+          <details class="sound-settings map-settings">
+            <summary aria-label="Kartenstil einstellen"><FaIcon icon={MapIcon} size={14} /> Karte</summary>
+            <div class="sound-settings-panel">
+              <div class="sound-panel-heading">
+                <span><strong>Kartenstil</strong><span>Darstellung auf diesem Gerät</span></span>
+              </div>
+              <label class="sound-select map-select">
+                <span>Stil</span>
+                <select
+                  value={monitorMapStyle.kind}
+                  onchange={(event) => updateMonitorMapStyle({ kind: event.currentTarget.value as MapStyleKind })}
+                >
+                  {#each MAP_STYLE_KINDS as kind (kind.id)}
+                    <option value={kind.id}>{kind.label}</option>
+                  {/each}
+                </select>
+              </label>
+              <label class="sound-select">
+                <span>Helligkeit</span>
+                <select
+                  value={monitorMapStyle.mode}
+                  onchange={(event) => updateMonitorMapStyle({ mode: event.currentTarget.value as MapStyleMode })}
+                >
+                  <option value="dark">Dunkel</option>
+                  <option value="light">Hell</option>
+                </select>
+              </label>
+            </div>
+          </details>
+        {/if}
         <button class="fullscreen-action" onclick={() => void toggleFullscreen()}>Vollbild</button>
         <a class="control-room-action" href={controlRoomUrl()}>Leitstelle <FaIcon icon={ExternalLink} size={11} /></a>
       </div>
@@ -627,7 +675,7 @@
 
       <section class="map-panel">
         {#if primaryEvent}
-          <AlarmMonitorMap incidents={mapIncidents} {focusEventId} {calledIds} />
+          <AlarmMonitorMap incidents={mapIncidents} {focusEventId} {calledIds} mapStyle={monitorMapStyle} />
         {:else}
           <div class="map-standby"><FaIcon icon={RadioTower} size={38} /><span>Bereit für Alarmierung</span></div>
         {/if}
@@ -1123,6 +1171,9 @@
     font-size: 11px;
   }
   .sound-volume {
+    padding-top: 12px;
+  }
+  .map-select {
     padding-top: 12px;
   }
   .sound-select select {
