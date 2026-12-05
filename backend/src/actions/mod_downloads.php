@@ -679,11 +679,12 @@ function mod_field_chunks(array $lines): array {
     return $chunks;
 }
 
-// Null heißt gesendet oder kein Webhook eingerichtet. Die Fehlermeldung nennt
+// Null heißt gesendet. Ohne Webhook ist das ein Fehler: sonst meldet der Hub die Version
+// als veröffentlicht, und niemand merkt, dass der Post fehlt. Die Fehlermeldung nennt
 // nie die Webhook-Adresse, sie enthält den Token.
 function mod_discord_post(array $message): ?string {
     $url = DISCORD_RELEASE_WEBHOOK;
-    if ($url === '') return null;
+    if ($url === '') return 'Auf dem Server ist kein DISCORD_RELEASE_WEBHOOK eingerichtet.';
     if (!function_exists('curl_init')) return 'PHP hat kein curl.';
     $curl = curl_init($url . (str_contains($url, '?') ? '&' : '?') . 'wait=true');
     curl_setopt_array($curl, [
