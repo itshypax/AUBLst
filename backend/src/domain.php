@@ -7,6 +7,12 @@ function valid_vehicle_status($status): bool {
     return is_numeric($status) && (int)$status >= 0 && (int)$status <= 9;
 }
 
+// Spurstand der Autobahn-Schilderbrücken (LZA.script der Mod), je eine Ziffer für
+// Richtung Westen und Richtung Osten: 0 frei, 1 rechte Spur dicht, 2 linke Spur dicht, 3 beide dicht.
+function valid_vehicle_lanes($lanes): bool {
+    return is_string($lanes) && preg_match('/^[0-3]{2}$/', $lanes) === 1;
+}
+
 function normalized_vehicle_markers(array $vehicle): array {
     return array_map(
         static fn($value): string => strtoupper(trim((string)$value)),
@@ -197,7 +203,7 @@ function vehicle_change_kinds($saved, array $row): array {
     if (!$saved) return ['positions' => true, 'data' => true];
     $positions = (float)$saved['x'] !== (float)$row['x'] || (float)$saved['y'] !== (float)$row['y'];
     $data = (int)$saved['status'] !== (int)$row['status'];
-    foreach (['name', 'type', 'modes'] as $field) {
+    foreach (['name', 'type', 'modes', 'lanes'] as $field) {
         if ((string)($saved[$field] ?? '') !== (string)($row[$field] ?? '')) $data = true;
     }
     return ['positions' => $positions, 'data' => $data];
