@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../mod_link.php';
+require_once __DIR__ . '/hub_login.php';
 
 // Mod-Download für den AUBLst Hub. Eine Version besteht aus dem Zielmanifest
 // (alle Dateien des Mod-Ordners mit Herkunft "base" oder "mod"), der Hashliste
@@ -261,17 +262,24 @@ function mod_channel_for(PDO $pdo, string $mod_id, string $name): array {
     return $stmt->fetch(PDO::FETCH_ASSOC);
 }
 
+// Nur Rollen-IDs aus Ziffern kommen in die Abfrage, alles andere öffnet nichts.
+function mod_role_ids(array $roles): array {
+    return array_values(array_unique(array_filter($roles, static fn($r): bool => is_string($r) && ctype_digit($r))));
+}
+
 // Kanäle, die ein Hub sehen darf: alle öffentlichen und die privaten mit
-// passendem Code, jeweils mit der neuesten veröffentlichten Version. `versions`
+// passendem Code oder passender Discord-Rolle, jeweils mit der neuesten veröffentlichten Version. `versions`
 // listet alle veröffentlichten, damit der Hub zählen kann, wie viele er verpasst hat.
-function mod_catalog(PDO $pdo, array $codes): array {
+function mod_catalog(PDO $pdo, array $codes, array $roles = []): array {
     $hashes = array_values(array_unique(array_map('mod_code_hash', $codes)));
+    $roles = mod_role_ids($roles);
     $where = 'c.is_public = 1';
     if ($hashes) $where .= ' OR c.code_hash IN (' . implode(',', array_fill(0, count($hashes), '?')) . ')';
+    if ($roles) $where .= ' OR c.discord_role_id IN (' . implode(',', array_fill(0, count($roles), '?')) . ')';
     $stmt = $pdo->prepare("SELECT c.id, c.mod_id, c.name, c.is_public, c.code_hash, m.name AS mod_name
         FROM mod_channels c LEFT JOIN mods m ON m.mod_id = c.mod_id
         WHERE $where ORDER BY c.mod_id, c.is_public DESC, c.name");
-    $stmt->execute($hashes);
+    $stmt->execute([...$hashes, ...$roles]);
     $latest = $pdo->prepare("SELECT version, folder, base_folder, base_label, notes, published_at, file_count, total_bytes, download_bytes
         FROM mod_versions WHERE channel_id = ? AND status = 'published'
         ORDER BY published_at DESC, id DESC");
@@ -313,14 +321,15 @@ function mod_catalog(PDO $pdo, array $codes): array {
     return ['mods' => array_values($mods), 'unknown_codes' => $unknown];
 }
 
-function mod_published_version(PDO $pdo, string $mod_id, string $version, array $codes): ?array {
-    $stmt = $pdo->prepare("SELECT v.*, c.name AS channel_name, c.is_public, c.code_hash
+function mod_published_version(PDO $pdo, string $mod_id, string $version, array $codes, array $roles = []): ?array {
+    $stmt = $pdo->prepare("SELECT v.*, c.name AS channel_name, c.is_public, c.code_hash, c.discord_role_id
         FROM mod_versions v JOIN mod_channels c ON c.id = v.channel_id
         WHERE v.mod_id = ? AND v.version = ? AND v.status = 'published'");
     $stmt->execute([$mod_id, $version]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$row) return null;
     if ($row['is_public']) return $row;
+    if ($row['discord_role_id'] !== null && in_array((string)$row['discord_role_id'], mod_role_ids($roles), true)) return $row;
     foreach ($codes as $code) {
         if ($row['code_hash'] !== null && hash_equals((string)$row['code_hash'], mod_code_hash($code))) return $row;
     }
@@ -376,14 +385,29 @@ function mod_request_codes(): array {
     return is_array($codes) ? array_map('trim', array_slice(array_values(array_filter($codes, 'is_string')), 0, MOD_MAX_CODES)) : [];
 }
 
+// Das Feld `login` ist optional; ohne es verhält sich alles wie ohne Anmeldung.
+function mod_login_lookup(PDO $pdo, array $cfg, mixed $login, int $now): array {
+    $result = ['name' => null, 'roles' => [], 'sent' => $login !== null];
+    $user = is_string($login) ? hub_login_user($pdo, $login, $now) : null;
+    if ($user === null) return $result;
+    return ['name' => $user['name'], 'roles' => hub_login_roles($pdo, $cfg, $user['discord_id'], $now)] + $result;
+}
+
+function mod_request_login(PDO $pdo): array {
+    return mod_login_lookup($pdo, discord_config(), get_json_input()['login'] ?? null, time());
+}
+
 function action_mod_catalog(PDO $pdo): void {
-    respond_json(200, mod_catalog($pdo, mod_request_codes()));
+    $login = mod_request_login($pdo);
+    $answer = mod_catalog($pdo, mod_request_codes(), $login['roles']);
+    if ($login['sent']) $answer['login_name'] = $login['name'];
+    respond_json(200, $answer);
 }
 
 function action_mod_manifest(PDO $pdo): void {
     mod_respond(static function () use ($pdo): void {
         if (DL_SIGNING_KEY === '') throw new ModRequestError(503, 'Der Mod-Download ist auf diesem Server nicht eingerichtet (DL_SIGNING_KEY fehlt).');
-        $row = mod_published_version($pdo, mod_path_param('mod_id'), mod_path_param('version'), mod_request_codes());
+        $row = mod_published_version($pdo, mod_path_param('mod_id'), mod_path_param('version'), mod_request_codes(), mod_request_login($pdo)['roles']);
         if (!$row) throw new ModRequestError(404, 'Diese Version gibt es nicht oder der Zugangscode fehlt.');
         $manifest = json_decode((string)gzdecode((string)$row['manifest']), true);
         $manifest = mod_manifest_with_links($manifest, DL_BASE_URL, DL_SIGNING_KEY, time());
@@ -691,7 +715,7 @@ function mod_announce_version(PDO $pdo, int $id, ?callable $post = null): ?strin
 
 function action_admin_mod_releases(PDO $pdo): void {
     require_operator_key($pdo);
-    $channels = $pdo->query('SELECT id, mod_id, name, is_public, code_hash IS NOT NULL AS has_code, created_at
+    $channels = $pdo->query('SELECT id, mod_id, name, is_public, code_hash IS NOT NULL AS has_code, discord_role_id, created_at
         FROM mod_channels ORDER BY mod_id, is_public DESC, name')->fetchAll(PDO::FETCH_ASSOC);
     $versions = $pdo->query('SELECT id, channel_id, version, base_label, status, file_count, total_bytes, download_bytes, created_at, published_at, discord_error
         FROM mod_versions ORDER BY created_at DESC, id DESC')->fetchAll(PDO::FETCH_ASSOC);
@@ -721,12 +745,13 @@ function action_admin_mod_releases(PDO $pdo): void {
             'name' => (string)$c['name'],
             'public' => (bool)$c['is_public'],
             'has_code' => (bool)$c['has_code'],
+            'discord_role_id' => $c['discord_role_id'] !== null ? (string)$c['discord_role_id'] : null,
             'versions' => $by_channel[(int)$c['id']] ?? [],
         ], $channels),
     ]);
 }
 
-// Öffentlich schalten oder einen neuen Zugangscode erzeugen. Der Code steht
+// Öffentlich schalten, einen neuen Zugangscode erzeugen oder die Discord-Rolle setzen. Der Code steht
 // nur in dieser Antwort, gespeichert wird sein Hash.
 function action_admin_mod_channel_update(PDO $pdo): void {
     require_operator_key($pdo);
@@ -743,6 +768,11 @@ function action_admin_mod_channel_update(PDO $pdo): void {
         $code = mod_generate_code();
         $pdo->prepare('UPDATE mod_channels SET code_hash = ? WHERE id = ?')->execute([mod_code_hash($code), $id]);
         $response['code'] = $code;
+    }
+    if (array_key_exists('discord_role_id', $data)) {
+        $role = trim((string)$data['discord_role_id']);
+        if ($role !== '' && !preg_match('/^[0-9]{17,20}$/', $role)) respond_json(400, ['error' => 'Die Rollen-ID besteht aus 17 bis 20 Ziffern.']);
+        $pdo->prepare('UPDATE mod_channels SET discord_role_id = ? WHERE id = ?')->execute([$role === '' ? null : $role, $id]);
     }
     respond_json(200, $response);
 }

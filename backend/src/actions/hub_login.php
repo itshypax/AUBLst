@@ -108,6 +108,25 @@ function hub_login_user(PDO $pdo, string $token, int $now): ?array {
     return ['discord_id' => (string)$user['discord_id'], 'name' => (string)$user['name']];
 }
 
+// Rollen aus dem Zwischenstand; nach 10 Minuten neu abfragen. Antwortet Discord nicht, gilt der alte Stand bis 24 Stunden.
+function hub_login_roles(PDO $pdo, array $cfg, string $discord_id, int $now, callable|string $http = 'discord_request'): array {
+    $select = $pdo->prepare('SELECT roles, roles_checked_at FROM discord_users WHERE discord_id = ?');
+    $select->execute([$discord_id]);
+    $row = $select->fetch();
+    if (!$row) return [];
+    $stored = json_decode((string)$row['roles'], true);
+    $stored = is_array($stored) ? $stored : [];
+    $checked = $row['roles_checked_at'];
+    if ($checked !== null && (string)$checked > hub_login_time($now - 600)) return $stored;
+    $fresh = discord_member_roles($cfg, $discord_id, $http);
+    if ($fresh !== null) {
+        $pdo->prepare('UPDATE discord_users SET roles = ?, roles_checked_at = ? WHERE discord_id = ?')
+            ->execute([json_encode($fresh), hub_login_time($now), $discord_id]);
+        return $fresh;
+    }
+    return $checked !== null && (string)$checked >= hub_login_time($now - 86400) ? $stored : [];
+}
+
 function hub_login_logout(PDO $pdo, array $cfg, string $token, callable|string $http = 'discord_request'): void {
     $hash = hash('sha256', $token);
     $select = $pdo->prepare('SELECT discord_id FROM hub_logins WHERE token_hash = ?');
