@@ -112,7 +112,7 @@ function state_hospital_reservations(PDO $pdo, int $session_id): array {
     return $stmt->fetchAll();
 }
 
-// Der Monitor holt keine Logs. Laufband und Sprechaufforderung brauchen
+// Der Monitor holt keine Logs. Lagetafel und Sprechaufforderung brauchen
 // deshalb die aktiven Lagemeldungen und die quittierten Sprechwünsche im
 // Zustand.
 function state_monitor_global_messages(PDO $pdo, int $session_id): array {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  activeMonitorStates,
   additionalVehiclesAssignedToEvent,
   assignmentModes,
   isMonitorStation,
@@ -8,7 +9,6 @@ import {
   monitorVehicles,
   parseMonitorStations,
   serializeMonitorStations,
-  tickerText,
   vehiclesAssignedToEvent,
 } from './alarm-monitor';
 import type { Assignment, EventItem, Vehicle } from './types';
@@ -206,15 +206,15 @@ describe('Alarmmonitor', () => {
     expect(additionalVehiclesAssignedToEvent(vehicles, assignments, 11, ['1']).map((vehicle) => vehicle.id)).toEqual([3]);
   });
 
-  it('baut den Laufbandtext aus den aktiven Lagemeldungen', () => {
+  it('erkennt die Lagen am Emoji der aktiven Meldungen', () => {
     expect(
-      tickerText([
-        { message: 'Lage', long_message: 'Tramverkehr eingestellt' },
-        { message: 'Alarmstufe 2', long_message: '' },
-        { message: 'Lage', long_message: 'Tramverkehr eingestellt' },
-        { message: '  ', long_message: null },
+      activeMonitorStates([
+        { message: '&#x1F692' },
+        { message: String.fromCodePoint(0x1f68a) },
+        { message: 'DESI_START' },
+        { message: 'Sprechwunsch' },
       ]),
-    ).toBe('+++ Tramverkehr eingestellt +++ Alarmstufe 2 +++');
-    expect(tickerText([])).toBe('');
+    ).toEqual(new Set(['alarm-level', 'tram']));
+    expect(activeMonitorStates([])).toEqual(new Set());
   });
 });

@@ -286,7 +286,7 @@ export interface UnchangedPositionsResponse {
   position_revision: number;
 }
 
-// Aktive Lagemeldung für das Laufband des Alarmmonitors.
+// Aktive Lagemeldung für die Lagetafel des Alarmmonitors.
 export interface GlobalMessage {
   message: string;
   long_message: string | null;

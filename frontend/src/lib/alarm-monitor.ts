@@ -120,12 +120,19 @@ export function assignmentModes(assignments: Assignment[], eventId: number, vehi
   );
 }
 
-// Laufband: ein Trenner zwischen den Meldungen, keine doppelten Zeichen.
-export function tickerText(messages: readonly { message: string; long_message?: string | null }[]): string {
-  const texts: string[] = [];
-  for (const item of messages) {
-    const text = decodeEntities(item.long_message || item.message).trim();
-    if (text && !texts.includes(text)) texts.push(text);
-  }
-  return texts.length ? `+++ ${texts.join(' +++ ')} +++` : '';
+// Lagetafel: die sechs Lagen, die der Mod als globale Meldung schickt. Er kennzeichnet
+// sie mit einem Emoji in message; An und Aus kommen als state active/disabled.
+export const MONITOR_STATES = [
+  { id: 'alarm-level', emoji: 0x1f692, label: 'Alarmstufe', tone: 'critical' },
+  { id: 'ambulance-shortage', emoji: 0x1f691, label: 'Rettungsmittelknappheit', tone: 'warning' },
+  { id: 'doctor-reduction', emoji: 0x1fa7a, label: 'Notarztreduzierung', tone: 'warning' },
+  { id: 'ship', emoji: 0x1f6a2, label: 'Schiffsverkehr gesperrt', tone: 'traffic' },
+  { id: 'tram', emoji: 0x1f68a, label: 'Tramverkehr gesperrt', tone: 'traffic' },
+  { id: 'train', emoji: 0x1f686, label: 'Zugverkehr gesperrt', tone: 'traffic' },
+] as const;
+export type MonitorStateId = (typeof MONITOR_STATES)[number]['id'];
+
+export function activeMonitorStates(messages: readonly { message: string }[]): Set<MonitorStateId> {
+  const emojis = new Set(messages.map((item) => decodeEntities(item.message).trim().codePointAt(0)));
+  return new Set(MONITOR_STATES.filter((state) => emojis.has(state.emoji)).map((state) => state.id));
 }
