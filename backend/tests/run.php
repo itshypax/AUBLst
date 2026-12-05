@@ -15,6 +15,8 @@ require_once __DIR__ . '/../src/actions/system.php';
 require_once __DIR__ . '/../src/actions/session_log.php';
 require_once __DIR__ . '/../src/actions/admin.php';
 require_once __DIR__ . '/../src/monitor_redirect.php';
+require_once __DIR__ . '/../src/discord.php';
+require_once __DIR__ . '/../src/actions/hub_login.php';
 
 $tests = [];
 
@@ -939,13 +941,13 @@ test_case('Mod-Download: Stücke werden zusammengesetzt und gegen SHA-256 geprü
 function mod_test_db(): PDO {
     $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $pdo->exec('CREATE TABLE mods (mod_id TEXT PRIMARY KEY, name TEXT)');
-    $pdo->exec('CREATE TABLE mod_channels (id INTEGER PRIMARY KEY, mod_id TEXT, name TEXT, is_public INT, code_hash TEXT)');
+    $pdo->exec('CREATE TABLE mod_channels (id INTEGER PRIMARY KEY, mod_id TEXT, name TEXT, is_public INT, code_hash TEXT, discord_role_id TEXT)');
     $pdo->exec('CREATE TABLE mod_versions (id INTEGER PRIMARY KEY, channel_id INT, mod_id TEXT, version TEXT, folder TEXT, base_folder TEXT, base_label TEXT,
         notes TEXT, manifest BLOB, mod_hashes TEXT, file_count INT, total_bytes INT, download_bytes INT, status TEXT, created_at TEXT, published_at TEXT, discord_error TEXT)');
     $pdo->exec('CREATE TABLE mod_files (sha256 TEXT PRIMARY KEY, size INT, created_at TEXT)');
     $pdo->exec('CREATE TABLE mod_uploads (sha256 TEXT PRIMARY KEY, size INT, chunk_size INT, received TEXT, created_at TEXT, updated_at TEXT)');
     $pdo->exec("INSERT INTO mods VALUES ('SUB', 'Hypax Submod')");
-    $pdo->prepare("INSERT INTO mod_channels VALUES (1, 'SUB', 'Stabil', 1, NULL), (2, 'SUB', 'Test', 0, ?), (3, 'SUB', 'Leer', 0, NULL)")
+    $pdo->prepare("INSERT INTO mod_channels VALUES (1, 'SUB', 'Stabil', 1, NULL, NULL), (2, 'SUB', 'Test', 0, ?, '777'), (3, 'SUB', 'Leer', 0, NULL, NULL)")
         ->execute([mod_code_hash('ABCD-EFGH-JKLM')]);
     $version = $pdo->prepare("INSERT INTO mod_versions (channel_id, mod_id, version, folder, base_folder, base_label, notes, manifest, mod_hashes, file_count, total_bytes, download_bytes, status, published_at)
         VALUES (?, 'SUB', ?, 'Sub', 'AUBMP', '2.1', ?, '', ?, 1, 10, 5, ?, ?)");
@@ -981,6 +983,19 @@ test_case('Mod-Download: Katalog zeigt private Kanäle nur mit Code', static fun
     expect_same(null, mod_published_version($pdo, 'SUB', '1.3-test', []), 'privat ohne Code');
     expect_same(null, mod_published_version($pdo, 'SUB', '1.3-test', ['FALSCH']));
     expect_true(mod_published_version($pdo, 'SUB', '1.3-test', ['FALSCH', 'ABCD-EFGH-JKLM']) !== null);
+});
+
+test_case('Mod-Download: privater Kanal über die Rolle', static function (): void {
+    $pdo = mod_test_db();
+    expect_same(['Stabil', 'Test'], array_column(mod_catalog($pdo, [], ['777'])['mods'][0]['channels'], 'name'));
+    expect_same(['Stabil'], array_column(mod_catalog($pdo, [], ['778'])['mods'][0]['channels'], 'name'));
+    expect_true(mod_published_version($pdo, 'SUB', '1.3-test', [], ['777']) !== null);
+    expect_same(null, mod_published_version($pdo, 'SUB', '1.3-test', [], []));
+    expect_same(null, mod_published_version($pdo, 'SUB', '1.3-test', [], ['778']));
+    foreach ([777, "777' OR 1=1", '7 7 7', ''] as $bad) {
+        expect_same(['Stabil'], array_column(mod_catalog($pdo, [], [$bad])['mods'][0]['channels'], 'name'), 'Rolle ' . json_encode($bad));
+        expect_same(null, mod_published_version($pdo, 'SUB', '1.3-test', [], [$bad]));
+    }
 });
 
 test_case('Mod-Download: cleanup löscht nur Dateien ohne Version und alte Uploads', static function (): void {
@@ -1108,6 +1123,300 @@ test_case('Alarmierung erbt den Spieler des Einsatzes', static function (): void
     expect_same(['player_id' => 3, 'adopt' => true], assign_player_choice(3, null));
     expect_same(['player_id' => null, 'adopt' => false], assign_player_choice(null, null));
     expect_same(['player_id' => null, 'adopt' => false], assign_player_choice(0, 0));
+});
+
+$discord_cfg = ['client_id' => '111', 'client_secret' => 'GEHEIM', 'bot_token' => 'BOTGEHEIM', 'guild_id' => '222',
+    'hub_role_id' => '333', 'redirect_uri' => 'https://x.test/backend/discord.php/callback'];
+$discord_fake = static fn(array $replies, ?array &$calls = null) => function (string $m, string $u, array $h, ?string $b) use (&$replies, &$calls) {
+    $calls[] = [$m, $u, $h, $b];
+    return array_shift($replies);
+};
+
+test_case('Discord: Scopes je nach Beitritt', static function () use ($discord_cfg): void {
+    $cfg = $discord_cfg;
+    $plain = discord_authorize_url($cfg, str_repeat('a', 64), false);
+    expect_true(str_contains($plain, 'scope=identify&') || str_ends_with($plain, 'scope=identify'));
+    expect_true(!str_contains($plain, 'guilds.join'));
+    expect_true(str_contains(discord_authorize_url($cfg, str_repeat('a', 64), true), 'scope=identify+guilds.join'));
+    expect_true(str_contains($plain, 'redirect_uri=' . rawurlencode($cfg['redirect_uri'])));
+    expect_true(!str_contains($plain, 'GEHEIM'));
+    expect_true(!str_contains($plain, 'prompt='));
+});
+
+test_case('Discord: Rollen per Bot', static function () use ($discord_cfg, $discord_fake): void {
+    $cfg = $discord_cfg;
+    $fake = $discord_fake;
+    expect_same(['9', '8'], discord_member_roles($cfg, '5', $fake([['status' => 200, 'body' => ['roles' => ['9', '8']], 'error' => null]])));
+    expect_same([], discord_member_roles($cfg, '5', $fake([['status' => 404, 'body' => ['code' => 10007], 'error' => null]])), 'Kein Mitglied');
+    expect_same(null, discord_member_roles($cfg, '5', $fake([['status' => 0, 'body' => null, 'error' => 'timeout']])));
+});
+
+test_case('Discord: Beitritt nimmt die Hub-Rolle mit, Fehler ohne Geheimnis', static function () use ($discord_cfg): void {
+    $cfg = $discord_cfg;
+    $calls = [];
+    $http = function (string $m, string $u, array $h, ?string $b) use (&$calls) { $calls[] = [$m, $u, $h, $b]; return ['status' => 500, 'body' => ['message' => 'x'], 'error' => null]; };
+    $error = discord_join_guild($cfg, '5', 'USERTOKEN', $http);
+    expect_same('PUT', $calls[0][0]);
+    expect_same(['access_token' => 'USERTOKEN', 'roles' => ['333']], json_decode($calls[0][3], true));
+    expect_true(in_array('Authorization: Bot BOTGEHEIM', $calls[0][2], true));
+    expect_true($error !== null && !str_contains($error, 'BOTGEHEIM') && !str_contains($error, 'USERTOKEN'));
+});
+
+test_case('Discord: Ohne Hub-Rolle kein roles, Rolle setzen toleriert 404', static function () use ($discord_cfg): void {
+    $cfg = $discord_cfg;
+    $calls = [];
+    $http = function (string $m, string $u, array $h, ?string $b) use (&$calls) { $calls[] = [$m, $u, $h, $b]; return ['status' => 204, 'body' => null, 'error' => null]; };
+    $none = ['hub_role_id' => ''] + $cfg;
+    expect_same(null, discord_join_guild($none, '5', 'T', $http));
+    expect_same(['access_token' => 'T'], json_decode($calls[0][3], true));
+    $calls = [];
+    expect_same(null, discord_set_hub_role($none, '5', true, $http));
+    expect_same([], $calls, 'Ohne Rolle kein Aufruf');
+    expect_same(null, discord_set_hub_role($cfg, '5', false, $http));
+    expect_same('DELETE', $calls[0][0]);
+    expect_true(str_ends_with($calls[0][1], '/guilds/222/members/5/roles/333'));
+    $missing = fn() => ['status' => 404, 'body' => ['code' => 10007], 'error' => null];
+    expect_same(null, discord_set_hub_role($cfg, '5', true, $missing));
+});
+
+test_case('Discord: Rollen-PUT schickt einen leeren Body statt null', static function () use ($discord_cfg): void {
+    $calls = [];
+    $http = function (string $m, string $u, array $h, ?string $b) use (&$calls) { $calls[] = [$m, $u, $h, $b]; return ['status' => 204, 'body' => null, 'error' => null]; };
+    discord_set_hub_role($discord_cfg, '5', true, $http);
+    expect_same('PUT', $calls[0][0]);
+    expect_same('', $calls[0][3]);
+});
+
+test_case('Discord: Code-Tausch und Nutzer', static function () use ($discord_cfg, $discord_fake): void {
+    $cfg = $discord_cfg;
+    $calls = [];
+    $token = discord_exchange_code($cfg, 'CODE', $discord_fake([['status' => 200, 'body' => ['access_token' => 'AT'], 'error' => null]], $calls));
+    expect_same('AT', $token);
+    parse_str((string)$calls[0][3], $form);
+    expect_same('authorization_code', $form['grant_type']);
+    expect_same('CODE', $form['code']);
+    expect_same(null, discord_exchange_code($cfg, 'X', $discord_fake([['status' => 400, 'body' => null, 'error' => null]])));
+    expect_same(['id' => '7', 'name' => 'Anna'], discord_current_user('AT', $discord_fake([['status' => 200, 'body' => ['id' => '7', 'username' => 'u', 'global_name' => 'Anna'], 'error' => null]])));
+    expect_same(['id' => '7', 'name' => 'u'], discord_current_user('AT', $discord_fake([['status' => 200, 'body' => ['id' => '7', 'username' => 'u', 'global_name' => null], 'error' => null]])));
+    expect_same(null, discord_current_user('AT', $discord_fake([['status' => 401, 'body' => null, 'error' => null]])));
+});
+
+function hub_test_db(): PDO {
+    $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $pdo->exec('CREATE TABLE hub_login_requests (state TEXT PRIMARY KEY, port INT, hub_state TEXT, join_guild INT, code_hash TEXT UNIQUE, discord_id TEXT, expires_at TEXT)');
+    $pdo->exec('CREATE TABLE hub_logins (token_hash TEXT PRIMARY KEY, discord_id TEXT, created_at TEXT, expires_at TEXT, last_used_at TEXT)');
+    $pdo->exec('CREATE TABLE discord_users (discord_id TEXT PRIMARY KEY, name TEXT, roles TEXT, roles_checked_at TEXT)');
+    return $pdo;
+}
+
+function hub_test_reply(int $status, ?array $body = null): array {
+    return ['status' => $status, 'body' => $body, 'error' => null];
+}
+
+// Legt eine Anfrage an und gibt den state zurück.
+function hub_test_request(PDO $pdo, array $cfg, int $now, string $join = '0'): string {
+    $result = hub_login_start($pdo, $cfg, ['port' => '51234', 'hub_state' => str_repeat('ab', 16), 'join' => $join], $now);
+    parse_str((string)parse_url($result['redirect'], PHP_URL_QUERY), $query);
+    return $query['state'];
+}
+
+test_case('Hub-Login: Start prüft Port und hub_state', static function () use ($discord_cfg): void {
+    $pdo = hub_test_db();
+    $hub_state = str_repeat('ab', 16);
+    foreach ([['port' => '80'], ['port' => '70000'], ['port' => 'abc'], ['hub_state' => str_repeat('zz', 16)], ['hub_state' => 'abab']] as $bad) {
+        $result = hub_login_start($pdo, $discord_cfg, $bad + ['port' => '51234', 'hub_state' => $hub_state], 1000);
+        expect_same(400, $result['status'], json_encode($bad));
+    }
+    expect_same(0, (int)$pdo->query('SELECT COUNT(*) FROM hub_login_requests')->fetchColumn());
+    $result = hub_login_start($pdo, $discord_cfg, ['port' => '51234', 'hub_state' => $hub_state, 'join' => '1'], 1000);
+    expect_true(str_starts_with($result['redirect'], 'https://discord.com/oauth2/authorize?'));
+    expect_true(str_contains($result['redirect'], 'guilds.join'));
+    $rows = $pdo->query('SELECT * FROM hub_login_requests')->fetchAll();
+    expect_same(1, count($rows));
+    expect_same(gmdate('Y-m-d H:i:s', 1600), $rows[0]['expires_at']);
+    expect_same(1, (int)$rows[0]['join_guild']);
+    $none = hub_login_start($pdo, ['client_id' => ''] + $discord_cfg, ['port' => '51234', 'hub_state' => $hub_state], 1000);
+    expect_same(['status' => 503, 'error' => 'Die Discord-Anmeldung ist auf diesem Server nicht eingerichtet.'], $none);
+});
+
+test_case('Hub-Login: Callback mit Abbruch', static function () use ($discord_cfg): void {
+    $pdo = hub_test_db();
+    $state = hub_test_request($pdo, $discord_cfg, 1000);
+    $result = hub_login_callback($pdo, $discord_cfg, ['error' => 'access_denied', 'state' => $state], 1010);
+    expect_same(['redirect' => 'http://127.0.0.1:51234/callback?hub_state=' . str_repeat('ab', 16) . '&error=denied'], $result);
+    expect_same(0, (int)$pdo->query('SELECT COUNT(*) FROM hub_login_requests')->fetchColumn());
+    $other = hub_test_request($pdo, $discord_cfg, 1000);
+    expect_same(['redirect' => 'http://127.0.0.1:51234/callback?hub_state=' . str_repeat('ab', 16) . '&error=failed'], hub_login_callback($pdo, $discord_cfg, ['error' => 'invalid_scope', 'state' => $other], 1010));
+    $expired = 'Diese Anmeldung ist abgelaufen. Bitte im Hub neu starten.';
+    expect_same(['status' => 400, 'error' => $expired], hub_login_callback($pdo, $discord_cfg, ['error' => 'access_denied', 'state' => $state], 1010));
+    expect_same(['status' => 400, 'error' => $expired], hub_login_callback($pdo, $discord_cfg, ['code' => 'x', 'state' => 'unbekannt'], 1010));
+    $late = hub_test_request($pdo, $discord_cfg, 1000);
+    expect_same(['status' => 400, 'error' => $expired], hub_login_callback($pdo, $discord_cfg, ['code' => 'x', 'state' => $late], 1601));
+});
+
+test_case('Hub-Login: Callback mit Beitritt', static function () use ($discord_cfg, $discord_fake): void {
+    $pdo = hub_test_db();
+    $state = hub_test_request($pdo, $discord_cfg, 1000, '1');
+    $calls = [];
+    $http = $discord_fake([
+        hub_test_reply(200, ['access_token' => 'AT']),
+        hub_test_reply(200, ['id' => '42', 'username' => 'u', 'global_name' => 'Anna']),
+        hub_test_reply(201),
+        hub_test_reply(204),
+        hub_test_reply(200, ['roles' => ['777']]),
+    ], $calls);
+    $result = hub_login_callback($pdo, $discord_cfg, ['code' => 'DC', 'state' => $state], 1010, $http);
+    expect_same('PUT', $calls[2][0], 'Beitritt');
+    expect_same('PUT', $calls[3][0], 'Hub-Rolle auch nach dem Beitritt');
+    expect_same('GET', $calls[4][0], 'Rollen');
+    expect_true((bool)preg_match('#^http://127\.0\.0\.1:51234/callback\?hub_state=' . str_repeat('ab', 16) . '&code=([0-9a-f]{64})$#', $result['redirect'], $m), $result['redirect'] ?? '');
+    $user = $pdo->query('SELECT * FROM discord_users')->fetch();
+    expect_same('Anna', $user['name']);
+    expect_same(['777'], json_decode($user['roles'], true));
+    expect_same(gmdate('Y-m-d H:i:s', 1010), $user['roles_checked_at']);
+    $row = $pdo->query('SELECT * FROM hub_login_requests')->fetch();
+    expect_same(hash('sha256', $m[1]), $row['code_hash']);
+    expect_same('42', $row['discord_id']);
+    expect_same(gmdate('Y-m-d H:i:s', 1130), $row['expires_at']);
+    expect_true(!str_contains(json_encode($pdo->query('SELECT * FROM hub_login_requests')->fetchAll()), $m[1]), 'Kein Klartext-Code');
+    $again = hub_login_callback($pdo, $discord_cfg, ['code' => 'DC', 'state' => $state], 1011, $http);
+    expect_same(400, $again['status'], 'state nur einmal');
+});
+
+test_case('Hub-Login: schon Mitglied, Beitritt bekommt die Hub-Rolle trotzdem', static function () use ($discord_cfg, $discord_fake): void {
+    $pdo = hub_test_db();
+    $state = hub_test_request($pdo, $discord_cfg, 1000, '1');
+    $calls = [];
+    $http = $discord_fake([
+        hub_test_reply(200, ['access_token' => 'AT']),
+        hub_test_reply(200, ['id' => '42', 'username' => 'u']),
+        hub_test_reply(204),
+        hub_test_reply(204),
+        hub_test_reply(200, ['roles' => ['333']]),
+    ], $calls);
+    hub_login_callback($pdo, $discord_cfg, ['code' => 'DC', 'state' => $state], 1010, $http);
+    expect_same('PUT', $calls[3][0]);
+    expect_true(str_ends_with($calls[3][1], '/members/42/roles/333'));
+});
+
+test_case('Hub-Login: ohne Beitritt, nicht auf dem Server', static function () use ($discord_cfg, $discord_fake): void {
+    $pdo = hub_test_db();
+    $state = hub_test_request($pdo, $discord_cfg, 1000);
+    $calls = [];
+    $http = $discord_fake([
+        hub_test_reply(200, ['access_token' => 'AT']),
+        hub_test_reply(200, ['id' => '42', 'username' => 'u']),
+        hub_test_reply(404, ['code' => 10007]),
+        hub_test_reply(404, ['code' => 10007]),
+    ], $calls);
+    $result = hub_login_callback($pdo, $discord_cfg, ['code' => 'DC', 'state' => $state], 1010, $http);
+    expect_true(isset($result['redirect']) && str_contains($result['redirect'], '&code='));
+    expect_same('PUT', $calls[2][0]);
+    expect_true(str_ends_with($calls[2][1], '/roles/333'));
+    expect_same([], json_decode($pdo->query('SELECT roles FROM discord_users')->fetchColumn(), true));
+});
+
+test_case('Hub-Login: Discord-Fehler beim Token-Tausch', static function () use ($discord_cfg, $discord_fake): void {
+    $pdo = hub_test_db();
+    $state = hub_test_request($pdo, $discord_cfg, 1000);
+    $http = $discord_fake([hub_test_reply(400)]);
+    $result = hub_login_callback($pdo, $discord_cfg, ['code' => 'DC', 'state' => $state], 1010, $http);
+    expect_same(['redirect' => 'http://127.0.0.1:51234/callback?hub_state=' . str_repeat('ab', 16) . '&error=failed'], $result);
+    expect_same(0, (int)$pdo->query('SELECT COUNT(*) FROM hub_login_requests')->fetchColumn());
+});
+
+// Gibt einen Code zurück, der zu discord_id $id gehört.
+function hub_test_code(PDO $pdo, array $cfg, callable $fake, int $now, string $id = '42'): string {
+    $state = hub_test_request($pdo, $cfg, $now);
+    $http = $fake([hub_test_reply(200, ['access_token' => 'AT']), hub_test_reply(200, ['id' => $id, 'username' => 'u', 'global_name' => 'Anna']),
+        hub_test_reply(204), hub_test_reply(200, ['roles' => []])]);
+    $result = hub_login_callback($pdo, $cfg, ['code' => 'DC', 'state' => $state], $now, $http);
+    preg_match('/code=([0-9a-f]{64})/', $result['redirect'], $m);
+    return $m[1];
+}
+
+test_case('Hub-Login: Code nur einmal und nur 2 Minuten', static function () use ($discord_cfg, $discord_fake): void {
+    $pdo = hub_test_db();
+    $code = hub_test_code($pdo, $discord_cfg, $discord_fake, 1000);
+    $login = hub_login_redeem($pdo, $code, 1050);
+    expect_same('Anna', $login['name']);
+    expect_true((bool)preg_match('/^[0-9a-f]{64}$/', $login['token']));
+    expect_same(null, hub_login_redeem($pdo, $code, 1051), 'zweites Mal');
+    expect_same(hash('sha256', $login['token']), $pdo->query('SELECT token_hash FROM hub_logins')->fetchColumn());
+    expect_same(gmdate('Y-m-d H:i:s', 1050 + HUB_LOGIN_TOKEN_SECONDS), $pdo->query('SELECT expires_at FROM hub_logins')->fetchColumn());
+    expect_same(['discord_id' => '42', 'name' => 'Anna'], hub_login_user($pdo, $login['token'], 2000));
+    expect_same(gmdate('Y-m-d H:i:s', 2000), $pdo->query('SELECT last_used_at FROM hub_logins')->fetchColumn());
+    expect_same(null, hub_login_user($pdo, $login['token'], 1050 + HUB_LOGIN_TOKEN_SECONDS + 1));
+    expect_same(null, hub_login_user($pdo, 'unbekannt', 2000));
+    $late = hub_test_code($pdo, $discord_cfg, $discord_fake, 3000);
+    expect_same(null, hub_login_redeem($pdo, $late, 3000 + 121));
+});
+
+test_case('Hub-Login: Abmelden nimmt die Rolle erst mit dem letzten Token', static function () use ($discord_cfg, $discord_fake): void {
+    $pdo = hub_test_db();
+    $first = hub_login_redeem($pdo, hub_test_code($pdo, $discord_cfg, $discord_fake, 1000), 1001);
+    $second = hub_login_redeem($pdo, hub_test_code($pdo, $discord_cfg, $discord_fake, 1002), 1003);
+    $calls = [];
+    $http = $discord_fake([hub_test_reply(204), hub_test_reply(204)], $calls);
+    hub_login_logout($pdo, $discord_cfg, $first['token'], $http);
+    expect_same([], $calls, 'Zweites Token ist noch da');
+    hub_login_logout($pdo, $discord_cfg, $second['token'], $http);
+    expect_same(1, count($calls));
+    expect_same('DELETE', $calls[0][0]);
+    expect_true(str_ends_with($calls[0][1], '/members/42/roles/333'));
+    hub_login_logout($pdo, $discord_cfg, 'unbekannt', $http);
+    expect_same(1, count($calls), 'Unbekanntes Token ruft Discord nicht an');
+    expect_same(0, (int)$pdo->query('SELECT COUNT(*) FROM hub_logins')->fetchColumn());
+});
+
+test_case('Hub-Login: cleanup', static function () use ($discord_cfg, $discord_fake): void {
+    $pdo = hub_test_db();
+    $at = static fn(int $t): string => gmdate('Y-m-d H:i:s', $t);
+    $pdo->exec("INSERT INTO hub_login_requests (state, port, hub_state, join_guild, expires_at) VALUES ('alt', 1, 'x', 0, '" . $at(900) . "'), ('neu', 1, 'x', 0, '" . $at(1100) . "')");
+    $pdo->exec("INSERT INTO hub_login_requests (state, port, hub_state, join_guild, discord_id, expires_at) VALUES ('wartet', 1, 'x', 0, '3', '" . $at(1100) . "')");
+    $pdo->exec("INSERT INTO hub_logins VALUES ('t1', '1', '" . $at(0) . "', '" . $at(900) . "', NULL), ('t2', '2', '" . $at(0) . "', '" . $at(1100) . "', NULL)");
+    foreach (['1', '2', '3', '4'] as $id) $pdo->exec("INSERT INTO discord_users VALUES ('$id', 'n$id', '[]', NULL)");
+    $removed = delete_expired_hub_logins($pdo, 1000);
+    expect_same(['neu', 'wartet'], $pdo->query('SELECT state FROM hub_login_requests ORDER BY state')->fetchAll(PDO::FETCH_COLUMN));
+    expect_same(['t2'], $pdo->query('SELECT token_hash FROM hub_logins')->fetchAll(PDO::FETCH_COLUMN));
+    expect_same(['2', '3'], $pdo->query('SELECT discord_id FROM discord_users ORDER BY discord_id')->fetchAll(PDO::FETCH_COLUMN), '3 wartet noch auf den Code');
+    expect_same(['requests' => 1, 'logins' => 1, 'users' => 2], $removed);
+});
+
+test_case('Hub-Login: Rollen-Zwischenstand', static function () use ($discord_cfg, $discord_fake): void {
+    $pdo = hub_test_db();
+    $now = 100000;
+    $set = static function (int $age) use ($pdo, $now): void {
+        $pdo->exec('DELETE FROM discord_users');
+        $pdo->prepare("INSERT INTO discord_users VALUES ('42', 'Anna', '[\"111\"]', ?)")->execute([gmdate('Y-m-d H:i:s', $now - $age)]);
+    };
+    $set(300);
+    $calls = [];
+    expect_same(['111'], hub_login_roles($pdo, $discord_cfg, '42', $now, $discord_fake([], $calls)));
+    expect_same(0, count($calls), '5 Minuten alt, keine Abfrage');
+    $set(660);
+    expect_same(['777'], hub_login_roles($pdo, $discord_cfg, '42', $now, $discord_fake([hub_test_reply(200, ['roles' => ['777']])])));
+    $row = $pdo->query('SELECT * FROM discord_users')->fetch();
+    expect_same(['777'], json_decode($row['roles'], true));
+    expect_same(gmdate('Y-m-d H:i:s', $now), $row['roles_checked_at']);
+    $set(7200);
+    expect_same(['111'], hub_login_roles($pdo, $discord_cfg, '42', $now, $discord_fake([hub_test_reply(500)])), '2 Stunden, alter Stand');
+    $set(90000);
+    expect_same([], hub_login_roles($pdo, $discord_cfg, '42', $now, $discord_fake([hub_test_reply(500)])), '25 Stunden, leer');
+    $set(660);
+    expect_same([], hub_login_roles($pdo, $discord_cfg, '42', $now, $discord_fake([hub_test_reply(404)])), 'Nicht mehr auf dem Server');
+});
+
+test_case('Mod-Download: Login im Katalog', static function () use ($discord_cfg, $discord_fake): void {
+    $pdo = hub_test_db();
+    $none = ['name' => null, 'roles' => [], 'sent' => false];
+    expect_same($none, mod_login_lookup($pdo, $discord_cfg, null, 1000));
+    expect_same(['name' => null, 'roles' => [], 'sent' => true], mod_login_lookup($pdo, $discord_cfg, str_repeat('a', 64), 1000), 'unbekanntes Token');
+    expect_same(['name' => null, 'roles' => [], 'sent' => true], mod_login_lookup($pdo, $discord_cfg, 'kein-hex', 1000));
+    $token = str_repeat('b', 64);
+    $pdo->exec("INSERT INTO hub_logins VALUES ('" . hash('sha256', $token) . "', '42', '" . gmdate('Y-m-d H:i:s', 0) . "', '" . gmdate('Y-m-d H:i:s', 5000) . "', NULL)");
+    $pdo->exec("INSERT INTO discord_users VALUES ('42', 'Anna', '[\"777\"]', '" . gmdate('Y-m-d H:i:s', 900) . "')");
+    expect_same(['name' => 'Anna', 'roles' => ['777'], 'sent' => true], mod_login_lookup($pdo, $discord_cfg, $token, 1000));
 });
 
 foreach ($tests as $name => $test) {

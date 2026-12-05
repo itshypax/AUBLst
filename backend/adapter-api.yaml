@@ -184,6 +184,55 @@ paths:
       responses:
         "200": { description: Gespeichert }
         "401": { $ref: "#/components/responses/Error" }
+  /v1/hub/login:
+    post:
+      summary: Einmal-Code der Discord-Anmeldung gegen ein Token tauschen
+      description: |
+        Den Code bekommt der Hub über backend/discord.php/callback auf seine Loopback-Adresse.
+        Er gilt 2 Minuten und einmal. Das Token gilt 90 Tage.
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, pattern: "^[0-9a-f]{64}$" }
+      responses:
+        "200":
+          description: Angemeldet
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  name: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /v1/hub/logout:
+    post:
+      summary: Abmelden
+      description: Antwortet auch bei unbekanntem Token mit 200. Das Token ist danach ungültig.
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        "200":
+          description: Abgemeldet
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
   /v1/mods/catalog:
     post:
       summary: Mods und Kanäle für den Hub
@@ -198,6 +247,7 @@ paths:
               type: object
               properties:
                 codes: { type: array, maxItems: 20, items: { type: string } }
+                login: { type: string, pattern: "^[0-9a-f]{64}$", description: Hub-Login-Token, schaltet Kanäle mit Discord-Rolle frei }
       responses:
         "200":
           description: Katalog
@@ -236,6 +286,10 @@ paths:
                     type: array
                     description: Mitgeschickte Codes, die zu keinem Kanal passen
                     items: { type: string }
+                  login_name:
+                    type: string
+                    nullable: true
+                    description: Nur wenn login mitkam. Discord-Name oder null, wenn das Token ungültig ist.
   /v1/mods/{mod_id}/versions/{version}/manifest:
     post:
       summary: Zielmanifest einer veröffentlichten Version
@@ -253,6 +307,7 @@ paths:
               type: object
               properties:
                 codes: { type: array, maxItems: 20, items: { type: string } }
+                login: { type: string, pattern: "^[0-9a-f]{64}$", description: Hub-Login-Token }
       responses:
         "200":
           description: Manifest

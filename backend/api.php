@@ -22,6 +22,7 @@ require_once __DIR__ . '/src/actions/system.php';
 require_once __DIR__ . '/src/actions/session_log.php';
 require_once __DIR__ . '/src/actions/admin.php';
 require_once __DIR__ . '/src/actions/mod_downloads.php';
+require_once __DIR__ . '/src/actions/hub_login.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     if (!current_cors_request_allowed()) {
@@ -92,6 +93,8 @@ const ACTIONS = [
     'admin_mod_version_status' => 'action_admin_mod_version_status',
     'admin_mod_version_delete' => 'action_admin_mod_version_delete',
     'admin_mod_version_announce' => 'action_admin_mod_version_announce',
+    'hub_login'              => 'action_hub_login',
+    'hub_logout'             => 'action_hub_logout',
     'logs'                   => 'action_logs',
     'log_acknowledge'        => 'action_log_acknowledge',
     'log_viewed'             => 'action_log_viewed',

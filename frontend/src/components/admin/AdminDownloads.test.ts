@@ -25,6 +25,7 @@ const releases: AdminModReleases = {
       name: 'Test',
       public: false,
       has_code: false,
+      discord_role_id: null,
       versions: [
         {
           id: 5,
@@ -79,6 +80,27 @@ describe('Downloads in der Zentrale', () => {
     expect(status.textContent).toContain('ABCD-EFGH-JKLM');
     const call = fetchMock.mock.calls.find((c) => actionOf(c) === 'admin_mod_channel_update');
     expect(JSON.parse(call![1].body)).toEqual({ operator_key: 'geheim', channel_id: 2, new_code: true });
+  });
+
+  it('speichert eine Discord-Rolle am privaten Kanal', async () => {
+    render(AdminDownloads, { key: 'geheim' });
+    await screen.findByText('0.2.0');
+
+    await fireEvent.input(screen.getByLabelText('Discord-Rolle (ID)'), { target: { value: '123456789012345678' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    await vi.waitFor(() => expect(fetchMock.mock.calls.map(actionOf)).toContain('admin_mod_channel_update'));
+    const call = fetchMock.mock.calls.find((c) => actionOf(c) === 'admin_mod_channel_update');
+    expect(JSON.parse(call![1].body)).toEqual({ operator_key: 'geheim', channel_id: 2, discord_role_id: '123456789012345678' });
+  });
+
+  it('zeigt die Tester-Rolle gekürzt am Kanal', async () => {
+    const withRole = structuredClone(releases);
+    withRole.channels[0].discord_role_id = '123456789012345678';
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, withRole)));
+    render(AdminDownloads, { key: 'geheim' });
+
+    await screen.findByText(/Tester-Rolle: 1234…5678/);
   });
 
   it('löscht eine Version erst nach Rückfrage', async () => {

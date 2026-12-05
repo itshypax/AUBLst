@@ -347,6 +347,7 @@ CREATE TABLE IF NOT EXISTS mod_channels (
   name VARCHAR(40) NOT NULL,
   is_public TINYINT(1) NOT NULL DEFAULT 0,
   code_hash CHAR(64) NULL,
+  discord_role_id VARCHAR(20) NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uniq_mod_channel (mod_id, name),
   UNIQUE KEY uniq_mod_channel_code (code_hash)
@@ -388,4 +389,31 @@ CREATE TABLE IF NOT EXISTS mod_uploads (
   received TEXT NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS hub_login_requests (
+  state CHAR(64) PRIMARY KEY,
+  port INT NOT NULL,
+  hub_state CHAR(32) NOT NULL,
+  join_guild TINYINT(1) NOT NULL DEFAULT 0,
+  code_hash CHAR(64) NULL,
+  discord_id VARCHAR(20) NULL,
+  expires_at DATETIME NOT NULL,
+  UNIQUE KEY uniq_hub_login_code (code_hash)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS hub_logins (
+  token_hash CHAR(64) PRIMARY KEY,
+  discord_id VARCHAR(20) NOT NULL,
+  created_at DATETIME NOT NULL,
+  expires_at DATETIME NOT NULL,
+  last_used_at DATETIME NULL,
+  INDEX idx_hub_login_user (discord_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS discord_users (
+  discord_id VARCHAR(20) PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  roles TEXT NOT NULL,
+  roles_checked_at DATETIME NULL
 ) ENGINE=InnoDB;

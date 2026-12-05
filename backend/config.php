@@ -36,6 +36,13 @@ if (!defined('DL_BASE_URL')) define('DL_BASE_URL', rtrim((string)(getenv('DL_BAS
 if (!defined('DL_SIGNING_KEY')) define('DL_SIGNING_KEY', (string)(getenv('DL_SIGNING_KEY') ?: ''));
 // Discord-Webhook des News-Kanals für neue stabile Mod-Versionen. Leer: keine Meldung.
 if (!defined('DISCORD_RELEASE_WEBHOOK')) define('DISCORD_RELEASE_WEBHOOK', trim((string)(getenv('DISCORD_RELEASE_WEBHOOK') ?: '')));
+// Discord-Anmeldung im Hub. Leer: Anmeldung aus.
+if (!defined('DISCORD_CLIENT_ID')) define('DISCORD_CLIENT_ID', trim((string)(getenv('DISCORD_CLIENT_ID') ?: '')));
+if (!defined('DISCORD_CLIENT_SECRET')) define('DISCORD_CLIENT_SECRET', trim((string)(getenv('DISCORD_CLIENT_SECRET') ?: '')));
+if (!defined('DISCORD_BOT_TOKEN')) define('DISCORD_BOT_TOKEN', trim((string)(getenv('DISCORD_BOT_TOKEN') ?: '')));
+if (!defined('DISCORD_GUILD_ID')) define('DISCORD_GUILD_ID', trim((string)(getenv('DISCORD_GUILD_ID') ?: '')));
+if (!defined('DISCORD_HUB_ROLE_ID')) define('DISCORD_HUB_ROLE_ID', trim((string)(getenv('DISCORD_HUB_ROLE_ID') ?: '')));
+if (!defined('DISCORD_REDIRECT_URI')) define('DISCORD_REDIRECT_URI', trim((string)(getenv('DISCORD_REDIRECT_URI') ?: '')));
 if (!defined('ENABLE_REALTIME_STREAM')) define('ENABLE_REALTIME_STREAM', env_flag('ENABLE_REALTIME_STREAM', true));
 if (!defined('STATE_CACHE_SECONDS')) define('STATE_CACHE_SECONDS', max(0, (int)(getenv('STATE_CACHE_SECONDS') ?: 5)));
 if (!defined('SESSION_TTL_SECONDS')) define('SESSION_TTL_SECONDS', max(900, (int)(getenv('SESSION_TTL_SECONDS') ?: 3600)));

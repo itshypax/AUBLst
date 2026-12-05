@@ -8,6 +8,7 @@
     newChannelCode,
     resendModAnnouncement,
     setChannelPublic,
+    setChannelRole,
     setModVersionStatus,
     type AdminModChannel,
     type AdminModReleases,
@@ -21,6 +22,7 @@
   let error = $state('');
   let busy = $state(false);
   let code = $state<{ channel: string; value: string } | null>(null);
+  let roleDrafts = $state<Record<number, string>>({});
 
   $effect(() => {
     void load(key);
@@ -69,6 +71,17 @@
     });
   }
 
+  function saveRole(channel: AdminModChannel): Promise<void> {
+    return run(async () => {
+      await setChannelRole(key, channel.id, (roleDrafts[channel.id] ?? channel.discord_role_id ?? '').trim());
+      delete roleDrafts[channel.id];
+    });
+  }
+
+  function shortRole(id: string): string {
+    return `${id.slice(0, 4)}…${id.slice(-4)}`;
+  }
+
   function toggleVersion(version: AdminModVersion): Promise<void> {
     return run(() => setModVersionStatus(key, version.id, version.status === 'published' ? 'withdrawn' : 'published'));
   }
@@ -114,7 +127,7 @@
         <h2>{channel.mod_id}, Kanal {channel.name}</h2>
         <span class="badge" class:public={channel.public}>{channel.public ? 'Öffentlich' : 'Privat'}</span>
         {#if !channel.public}
-          <span class="hint">{channel.has_code ? 'mit Zugangscode' : 'noch ohne Zugangscode'}</span>
+          <span class="hint">{channel.has_code ? 'mit Zugangscode' : 'noch ohne Zugangscode'}{#if channel.discord_role_id}, Tester-Rolle: {shortRole(channel.discord_role_id)}{/if}</span>
         {/if}
         <span class="actions">
           <button class="ghost" disabled={busy} onclick={() => makeCode(channel)}>
@@ -125,6 +138,20 @@
           </button>
         </span>
       </header>
+      {#if !channel.public}
+        <div class="role">
+          <label for="role-{channel.id}">Discord-Rolle (ID)</label>
+          <input
+            id="role-{channel.id}"
+            aria-label="Discord-Rolle (ID)"
+            inputmode="numeric"
+            value={roleDrafts[channel.id] ?? channel.discord_role_id ?? ''}
+            oninput={(event) => (roleDrafts[channel.id] = event.currentTarget.value)}
+          />
+          <button class="ghost" disabled={busy} onclick={() => saveRole(channel)}>Speichern</button>
+          <span class="hint">Leer lassen und speichern entfernt die Rolle.</span>
+        </div>
+      {/if}
       <table>
         <thead>
           <tr>
@@ -206,6 +233,17 @@
   }
   .badge.public {
     color: var(--text);
+  }
+  .role {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+  .role input {
+    width: 200px;
   }
   header .actions {
     margin-left: auto;

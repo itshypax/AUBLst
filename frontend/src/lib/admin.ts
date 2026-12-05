@@ -281,6 +281,8 @@ export interface AdminModChannel {
   name: string;
   public: boolean;
   has_code: boolean;
+  /** Discord-Rolle, die den privaten Kanal öffnet. */
+  discord_role_id: string | null;
   versions: AdminModVersion[];
 }
 
@@ -321,4 +323,9 @@ export async function resendModAnnouncement(key: string, versionId: number): Pro
 
 export async function deleteModVersion(key: string, versionId: number): Promise<void> {
   await operatorPost('admin_mod_version_delete', key, { version_id: versionId });
+}
+
+// Leer entfernt die Rolle, sonst prüft der Server die ID.
+export async function setChannelRole(key: string, channelId: number, roleId: string): Promise<void> {
+  await operatorPost('admin_mod_channel_update', key, { channel_id: channelId, discord_role_id: roleId });
 }

@@ -365,6 +365,13 @@ function migration_definitions(): array {
                 $pdo->exec('ALTER TABLE vehicles ADD COLUMN lanes CHAR(2) NULL AFTER modes');
             }
         },
+        // Hub-Anmeldung über Discord, siehe discord.php.
+        '2026120601_hub_discord_login' => static function (PDO $pdo): void {
+            foreach (hub_discord_tables() as $sql) $pdo->exec($sql);
+            if (!database_column_exists($pdo, 'mod_channels', 'discord_role_id')) {
+                $pdo->exec('ALTER TABLE mod_channels ADD COLUMN discord_role_id VARCHAR(20) NULL AFTER code_hash');
+            }
+        },
     ];
 }
 
@@ -414,6 +421,36 @@ function mod_download_tables(): array {
             received TEXT NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB",
+    ];
+}
+
+// Steht auch so in schema.sql.
+function hub_discord_tables(): array {
+    return [
+        "CREATE TABLE IF NOT EXISTS hub_login_requests (
+            state CHAR(64) PRIMARY KEY,
+            port INT NOT NULL,
+            hub_state CHAR(32) NOT NULL,
+            join_guild TINYINT(1) NOT NULL DEFAULT 0,
+            code_hash CHAR(64) NULL,
+            discord_id VARCHAR(20) NULL,
+            expires_at DATETIME NOT NULL,
+            UNIQUE KEY uniq_hub_login_code (code_hash)
+        ) ENGINE=InnoDB",
+        "CREATE TABLE IF NOT EXISTS hub_logins (
+            token_hash CHAR(64) PRIMARY KEY,
+            discord_id VARCHAR(20) NOT NULL,
+            created_at DATETIME NOT NULL,
+            expires_at DATETIME NOT NULL,
+            last_used_at DATETIME NULL,
+            INDEX idx_hub_login_user (discord_id)
+        ) ENGINE=InnoDB",
+        "CREATE TABLE IF NOT EXISTS discord_users (
+            discord_id VARCHAR(20) PRIMARY KEY,
+            name VARCHAR(100) NOT NULL,
+            roles TEXT NOT NULL,
+            roles_checked_at DATETIME NULL
         ) ENGINE=InnoDB",
     ];
 }
