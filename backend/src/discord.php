@@ -22,15 +22,15 @@ function discord_login_ready(array $cfg): bool {
     return true;
 }
 
-function discord_request(string $method, string $url, array $headers, ?string $body): array {
+function discord_request(string $method, string $url, array $headers, ?string $body, int $connect_seconds = 5, int $timeout_seconds = 15): array {
     if (!function_exists('curl_init')) return ['status' => 0, 'body' => null, 'error' => 'PHP hat kein curl.'];
     $curl = curl_init($url);
     curl_setopt_array($curl, [
         CURLOPT_CUSTOMREQUEST => $method,
         CURLOPT_HTTPHEADER => $headers,
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => 5,
-        CURLOPT_TIMEOUT => 15,
+        CURLOPT_CONNECTTIMEOUT => $connect_seconds,
+        CURLOPT_TIMEOUT => $timeout_seconds,
     ]);
     if ($body !== null) curl_setopt($curl, CURLOPT_POSTFIELDS, $body);
     $raw = curl_exec($curl);
@@ -61,7 +61,6 @@ function discord_authorize_url(array $cfg, string $state, bool $join): string {
         'scope' => $join ? 'identify guilds.join' : 'identify',
         'redirect_uri' => $cfg['redirect_uri'],
         'state' => $state,
-        'prompt' => 'consent',
     ]);
 }
 

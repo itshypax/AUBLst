@@ -1130,6 +1130,7 @@ test_case('Discord: Scopes je nach Beitritt', static function () use ($discord_c
     expect_true(str_contains(discord_authorize_url($cfg, str_repeat('a', 64), true), 'scope=identify+guilds.join'));
     expect_true(str_contains($plain, 'redirect_uri=' . rawurlencode($cfg['redirect_uri'])));
     expect_true(!str_contains($plain, 'GEHEIM'));
+    expect_true(!str_contains($plain, 'prompt='));
 });
 
 test_case('Discord: Rollen per Bot', static function () use ($discord_cfg, $discord_fake): void {
@@ -1234,6 +1235,8 @@ test_case('Hub-Login: Callback mit Abbruch', static function () use ($discord_cf
     $result = hub_login_callback($pdo, $discord_cfg, ['error' => 'access_denied', 'state' => $state], 1010);
     expect_same(['redirect' => 'http://127.0.0.1:51234/callback?hub_state=' . str_repeat('ab', 16) . '&error=denied'], $result);
     expect_same(0, (int)$pdo->query('SELECT COUNT(*) FROM hub_login_requests')->fetchColumn());
+    $other = hub_test_request($pdo, $discord_cfg, 1000);
+    expect_same(['redirect' => 'http://127.0.0.1:51234/callback?hub_state=' . str_repeat('ab', 16) . '&error=failed'], hub_login_callback($pdo, $discord_cfg, ['error' => 'invalid_scope', 'state' => $other], 1010));
     $expired = 'Diese Anmeldung ist abgelaufen. Bitte im Hub neu starten.';
     expect_same(['status' => 400, 'error' => $expired], hub_login_callback($pdo, $discord_cfg, ['error' => 'access_denied', 'state' => $state], 1010));
     expect_same(['status' => 400, 'error' => $expired], hub_login_callback($pdo, $discord_cfg, ['code' => 'x', 'state' => 'unbekannt'], 1010));

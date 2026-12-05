@@ -46,7 +46,9 @@ function hub_login_callback(PDO $pdo, array $cfg, array $query, int $now, callab
     // Ab hier ist der state verbraucht, auch bei Fehlern.
     $pdo->prepare('DELETE FROM hub_login_requests WHERE state = ?')->execute([$state]);
     $code = $query['code'] ?? null;
-    if (isset($query['error']) || !is_string($code) || $code === '') return hub_login_loopback($request, 'error=denied');
+    if (isset($query['error']) || !is_string($code) || $code === '') {
+        return hub_login_loopback($request, ($query['error'] ?? null) === 'access_denied' ? 'error=denied' : 'error=failed');
+    }
 
     $access = discord_exchange_code($cfg, $code, $http);
     $user = $access !== null ? discord_current_user($access, $http) : null;
@@ -118,6 +120,8 @@ function hub_login_roles(PDO $pdo, array $cfg, string $discord_id, int $now, cal
     $stored = is_array($stored) ? $stored : [];
     $checked = $row['roles_checked_at'];
     if ($checked !== null && (string)$checked > hub_login_time($now - 600)) return $stored;
+    // Kurze Fristen, damit ein hängendes Discord nicht die Katalog-Anfrage des Hubs mitreißt.
+    if ($http === 'discord_request') $http = static fn(string $m, string $u, array $h, ?string $b): array => discord_request($m, $u, $h, $b, 3, 5);
     $fresh = discord_member_roles($cfg, $discord_id, $http);
     if ($fresh !== null) {
         $pdo->prepare('UPDATE discord_users SET roles = ?, roles_checked_at = ? WHERE discord_id = ?')
