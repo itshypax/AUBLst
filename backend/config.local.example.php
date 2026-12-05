@@ -18,5 +18,17 @@ define('DL_BASE_URL', 'https://dl.aublst.de');
 define('DL_SIGNING_KEY', '');
 // Discord-Webhook, der neue Versionen im Kanal Stabil mit Changelog meldet. Leer: aus.
 define('DISCORD_RELEASE_WEBHOOK', '');
+// Client-ID der Discord-Anwendung.
+define('DISCORD_CLIENT_ID', '');
+// Client-Secret der Discord-Anwendung.
+define('DISCORD_CLIENT_SECRET', '');
+// Bot-Token der Anwendung, nötig für Beitritt und Rollen.
+define('DISCORD_BOT_TOKEN', '');
+// ID des Discord-Servers.
+define('DISCORD_GUILD_ID', '');
+// Rolle, die Hub-Nutzer bekommen. Leer: keine Hub-Rolle.
+define('DISCORD_HUB_ROLE_ID', '');
+// Rückleitung der Anmeldung, z. B. https://game.aublst.de/backend/discord.php/callback.
+define('DISCORD_REDIRECT_URI', '');
 // Zeitzone für alle Zeitstempel (PHP und Datenbankverbindung).
 define('APP_TIMEZONE', 'Europe/Berlin');

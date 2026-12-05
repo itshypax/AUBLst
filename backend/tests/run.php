@@ -15,6 +15,7 @@ require_once __DIR__ . '/../src/actions/system.php';
 require_once __DIR__ . '/../src/actions/session_log.php';
 require_once __DIR__ . '/../src/actions/admin.php';
 require_once __DIR__ . '/../src/monitor_redirect.php';
+require_once __DIR__ . '/../src/discord.php';
 
 $tests = [];
 
@@ -1098,6 +1099,73 @@ test_case('Alarmierung erbt den Spieler des Einsatzes', static function (): void
     expect_same(['player_id' => 3, 'adopt' => true], assign_player_choice(3, null));
     expect_same(['player_id' => null, 'adopt' => false], assign_player_choice(null, null));
     expect_same(['player_id' => null, 'adopt' => false], assign_player_choice(0, 0));
+});
+
+$discord_cfg = ['client_id' => '111', 'client_secret' => 'GEHEIM', 'bot_token' => 'BOTGEHEIM', 'guild_id' => '222',
+    'hub_role_id' => '333', 'redirect_uri' => 'https://x.test/backend/discord.php/callback'];
+$discord_fake = static fn(array $replies, ?array &$calls = null) => function (string $m, string $u, array $h, ?string $b) use (&$replies, &$calls) {
+    $calls[] = [$m, $u, $h, $b];
+    return array_shift($replies);
+};
+
+test_case('Discord: Scopes je nach Beitritt', static function () use ($discord_cfg): void {
+    $cfg = $discord_cfg;
+    $plain = discord_authorize_url($cfg, str_repeat('a', 64), false);
+    expect_true(str_contains($plain, 'scope=identify&') || str_ends_with($plain, 'scope=identify'));
+    expect_true(!str_contains($plain, 'guilds.join'));
+    expect_true(str_contains(discord_authorize_url($cfg, str_repeat('a', 64), true), 'scope=identify+guilds.join'));
+    expect_true(str_contains($plain, 'redirect_uri=' . rawurlencode($cfg['redirect_uri'])));
+    expect_true(!str_contains($plain, 'GEHEIM'));
+});
+
+test_case('Discord: Rollen per Bot', static function () use ($discord_cfg, $discord_fake): void {
+    $cfg = $discord_cfg;
+    $fake = $discord_fake;
+    expect_same(['9', '8'], discord_member_roles($cfg, '5', $fake([['status' => 200, 'body' => ['roles' => ['9', '8']], 'error' => null]])));
+    expect_same([], discord_member_roles($cfg, '5', $fake([['status' => 404, 'body' => ['code' => 10007], 'error' => null]])), 'Kein Mitglied');
+    expect_same(null, discord_member_roles($cfg, '5', $fake([['status' => 0, 'body' => null, 'error' => 'timeout']])));
+});
+
+test_case('Discord: Beitritt nimmt die Hub-Rolle mit, Fehler ohne Geheimnis', static function () use ($discord_cfg): void {
+    $cfg = $discord_cfg;
+    $calls = [];
+    $http = function (string $m, string $u, array $h, ?string $b) use (&$calls) { $calls[] = [$m, $u, $h, $b]; return ['status' => 500, 'body' => ['message' => 'x'], 'error' => null]; };
+    $error = discord_join_guild($cfg, '5', 'USERTOKEN', $http);
+    expect_same('PUT', $calls[0][0]);
+    expect_same(['access_token' => 'USERTOKEN', 'roles' => ['333']], json_decode($calls[0][3], true));
+    expect_true(in_array('Authorization: Bot BOTGEHEIM', $calls[0][2], true));
+    expect_true($error !== null && !str_contains($error, 'BOTGEHEIM') && !str_contains($error, 'USERTOKEN'));
+});
+
+test_case('Discord: Ohne Hub-Rolle kein roles, Rolle setzen toleriert 404', static function () use ($discord_cfg): void {
+    $cfg = $discord_cfg;
+    $calls = [];
+    $http = function (string $m, string $u, array $h, ?string $b) use (&$calls) { $calls[] = [$m, $u, $h, $b]; return ['status' => 204, 'body' => null, 'error' => null]; };
+    $none = ['hub_role_id' => ''] + $cfg;
+    expect_same(null, discord_join_guild($none, '5', 'T', $http));
+    expect_same(['access_token' => 'T'], json_decode($calls[0][3], true));
+    $calls = [];
+    expect_same(null, discord_set_hub_role($none, '5', true, $http));
+    expect_same([], $calls, 'Ohne Rolle kein Aufruf');
+    expect_same(null, discord_set_hub_role($cfg, '5', false, $http));
+    expect_same('DELETE', $calls[0][0]);
+    expect_true(str_ends_with($calls[0][1], '/guilds/222/members/5/roles/333'));
+    $missing = fn() => ['status' => 404, 'body' => ['code' => 10007], 'error' => null];
+    expect_same(null, discord_set_hub_role($cfg, '5', true, $missing));
+});
+
+test_case('Discord: Code-Tausch und Nutzer', static function () use ($discord_cfg, $discord_fake): void {
+    $cfg = $discord_cfg;
+    $calls = [];
+    $token = discord_exchange_code($cfg, 'CODE', $discord_fake([['status' => 200, 'body' => ['access_token' => 'AT'], 'error' => null]], $calls));
+    expect_same('AT', $token);
+    parse_str((string)$calls[0][3], $form);
+    expect_same('authorization_code', $form['grant_type']);
+    expect_same('CODE', $form['code']);
+    expect_same(null, discord_exchange_code($cfg, 'X', $discord_fake([['status' => 400, 'body' => null, 'error' => null]])));
+    expect_same(['id' => '7', 'name' => 'Anna'], discord_current_user('AT', $discord_fake([['status' => 200, 'body' => ['id' => '7', 'username' => 'u', 'global_name' => 'Anna'], 'error' => null]])));
+    expect_same(['id' => '7', 'name' => 'u'], discord_current_user('AT', $discord_fake([['status' => 200, 'body' => ['id' => '7', 'username' => 'u', 'global_name' => null], 'error' => null]])));
+    expect_same(null, discord_current_user('AT', $discord_fake([['status' => 401, 'body' => null, 'error' => null]])));
 });
 
 foreach ($tests as $name => $test) {
