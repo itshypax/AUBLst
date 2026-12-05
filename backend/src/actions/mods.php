@@ -80,7 +80,7 @@ function own_map_definition(string $mod_id): ?array {
                     'width' => max(1, (float)($rect['width'] ?? 1)),
                     'height' => max(1, (float)($rect['height'] ?? 1)),
                 ] : null;
-                return ['file' => $file, 'content_rect' => $content_rect];
+                return ['file' => $file, 'content_rect' => $content_rect, 'styles' => map_style_files($metadata, $maps_dir)];
             }
         }
     }
@@ -92,6 +92,27 @@ function own_map_definition(string $mod_id): ?array {
     return null;
 }
 
+// Umgefärbte Fassungen desselben Kartenbilds ("styles" in der map.json), z. B.
+// "stadtplan-dark". Gleicher Zuschnitt wie das Hauptbild, sonst stimmen die Marker nicht.
+function map_style_files(array $metadata, string $maps_dir): array {
+    $styles = [];
+    foreach ((is_array($metadata['styles'] ?? null) ? $metadata['styles'] : []) as $key => $image_name) {
+        if (!is_string($key) || !valid_map_style($key)) continue;
+        if (!is_string($image_name) || !preg_match('/^[A-Za-z0-9_.-]+\.(?:jpe?g|png|webp)$/i', $image_name)) continue;
+        if (is_file($maps_dir . $image_name)) $styles[$key] = $maps_dir . $image_name;
+    }
+    return $styles;
+}
+
+function valid_map_style($style): bool {
+    return is_string($style) && preg_match('/^[a-z]{1,32}-(?:light|dark)$/', $style) === 1;
+}
+
+function map_styles_for_mod(?string $mod_id): array {
+    if (!$mod_id) return [];
+    return array_keys(local_map_definition($mod_id)['styles'] ?? []);
+}
+
 function map_content_rect_for_mod(?string $mod_id): ?array {
     if (!$mod_id) return null;
     return local_map_definition($mod_id)['content_rect'] ?? null;
@@ -101,7 +122,13 @@ function map_image_version_for_mod(?string $mod_id): ?string {
     if (!$mod_id) return null;
     $definition = local_map_definition($mod_id);
     if (!$definition) return null;
-    return dechex((int)filemtime($definition['file'])) . '-' . dechex((int)filesize($definition['file']));
+    $version = dechex((int)filemtime($definition['file'])) . '-' . dechex((int)filesize($definition['file']));
+    $styles = $definition['styles'] ?? [];
+    if (!$styles) return $version;
+    // Ändert sich nur eine Stilfassung, muss der Browser sie trotzdem neu holen.
+    $parts = [];
+    foreach ($styles as $key => $file) $parts[] = $key . ':' . filemtime($file) . ':' . filesize($file);
+    return $version . '-' . substr(sha1(implode('|', $parts)), 0, 8);
 }
 
 function action_map_asset(): void {
@@ -113,9 +140,12 @@ function action_map_asset(): void {
         echo 'Map image not found';
         exit;
     }
+    $style = request_value('style', '');
+    if (!is_string($style)) $style = '';
+    $file = $local_map['styles'][$style] ?? $local_map['file'];
     $mimes = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
-    $ext = strtolower((string)pathinfo($local_map['file'], PATHINFO_EXTENSION));
-    $etag = '"' . map_image_version_for_mod($mod_id) . '"';
+    $ext = strtolower((string)pathinfo($file, PATHINFO_EXTENSION));
+    $etag = '"' . map_image_version_for_mod($mod_id) . ($file === $local_map['file'] ? '' : '-' . $style) . '"';
     if (trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $etag) {
         http_response_code(304);
         exit;
@@ -124,8 +154,8 @@ function action_map_asset(): void {
     header('Content-Type: ' . ($mimes[$ext] ?? 'application/octet-stream'));
     header('Cache-Control: public, max-age=31536000, immutable');
     header('ETag: ' . $etag);
-    header('Content-Length: ' . filesize($local_map['file']));
-    readfile($local_map['file']);
+    header('Content-Length: ' . filesize($file));
+    readfile($file);
     exit;
 }
 

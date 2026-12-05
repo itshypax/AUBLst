@@ -303,6 +303,8 @@ export interface StateResponse {
     map_image_version?: string | null;
     map_bounds: MapBounds;
     map_content_rect?: MapContentRect | null;
+    // Kartenstile, die es als eigenes Bild gibt, z. B. "stadtplan-dark"
+    map_styles?: string[];
     monitor_show_hospital_capacity?: boolean;
   };
   players: Player[];

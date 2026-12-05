@@ -6,5 +6,11 @@
     "y": 200,
     "width": 4096,
     "height": 4096
+  },
+  "styles": {
+    "stadtplan-light": "AUBMP_Hypax_Submod.stadtplan-light.webp",
+    "stadtplan-dark": "AUBMP_Hypax_Submod.stadtplan-dark.webp",
+    "einsatzplan-light": "AUBMP_Hypax_Submod.einsatzplan-light.webp",
+    "einsatzplan-dark": "AUBMP_Hypax_Submod.einsatzplan-dark.webp"
   }
 }

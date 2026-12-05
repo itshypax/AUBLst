@@ -2,11 +2,12 @@
   import { onMount } from 'svelte';
   import { monitorUrl } from '../lib/app-url';
   import FaIcon from './FaIcon.svelte';
-  import { CircleAlert, ClipboardList, Clock, KeyRound, LayoutGrid, Moon, Play, RadioTower, RefreshCw, Settings, Sun, Volume2, VolumeX, Wifi, WifiOff } from '../lib/fontawesome-icons';
+  import { CircleAlert, ClipboardList, Clock, KeyRound, LayoutGrid, Map as MapIcon, Moon, Play, RadioTower, RefreshCw, Settings, Sun, Volume2, VolumeX, Wifi, WifiOff } from '../lib/fontawesome-icons';
   import { pollLogs, refreshState, switchSession } from '../lib/polling';
   import { dismissible } from '../lib/dismissible-details';
   import { configureSounds, getDefaultSoundProfile, getSoundProfileOptions, loadSoundManifest, testSound } from '../lib/sounds';
-  import { app, persistSoundSettings, setColorMode, showNotice } from '../lib/state.svelte';
+  import { MAP_STYLE_KINDS, type MapStyleKind } from '../lib/map-style';
+  import { app, persistSoundSettings, setColorMode, setMapStyle, showNotice } from '../lib/state.svelte';
   import { decodeEntities } from '../lib/text';
   import { userFacingError } from '../lib/user-facing-error';
   import { adapterIndicator } from '../lib/adapter-status';
@@ -278,6 +279,29 @@
           Lightmode
         </button>
       </div>
+      {#if app.mapStyles.length}
+        <label class="map-style">
+          <span><FaIcon icon={MapIcon} size={13} /> Karte</span>
+          <select
+            value={app.mapStyle.kind}
+            onchange={(event) => setMapStyle({ ...app.mapStyle, kind: event.currentTarget.value as MapStyleKind })}
+          >
+            {#each MAP_STYLE_KINDS as kind (kind.id)}
+              <option value={kind.id}>{kind.label}</option>
+            {/each}
+          </select>
+        </label>
+        <div class="theme-options" role="group" aria-label="Helligkeit der Karte">
+          <button class:active={app.mapStyle.mode === 'dark'} aria-pressed={app.mapStyle.mode === 'dark'} onclick={() => setMapStyle({ ...app.mapStyle, mode: 'dark' })}>
+            <FaIcon icon={Moon} size={16} />
+            Karte dunkel
+          </button>
+          <button class:active={app.mapStyle.mode === 'light'} aria-pressed={app.mapStyle.mode === 'light'} onclick={() => setMapStyle({ ...app.mapStyle, mode: 'light' })}>
+            <FaIcon icon={Sun} size={16} />
+            Karte hell
+          </button>
+        </div>
+      {/if}
 
       <div class="settings-title sound-title">Ton</div>
       <label class="sound-profile">
@@ -372,7 +396,7 @@
   .monitor-setting small { color: var(--text-dim); font-size: 10px; }
   .monitor-setting input { flex: 0 0 auto; }
   .sound-row { display: flex; align-items: center; gap: 8px; }
-  .sound-profile select { width: 100%; }
+  .sound-profile select, .map-style select { width: 100%; }
   .sound-toggle { min-width: 74px; }
   .notification-toggle { justify-content: flex-start; }
   .volume { flex: 1; }

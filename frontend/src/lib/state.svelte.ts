@@ -16,6 +16,7 @@ import type {
 } from './types';
 import { cloneRoutingConfig, DEFAULT_ROUTING_CONFIG, type RoutingConfig } from './routing';
 import { normalizeSessionToken } from './session-token';
+import { DEFAULT_MAP_STYLE, loadMapStyle, parseMapStyle, saveMapStyle, type MapStyle } from './map-style';
 import {
   closeEventAcrossWindows,
   dispatchSelectionAcrossWindows,
@@ -63,6 +64,8 @@ export const app = $state({
   routingVersion: null as string | null,
   mapImageVersion: null as string | null,
   mapImageUrl: '',
+  mapStyles: [] as string[],
+  mapStyle: { ...DEFAULT_MAP_STYLE } as MapStyle,
   routing: cloneRoutingConfig(DEFAULT_ROUTING_CONFIG) as RoutingConfig,
   logs: [] as LogRow[],
   statusHistory: [] as VehicleStatusChange[],
@@ -186,6 +189,11 @@ export function initSettings(): void {
     typeof Notification !== 'undefined' &&
     Notification.permission === 'granted';
   app.colorMode = localStorage.getItem('colorMode') === 'light' ? 'light' : 'dark';
+  app.mapStyle = loadMapStyle(MAP_STYLE_STORAGE);
+  // Ausgelagerte Kartenfenster übernehmen die Auswahl aus der Kopfleiste sofort.
+  window.addEventListener('storage', (event) => {
+    if (event.key === MAP_STYLE_STORAGE) app.mapStyle = parseMapStyle(event.newValue);
+  });
   document.documentElement.dataset.theme = app.colorMode;
 
   // Alte Versionen legten Zugangsdaten dauerhaft ab.
@@ -222,6 +230,13 @@ export function setColorMode(mode: 'dark' | 'light'): void {
   app.colorMode = mode;
   document.documentElement.dataset.theme = mode;
   localStorage.setItem('colorMode', mode);
+}
+
+const MAP_STYLE_STORAGE = 'mapStyle';
+
+export function setMapStyle(style: MapStyle): void {
+  app.mapStyle = style;
+  saveMapStyle(MAP_STYLE_STORAGE, style);
 }
 
 function pinStorageKey(apiBase: string, token: string): string {
@@ -270,6 +285,7 @@ export function resetSessionData(): void {
   app.modId = null;
   app.routingVersion = null;
   app.mapImageVersion = null;
+  app.mapStyles = [];
   app.mapImageUrl = '';
   app.routing = cloneRoutingConfig(DEFAULT_ROUTING_CONFIG);
   app.logs = [];

@@ -379,6 +379,7 @@ async function applyState(
   const mapContentRectChanged = !sameMapContentRect(app.mapContentRect, nextMapContentRect);
   app.mapBounds = data.session.map_bounds;
   app.mapContentRect = nextMapContentRect;
+  app.mapStyles = data.session.map_styles ?? [];
   app.players = data.players ?? [];
   app.vehicles = data.vehicles ?? [];
   app.events = data.events ?? [];
