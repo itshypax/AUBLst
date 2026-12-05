@@ -15,7 +15,7 @@ const SUBMOD_NEF_STATIONS: Record<string, string> = { '32': '2', '34': '4', '35'
 const SUBMOD_RD_STATIONS: Record<string, string> = { '21': '2', '41': '4', '42': '5' };
 
 // Einheiten ohne Kartenposition; alarmierbar, aber nicht in der Übersicht
-const HIDDEN_IDS = new Set(['ASF', 'BSW', 'JA', 'FUSTW', 'TD']);
+const HIDDEN_IDS = new Set(['ASF', 'BSW', 'JA', 'FUSTW', 'TD', 'KRAN']);
 
 // Pseudo-Einheiten, deren Alarmierung eine Aktion auslöst (Sperrungen usw.)
 const ACTION_PREFIX = 'FS_LST';

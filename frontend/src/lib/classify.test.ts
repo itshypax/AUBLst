@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Vehicle } from './types';
-import { alarmGroups, mainTab, station, alarmVehicleCount, eventCategory, hasLoeschzug, isHospitalTransportUnit, loeschzugFor, sortVehiclesByAlarmPriority, stationColumnsMixed, vehicleDisplayName, vehicleDisplayNameForIdentifier, vehicleTypeLabel } from './classify';
+import { alarmGroups, mainTab, station, alarmVehicleCount, eventCategory, hasLoeschzug, isHiddenUnit, isHospitalTransportUnit, loeschzugFor, sortVehiclesByAlarmPriority, stationColumnsMixed, vehicleDisplayName, vehicleDisplayNameForIdentifier, vehicleTypeLabel } from './classify';
 
 function vehicle(id: number, type: string): Vehicle {
   return {
@@ -93,6 +93,11 @@ describe('Fahrzeuggruppierung', () => {
     expect(alarmVehicleCount(police, '2')).toBe(2);
     expect(alarmVehicleCount(asf, 'Masterlift')).toBe(1);
     expect(alarmVehicleCount(utilities)).toBe(1);
+  });
+
+  it('versteckt den Stadtwerke-Kran wie die Stadtwerke', () => {
+    expect(isHiddenUnit({ game_vehicle_id: 'Kran' })).toBe(true);
+    expect(isHiddenUnit({ game_vehicle_id: '2_KRAN_1' })).toBe(false);
   });
 });
 
