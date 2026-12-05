@@ -1067,6 +1067,9 @@ test_case('Mod-Download: Discord meldet eine stabile Version nur beim ersten Ver
     expect_same(null, mod_announce_version($pdo, 7, $post), 'Erneut senden');
     expect_same(2, count($sent));
     expect_same(null, $row(7)['discord_error']);
+    // Ohne Webhook kein stilles Nichts: der Fehler bleibt an der Version stehen.
+    if (!defined('DISCORD_RELEASE_WEBHOOK')) define('DISCORD_RELEASE_WEBHOOK', '');
+    if (DISCORD_RELEASE_WEBHOOK === '') expect_same('Auf dem Server ist kein DISCORD_RELEASE_WEBHOOK eingerichtet.', mod_discord_post([]));
 
     $long = mod_announcement('A', '1', str_repeat('ä', 5000));
     expect_true(mb_strlen($long['embeds'][0]['description']) <= 4096, 'Discord nimmt höchstens 4096 Zeichen');
