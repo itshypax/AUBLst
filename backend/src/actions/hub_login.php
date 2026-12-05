@@ -52,10 +52,11 @@ function hub_login_callback(PDO $pdo, array $cfg, array $query, int $now, callab
     $user = $access !== null ? discord_current_user($access, $http) : null;
     if ($user === null) return hub_login_loopback($request, 'error=failed');
 
-    $problem = (int)$request['join_guild'] === 1
-        ? discord_join_guild($cfg, $user['id'], $access, $http)
-        : discord_set_hub_role($cfg, $user['id'], true, $http);
-    if ($problem !== null) error_log('[aublst] Hub-Rolle beim Anmelden: ' . $problem);
+    $problems = [];
+    if ((int)$request['join_guild'] === 1) $problems[] = discord_join_guild($cfg, $user['id'], $access, $http);
+    // Discord ignoriert die Rolle beim Beitritt, wenn der Nutzer schon Mitglied ist, darum immer auch setzen.
+    $problems[] = discord_set_hub_role($cfg, $user['id'], true, $http);
+    foreach (array_filter($problems) as $problem) error_log('[aublst] Hub-Rolle beim Anmelden: ' . $problem);
 
     $roles = discord_member_roles($cfg, $user['id'], $http);
     hub_login_store_user($pdo, $user, $roles ?? [], $roles === null ? null : hub_login_time($now));

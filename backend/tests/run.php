@@ -1236,11 +1236,13 @@ test_case('Hub-Login: Callback mit Beitritt', static function () use ($discord_c
         hub_test_reply(200, ['access_token' => 'AT']),
         hub_test_reply(200, ['id' => '42', 'username' => 'u', 'global_name' => 'Anna']),
         hub_test_reply(201),
+        hub_test_reply(204),
         hub_test_reply(200, ['roles' => ['777']]),
     ], $calls);
     $result = hub_login_callback($pdo, $discord_cfg, ['code' => 'DC', 'state' => $state], 1010, $http);
     expect_same('PUT', $calls[2][0], 'Beitritt');
-    expect_same('GET', $calls[3][0], 'Rollen');
+    expect_same('PUT', $calls[3][0], 'Hub-Rolle auch nach dem Beitritt');
+    expect_same('GET', $calls[4][0], 'Rollen');
     expect_true((bool)preg_match('#^http://127\.0\.0\.1:51234/callback\?hub_state=' . str_repeat('ab', 16) . '&code=([0-9a-f]{64})$#', $result['redirect'], $m), $result['redirect'] ?? '');
     $user = $pdo->query('SELECT * FROM discord_users')->fetch();
     expect_same('Anna', $user['name']);
@@ -1253,6 +1255,22 @@ test_case('Hub-Login: Callback mit Beitritt', static function () use ($discord_c
     expect_true(!str_contains(json_encode($pdo->query('SELECT * FROM hub_login_requests')->fetchAll()), $m[1]), 'Kein Klartext-Code');
     $again = hub_login_callback($pdo, $discord_cfg, ['code' => 'DC', 'state' => $state], 1011, $http);
     expect_same(400, $again['status'], 'state nur einmal');
+});
+
+test_case('Hub-Login: schon Mitglied, Beitritt bekommt die Hub-Rolle trotzdem', static function () use ($discord_cfg, $discord_fake): void {
+    $pdo = hub_test_db();
+    $state = hub_test_request($pdo, $discord_cfg, 1000, '1');
+    $calls = [];
+    $http = $discord_fake([
+        hub_test_reply(200, ['access_token' => 'AT']),
+        hub_test_reply(200, ['id' => '42', 'username' => 'u']),
+        hub_test_reply(204),
+        hub_test_reply(204),
+        hub_test_reply(200, ['roles' => ['333']]),
+    ], $calls);
+    hub_login_callback($pdo, $discord_cfg, ['code' => 'DC', 'state' => $state], 1010, $http);
+    expect_same('PUT', $calls[3][0]);
+    expect_true(str_ends_with($calls[3][1], '/members/42/roles/333'));
 });
 
 test_case('Hub-Login: ohne Beitritt, nicht auf dem Server', static function () use ($discord_cfg, $discord_fake): void {
