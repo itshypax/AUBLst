@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
 
-const UNTRACKED_ALARM_UNITS = ['ASF', 'BSW', 'JA', 'FUSTW', 'TD'];
+// KRAN ist der Kran der Stadtwerke aus Auenburg+, gezielt alarmierbar neben TD
+const UNTRACKED_ALARM_UNITS = ['ASF', 'BSW', 'JA', 'FUSTW', 'TD', 'KRAN'];
 
 function valid_vehicle_status($status): bool {
     return is_numeric($status) && (int)$status >= 0 && (int)$status <= 9;
