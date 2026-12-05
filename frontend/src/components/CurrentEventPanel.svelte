@@ -41,6 +41,7 @@
     toggleDispatchVehicle,
   } from '../lib/state.svelte';
   import { decodeEntities } from '../lib/text';
+  import { canSendHome, cancelPending } from '../lib/status';
   import type { EventFeedback, HospitalReservation, StateResponse, Vehicle } from '../lib/types';
   import EmptyState from './EmptyState.svelte';
   import StatusBadge from './StatusBadge.svelte';
@@ -620,10 +621,11 @@
                       class="destination"
                       class:intensive={hospitalReservation.bed_type === 'icu'}>→ {destination}</span
                     >{/if}
+                  {#if cancelPending(vehicle)}<span class="destination cancel-pending">Abbruch angefordert</span>{/if}
                 </span>
               {/if}
               <div class="row-actions">
-                {#if Number(vehicle.status) === 3}
+                {#if canSendHome(vehicle)}
                   <button
                     class="ghost row-action"
                     data-tooltip="Einrücken lassen"
@@ -1026,6 +1028,9 @@
   }
   .destination.intensive {
     color: var(--danger-text);
+  }
+  .destination.cancel-pending {
+    color: var(--warn-text);
   }
   .assigned-mode {
     color: var(--text-dim);

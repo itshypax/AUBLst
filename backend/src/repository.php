@@ -220,17 +220,19 @@ function upsert_vehicles(PDO $pdo, $session_id, array $vehicles, ?bool &$leaders
     $gameIds = array_keys($updates);
     // FOR UPDATE: Der Upsert schreibt unavailable_override aus diesem Stand zurück.
     // Ohne Sperre ginge ein Status 6 verloren, den der Disponent während des Syncs setzt.
-    $lookup = $pdo->prepare('SELECT * FROM vehicles WHERE session_id = ? AND game_vehicle_id IN (' . sql_placeholders($gameIds) . ') FOR UPDATE');
+    $lookup = $pdo->prepare('SELECT *, TIMESTAMPDIFF(SECOND, cancel_requested_at, NOW()) AS cancel_age
+        FROM vehicles WHERE session_id = ? AND game_vehicle_id IN (' . sql_placeholders($gameIds) . ') FOR UPDATE');
     $lookup->execute(array_merge([$session_id], $gameIds));
     $savedByGameId = [];
     foreach ($lookup->fetchAll() as $row) $savedByGameId[(string)$row['game_vehicle_id']] = $row;
 
-    $upsert = $pdo->prepare('INSERT INTO vehicles (session_id, game_vehicle_id, name, type, modes, x, y, status, game_status, unavailable_override, alarm_from_status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    $upsert = $pdo->prepare('INSERT INTO vehicles (session_id, game_vehicle_id, name, type, modes, x, y, status, game_status, unavailable_override, alarm_from_status, cancel_requested_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), name = VALUES(name), type = VALUES(type),
             modes = VALUES(modes), x = VALUES(x), y = VALUES(y), status = VALUES(status),
             game_status = VALUES(game_status), unavailable_override = VALUES(unavailable_override),
-            alarm_from_status = VALUES(alarm_from_status), updated_at = CURRENT_TIMESTAMP');
+            alarm_from_status = VALUES(alarm_from_status), cancel_requested_at = VALUES(cancel_requested_at),
+            updated_at = CURRENT_TIMESTAMP');
     $history = $pdo->prepare('INSERT INTO vehicle_status_history
         (session_id, vehicle_id, game_vehicle_id, vehicle_name, status) VALUES (?, ?, ?, ?, ?)');
 
@@ -257,17 +259,32 @@ function upsert_vehicles(PDO $pdo, $session_id, array $vehicles, ?bool &$leaders
             'game_status' => $effective['game_status'],
             'unavailable_override' => $effective['override'] ? 1 : 0,
             'alarm_from_status' => vehicle_alarm_from_status($saved, (int)$effective['status']),
+            'cancel_requested_at' => $saved ? ($saved['cancel_requested_at'] ?? null) : null,
         ];
+        $cancelAge = $saved && isset($saved['cancel_age']) ? (int)$saved['cancel_age'] : null;
+        $cancelStep = vehicle_cancel_followup($cancelAge, (int)$effective['game_status']);
+        if ($cancelStep === 'resend' || $cancelStep === 'expired') $row['cancel_requested_at'] = null;
         $kinds = vehicle_change_kinds($saved, $row);
         if ($changes !== null) {
             $changes['positions'] = ($changes['positions'] ?? false) || $kinds['positions'];
-            $changes['data'] = ($changes['data'] ?? false) || $kinds['data'];
+            $changes['data'] = ($changes['data'] ?? false) || $kinds['data'] || $cancelStep === 'expired';
         }
         $upsert->execute([
             $session_id, $gameId, $row['name'], $row['type'], $row['modes'], $row['x'], $row['y'],
             $row['status'], $row['game_status'], $row['unavailable_override'], $row['alarm_from_status'],
+            $row['cancel_requested_at'],
         ]);
         $vehicleId = $saved ? (int)$saved['id'] : (int)$pdo->lastInsertId();
+        if ($cancelStep === 'release' || $cancelStep === 'resend') $returnedVehicleIds[] = $vehicleId;
+        if ($cancelStep === 'resend') {
+            insert_command($pdo, $session_id, 'unassign', [
+                'event_id' => -1,
+                'vehicle_id' => $vehicleId,
+                'game_vehicle_id' => $gameId,
+                'assign_to_player_id' => null,
+            ]);
+            if ($changes !== null) $changes['commands'] = true;
+        }
         $current = array_merge($saved ?: [], $row, [
             'id' => $vehicleId,
             'session_id' => $session_id,

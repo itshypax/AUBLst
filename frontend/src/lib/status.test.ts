@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { statusClass, statusCode, statusDisplay, statusLabel } from './status';
+import { canSendHome, cancelPending, statusClass, statusCode, statusDisplay, statusLabel } from './status';
+
+describe('Einrücken lassen', () => {
+  it('geht auf Anfahrt und schon in C', () => {
+    expect(canSendHome({ status: 3 })).toBe(true);
+    expect(canSendHome({ status: 0 })).toBe(true);
+    expect(canSendHome({ status: 'C' })).toBe(true);
+    expect(canSendHome({ status: 2 })).toBe(false);
+    expect(canSendHome({ status: 4 })).toBe(false);
+  });
+
+  it('wartet in C auf das Spiel, sobald der Abbruch angefordert ist', () => {
+    const requested = { status: 0, cancel_requested_at: '2026-12-05 10:00:00' };
+    expect(cancelPending(requested)).toBe(true);
+    expect(canSendHome(requested)).toBe(false);
+    expect(cancelPending({ ...requested, status: 2 })).toBe(false);
+    expect(canSendHome({ ...requested, status: 3 })).toBe(true);
+  });
+});
 
 describe('Statusanzeige', () => {
   it('zeigt den internen Status 0 als C an', () => {

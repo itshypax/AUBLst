@@ -9,6 +9,7 @@
   import { createRouteCalculator, formatDistance, roadLocationLabel, type RouteDistance } from '../lib/routing';
   import { app, canWrite, clearCurrentEvent, openVehicleMenu, showNotice } from '../lib/state.svelte';
   import { decodeEntities } from '../lib/text';
+  import { canSendHome, cancelPending, statusCode } from '../lib/status';
   import type { AssignedVehicle, EventFeedback, LogRow, StateResponse, Vehicle } from '../lib/types';
   import StatusBadge from './StatusBadge.svelte';
   import DispatchVehicleOption from './assign/DispatchVehicleOption.svelte';
@@ -332,12 +333,19 @@
     }
   }
 
+  // Die Liste ist ein Abruf beim Öffnen, Status und Abbruch kommen aus dem laufenden Zustand.
+  function liveVehicle(a: AssignedVehicle): AssignedVehicle | Vehicle {
+    return app.vehicles.find((v) => v.id === a.id) ?? a;
+  }
+
   async function sendHome(id: number): Promise<void> {
     if (returning.has(id)) return;
     returning = new Set(returning).add(id);
     try {
       await api('events_unassign', { event_id: eventId, vehicle_ids: [id] });
-      assigned = assigned?.filter((a) => a.id !== id) ?? null;
+      // In C bleibt das Fahrzeug im Einsatz, bis das Spiel den Abbruch bestätigt.
+      const inAlarm = assigned?.some((a) => a.id === id && statusCode(liveVehicle(a).status) === 0);
+      if (!inAlarm) assigned = assigned?.filter((a) => a.id !== id) ?? null;
       void refreshState();
     } catch (err) {
       errorMsg = (err as Error).message;
@@ -420,7 +428,8 @@
                 }}>
                   {#if !isHiddenUnit(a)}<StatusBadge value={a.status} />{/if}
                   {a.name || a.game_vehicle_id}{#each a.alarm_modes ?? [] as mode}<span class="assigned-mode">{` (${mode})`}</span>{/each}
-                  {#if Number(a.status) === 3}
+                  {#if cancelPending(liveVehicle(a))}<span class="assigned-mode"> (Abbruch angefordert)</span>{/if}
+                  {#if canSendHome(liveVehicle(a))}
                     <button class="ghost" data-tooltip="Einrücken lassen" aria-label="Einrücken lassen" disabled={returning.has(a.id)} onclick={() => void sendHome(a.id)}>
                       <FaIcon icon={Undo2} size={12} />
                     </button>

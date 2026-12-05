@@ -8,6 +8,7 @@
   import { roadLocationLabel } from '../lib/routing';
   import { getSoundAlertConfig } from '../lib/sounds';
   import { app, canWrite, focusVehicle, openVehicleMenu, setDispatchVehicleIds, setHighlightedVehicle, toggleDispatchVehicle } from '../lib/state.svelte';
+  import { canSendHome, cancelPending } from '../lib/status';
   import type { HospitalReservation, Vehicle } from '../lib/types';
   import { UnassignedVehicleWarningTracker } from '../lib/vehicle-warnings';
   import EmptyState from './EmptyState.svelte';
@@ -244,6 +245,9 @@
                         {#if reservation}
                           <span class="destination" class:intensive={reservation.bed_type === 'icu'}>→ {reservation.hospital_name || 'Klinik'}{reservation.bed_type === 'icu' ? ' · Intensiv' : ''}</span>
                         {/if}
+                        {#if cancelPending(v)}
+                          <span class="destination cancel-pending">Abbruch angefordert</span>
+                        {/if}
                       </span>
                       {#if warnIds.has(v.id)}
                         <span class="warn" data-tooltip="Nicht eingerückt" aria-label="Nicht eingerückt"><FaIcon icon={TriangleAlert} size={13} /></span>
@@ -254,7 +258,7 @@
                         <FaIcon icon={Hospital} size={14} />
                       </button>
                     {/if}
-                    {#if Number(v.status) === 3}
+                    {#if canSendHome(v)}
                       <button class="ghost row-action" data-tooltip="Einrücken lassen" aria-label={`${displayName(v)} einrücken lassen`} disabled={returning.has(v.id) || !canWrite()} onclick={(e) => { e.stopPropagation(); void sendHome(v); }}>
                         <FaIcon icon={Undo2} size={14} />
                       </button>
@@ -420,6 +424,7 @@
   .vehicle-label { min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
   .destination { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); font-size: 10px; }
   .destination.intensive { color: var(--danger-text); }
+  .destination.cancel-pending { color: var(--warn-text); }
 
   .row:hover,
   .row.highlighted,
