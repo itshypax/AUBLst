@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/migrations.php';
 require_once __DIR__ . '/actions/mod_downloads.php';
+require_once __DIR__ . '/actions/hub_login.php';
 
 function pdo_conn(bool $bootstrap = false): PDO {
     static $pdo = null;
@@ -82,6 +83,7 @@ function cleanup_expired_data(PDO $pdo): array {
         'sessions' => $sessions,
         'session_log' => delete_expired_session_log($pdo, $now),
         'mod_files' => MOD_STORE_DIR !== '' ? cleanup_mod_store($pdo, MOD_STORE_DIR, $now) : 0,
+        'hub_logins' => delete_expired_hub_logins($pdo, time()),
     ];
 }
 
