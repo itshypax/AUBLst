@@ -83,23 +83,21 @@ describe('Spieler-Alarmmonitor', () => {
     expect(screen.queryByText('1-HLF-1')).toBeNull();
   });
 
-  it('zeigt das Laufband nur mit aktiven Lagemeldungen', () => {
+  it('zeigt alle sechs Lagen und hebt nur die aktiven hervor', () => {
     history.replaceState(null, '', '/?view=monitor&wache=1');
     app.sessionToken = '758c';
     app.stateHealthy = true;
     app.lastSuccessfulSync = Date.now();
-
-    const { unmount } = render(AlarmMonitorPage);
-    expect(screen.queryByRole('status', { name: 'Lagemeldungen' })).toBeNull();
-    unmount();
-
     app.globalMessages = [
-      { message: 'Lage', long_message: 'Tramverkehr eingestellt' },
-      { message: 'Alarmstufe 2', long_message: '' },
+      { message: '&#x1F692', long_message: 'Alarmstufe' },
+      { message: '&#x1F68A', long_message: 'Tramverkehr eingestellt' },
     ];
+
     render(AlarmMonitorPage);
-    const ticker = screen.getByRole('status', { name: 'Lagemeldungen' });
-    expect(ticker.textContent).toContain('+++ Tramverkehr eingestellt +++ Alarmstufe 2 ');
+    const tiles = screen.getByRole('list', { name: 'Lage' }).querySelectorAll('li');
+    expect(tiles).toHaveLength(6);
+    const active = [...tiles].filter((tile) => tile.getAttribute('aria-current') === 'true');
+    expect(active.map((tile) => tile.textContent?.trim())).toEqual(['Alarmstufe aktiv', 'Tramverkehr gesperrt aktiv']);
   });
 
   it('zeigt Spielstatus plus C und die Sprechaufforderung J auf den Kacheln', () => {

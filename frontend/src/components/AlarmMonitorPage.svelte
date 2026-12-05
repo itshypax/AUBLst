@@ -20,6 +20,7 @@
     WifiOff,
   } from '../lib/fontawesome-icons';
   import {
+    activeMonitorStates,
     MONITOR_FIRE_ONLY,
     MONITOR_STATIONS,
     MONITOR_STATIONS_STORAGE,
@@ -30,11 +31,10 @@
     monitorVehicles,
     parseMonitorStations,
     serializeMonitorStations,
-    tickerText,
     vehiclesAssignedToEvent,
     type MonitorStation,
   } from '../lib/alarm-monitor';
-  import MonitorTicker from './MonitorTicker.svelte';
+  import MonitorStatusBoard from './MonitorStatusBoard.svelte';
   import { calledVehicleIds } from '../lib/speech-requests';
   import {
     MONITOR_GONGS,
@@ -79,7 +79,7 @@
 
   const stationVehicles = $derived(monitorVehicles(app.vehicles, selectedStations));
   const stationsLabel = $derived(monitorStationsLabel(selectedStations));
-  const ticker = $derived(tickerText(app.globalMessages));
+  const gameStates = $derived(activeMonitorStates(app.globalMessages));
   // Sprechaufforderung: quittierter, offener Sprechwunsch aus dem Monitor-Zustand.
   const calledIds = $derived(calledVehicleIds(app.speechRequests, app.vehicles));
 
@@ -510,7 +510,7 @@
         <a class="control-room-action" href={controlRoomUrl()}>Leitstelle <FaIcon icon={ExternalLink} size={11} /></a>
       </div>
     </header>
-    <MonitorTicker text={ticker} />
+    <MonitorStatusBoard active={gameStates} />
 
     <div
       class="monitor-body"
