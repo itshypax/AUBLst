@@ -341,6 +341,35 @@ CREATE TABLE IF NOT EXISTS session_log (
   INDEX idx_session_log_created (created_at)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS stat_sessions (
+  session_id INT PRIMARY KEY,
+  mod_id VARCHAR(255) NULL,
+  started_at DATETIME NOT NULL,
+  last_activity_at DATETIME NOT NULL,
+  players INT NOT NULL DEFAULT 0,
+  INDEX idx_stat_sessions_started (started_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS stat_events (
+  event_id INT PRIMARY KEY,
+  session_id INT NOT NULL,
+  name VARCHAR(255) NULL,
+  created_at DATETIME NOT NULL,
+  duration_s INT NULL,
+  INDEX idx_stat_events_created (created_at),
+  INDEX idx_stat_events_session (session_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS stat_alarms (
+  alarm_id INT PRIMARY KEY,
+  session_id INT NOT NULL,
+  event_id INT NULL,
+  game_vehicle_id VARCHAR(255) NOT NULL,
+  created_at DATETIME NOT NULL,
+  INDEX idx_stat_alarms_created (created_at),
+  INDEX idx_stat_alarms_event (event_id)
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS mod_channels (
   id INT AUTO_INCREMENT PRIMARY KEY,
   mod_id VARCHAR(64) NOT NULL,

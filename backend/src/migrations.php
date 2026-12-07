@@ -372,6 +372,9 @@ function migration_definitions(): array {
                 $pdo->exec('ALTER TABLE mod_channels ADD COLUMN discord_role_id VARCHAR(20) NULL AFTER code_hash');
             }
         },
+        '2026120701_usage_statistics' => static function (PDO $pdo): void {
+            foreach (statistics_tables() as $sql) $pdo->exec($sql);
+        },
     ];
 }
 

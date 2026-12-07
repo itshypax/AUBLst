@@ -39,7 +39,7 @@ export interface SessionStatisticsModel {
   mapBounds: MapBounds;
 }
 
-const CATEGORY_META: Record<EventCategory, { label: string; color: string }> = {
+export const CATEGORY_META: Record<EventCategory, { label: string; color: string }> = {
   fire: { label: 'Brand', color: '#e8524a' },
   hazard: { label: 'Gefahrgut', color: '#f0a03c' },
   water: { label: 'Wasser', color: '#2aa6b7' },

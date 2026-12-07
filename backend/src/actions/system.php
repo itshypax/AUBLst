@@ -66,6 +66,13 @@ function action_metrics_summary(PDO $pdo): void {
     ]);
 }
 
+function action_statistics_summary(PDO $pdo): void {
+    require_operator_key($pdo);
+    $days = (int)(get_json_input()['days'] ?? 30);
+    if (!in_array($days, STATISTICS_RANGES, true)) $days = 30;
+    respond_json(200, statistics_summary($pdo, $days, new DateTimeImmutable('now', app_time_zone())));
+}
+
 // Eine Zeile je Tag mit den Messwerten als Unterschlüssel; Mittelwert gleich hier gerechnet.
 function metrics_summary_days(array $rows): array {
     $days = [];

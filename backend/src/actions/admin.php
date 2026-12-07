@@ -80,6 +80,7 @@ function action_admin_session_delete(PDO $pdo): void {
     require_operator_key($pdo);
     $session_id = (int)(get_json_input()['session_id'] ?? 0);
     if ($session_id <= 0) respond_json(400, ['error' => 'session_id fehlt.']);
+    snapshot_statistics($pdo, new DateTimeImmutable('now', app_time_zone()));
     $stmt = $pdo->prepare('DELETE FROM sessions WHERE id = ?');
     $stmt->execute([$session_id]);
     if ($stmt->rowCount() === 0) respond_json(404, ['error' => 'Die Sitzung gibt es nicht mehr.']);

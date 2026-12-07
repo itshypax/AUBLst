@@ -76,10 +76,19 @@ describe('Zentrale', () => {
     render(AdminPage);
     await screen.findByRole('table');
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Messwerte' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Statistik' }));
 
-    await screen.findByText(/keine Messwerte/);
-    expect(location.hash).toBe('#metrics');
-    expect(fetchMock.mock.calls.map(actionOf)).toContain('metrics_summary');
+    await screen.findByText('Noch keine Sitzung erfasst');
+    expect(location.hash).toBe('#statistics');
+    expect(fetchMock.mock.calls.map(actionOf)).toContain('statistics_summary');
+  });
+
+  it('öffnet alte Messwerte-Lesezeichen in der Statistik', async () => {
+    sessionStorage.setItem(OPERATOR_KEY_STORAGE, 'geheim');
+    location.hash = '#metrics';
+    render(AdminPage);
+
+    await screen.findByText('Noch keine Sitzung erfasst');
+    expect(screen.getByRole('button', { name: 'Statistik' }).classList.contains('active')).toBe(true);
   });
 });

@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/migrations.php';
 require_once __DIR__ . '/actions/mod_downloads.php';
 require_once __DIR__ . '/actions/hub_login.php';
+require_once __DIR__ . '/statistics.php';
 
 function pdo_conn(bool $bootstrap = false): PDO {
     static $pdo = null;
@@ -73,12 +74,13 @@ function ensure_schema(PDO $pdo): void {
 
 function cleanup_expired_data(PDO $pdo): array {
     $ttl = (int)SESSION_TTL_SECONDS;
+    $now = new DateTimeImmutable('now', app_time_zone());
+    snapshot_statistics($pdo, $now);
     $stmt = $pdo->prepare("DELETE FROM sessions
         WHERE last_activity_at < DATE_SUB(NOW(), INTERVAL $ttl SECOND)");
     $stmt->execute();
     $sessions = $stmt->rowCount();
     $pdo->exec("DELETE FROM auth_rate_limits WHERE updated_at < (NOW() - INTERVAL 1 DAY)");
-    $now = new DateTimeImmutable('now', app_time_zone());
     return [
         'sessions' => $sessions,
         'session_log' => delete_expired_session_log($pdo, $now),
