@@ -2,9 +2,9 @@
   import { onMount } from 'svelte';
   import AdminDownloads from './AdminDownloads.svelte';
   import AdminLog from './AdminLog.svelte';
-  import AdminMetrics from './AdminMetrics.svelte';
   import AdminMods from './AdminMods.svelte';
   import AdminSessions from './AdminSessions.svelte';
+  import AdminStatistics from './AdminStatistics.svelte';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import { loadOperatorKey, operatorPost, OperatorKeyError, saveOperatorKey } from '../../lib/admin';
   import { app } from '../../lib/state.svelte';
@@ -13,14 +13,15 @@
     { id: 'mods', label: 'Mods' },
     { id: 'downloads', label: 'Downloads' },
     { id: 'sessions', label: 'Sitzungen' },
-    { id: 'metrics', label: 'Messwerte' },
+    { id: 'statistics', label: 'Statistik' },
     { id: 'log', label: 'Adapter-Log' },
   ] as const;
 
   type TabId = (typeof tabs)[number]['id'];
 
   function tabFromHash(): TabId {
-    const id = location.hash.replace('#', '');
+    // Der Reiter hieß früher Messwerte, alte Lesezeichen landen trotzdem richtig.
+    const id = location.hash === '#metrics' ? 'statistics' : location.hash.replace('#', '');
     return tabs.some((tab) => tab.id === id) ? (id as TabId) : 'mods';
   }
 
@@ -108,8 +109,8 @@
       <AdminDownloads {key} />
     {:else if tab === 'sessions'}
       <AdminSessions {key} />
-    {:else if tab === 'metrics'}
-      <AdminMetrics {key} />
+    {:else if tab === 'statistics'}
+      <AdminStatistics {key} />
     {:else}
       <AdminLog {key} />
     {/if}

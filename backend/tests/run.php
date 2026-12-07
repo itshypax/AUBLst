@@ -1422,6 +1422,59 @@ test_case('Mod-Download: Login im Katalog', static function () use ($discord_cfg
     expect_same(['name' => 'Anna', 'roles' => ['777'], 'sent' => true], mod_login_lookup($pdo, $discord_cfg, $token, 1000));
 });
 
+test_case('Statistik übernimmt Sitzungen, Einsätze und Alarme vor dem Aufräumen', static function (): void {
+    $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    foreach ([
+        'CREATE TABLE mods (mod_id TEXT PRIMARY KEY, name TEXT)',
+        'CREATE TABLE sessions (id INTEGER PRIMARY KEY, mod_id TEXT, created_at TEXT, last_activity_at TEXT)',
+        'CREATE TABLE players (id INTEGER PRIMARY KEY, session_id INT, player_uid TEXT, name TEXT)',
+        'CREATE TABLE events (id INTEGER PRIMARY KEY, session_id INT, name TEXT, status TEXT, created_by TEXT, created_at TEXT, updated_at TEXT)',
+        'CREATE TABLE alarm_history (id INTEGER PRIMARY KEY, session_id INT, event_id INT, game_vehicle_id TEXT, created_at TEXT)',
+        'CREATE TABLE stat_sessions (session_id INTEGER PRIMARY KEY, mod_id TEXT, started_at TEXT, last_activity_at TEXT, players INT NOT NULL DEFAULT 0)',
+        'CREATE TABLE stat_events (event_id INTEGER PRIMARY KEY, session_id INT, name TEXT, created_at TEXT, duration_s INT)',
+        'CREATE TABLE stat_alarms (alarm_id INTEGER PRIMARY KEY, session_id INT, event_id INT, game_vehicle_id TEXT, created_at TEXT)',
+        "INSERT INTO mods VALUES ('AUBMP', 'Auenburg'), ('AUBPlus', 'Auenburg+'), ('AUBMP_Hypax_Submod', 'Alter Submod')",
+        "INSERT INTO sessions VALUES (1, 'AUBMP', '2026-12-07 10:00:00', '2026-12-07 11:30:00'),
+            (2, 'AUBMP_Hypax_Submod', '2026-12-06 20:00:00', '2026-12-06 21:00:00'),
+            (3, 'AUBMP', '2026-11-28 18:00:00', '2026-11-28 19:00:00')",
+        "INSERT INTO players VALUES (1, 1, 'a', 'Anna'), (2, 1, 'b', 'Ben')",
+        "INSERT INTO events VALUES (1000, 1, 'Wohnungsbrand', 'completed', 'game', '2026-12-07 10:05:00', '2026-12-07 10:35:00'),
+            (1001, 1, 'Grillfest bei Anna', 'active', 'frontend', '2026-12-07 10:10:00', '2026-12-07 10:10:00'),
+            (1002, 2, 'Ölspur', 'active', 'game', '2026-12-06 20:15:00', '2026-12-06 20:15:00'),
+            (1003, 3, 'Kleinbrand', 'active', 'game', '2026-11-28 18:10:00', '2026-11-28 18:10:00')",
+        "INSERT INTO alarm_history VALUES (1, 1, 1000, '1_HLF_1', '2026-12-07 10:06:00'), (2, 1, 1000, '72_RTW_A', '2026-12-07 10:07:00'),
+            (3, 3, 1003, '1_HLF_1', '2026-11-28 18:11:00')",
+        "INSERT INTO stat_alarms VALUES (99, 9, NULL, 'alt', '2025-11-01 10:00:00')",
+    ] as $sql) $pdo->exec($sql);
+    $now = new DateTimeImmutable('2026-12-07 12:00:00', app_time_zone());
+
+    snapshot_statistics($pdo, $now);
+    $pdo->exec('DELETE FROM players WHERE id = 2');
+    $pdo->exec("UPDATE sessions SET last_activity_at = '2026-12-07 11:30:00' WHERE id = 1");
+    snapshot_statistics($pdo, $now);
+    $pdo->exec('DELETE FROM sessions WHERE id IN (2, 3)');
+    $pdo->exec('DELETE FROM events WHERE session_id IN (2, 3)');
+
+    expect_same(0, (int)$pdo->query('SELECT COUNT(*) FROM stat_alarms WHERE alarm_id = 99')->fetchColumn(), 'Nach 13 Monaten gelöscht');
+    expect_same(null, $pdo->query('SELECT name FROM stat_events WHERE event_id = 1001')->fetchColumn(), 'Freitext aus dem Browser bleibt draußen');
+
+    $summary = statistics_summary($pdo, 7, $now);
+    expect_same(['2026-12-01', '2026-12-07'], [$summary['start'], $summary['end']]);
+    expect_same([['id' => 'AUBMP', 'name' => 'Auenburg'], ['id' => 'AUBPlus', 'name' => 'Auenburg+']], $summary['mods']);
+    expect_same([
+        ['mod' => 'AUBPlus', 'started_at' => '2026-12-06 20:00:00', 'minutes' => 60, 'players' => 0, 'events' => 1],
+        ['mod' => 'AUBMP', 'started_at' => '2026-12-07 10:00:00', 'minutes' => 90, 'players' => 2, 'events' => 2],
+    ], $summary['sessions'], 'Alte Kennung zählt beim Submod, Spieler mit Höchststand');
+    expect_same([['mod' => 'AUBMP', 'day' => '2026-12-07', 'hour' => 10, 'count' => 2], ['mod' => 'AUBPlus', 'day' => '2026-12-06', 'hour' => 20, 'count' => 1]], $summary['events']);
+    expect_same([['mod' => 'AUBMP', 'day' => '2026-12-07', 'count' => 2]], $summary['alarms']);
+    $fire = array_values(array_filter($summary['keywords'], static fn(array $row): bool => $row['name'] === 'Wohnungsbrand'))[0];
+    expect_same(['mod' => 'AUBMP', 'name' => 'Wohnungsbrand', 'count' => 1, 'duration_sum' => 1800, 'duration_count' => 1, 'alarms' => 2], $fire);
+    expect_same(3, count($summary['keywords']));
+    expect_same([['mod' => 'AUBMP', 'vehicle' => '1_HLF_1', 'count' => 1], ['mod' => 'AUBMP', 'vehicle' => '72_RTW_A', 'count' => 1]], $summary['vehicles']);
+    expect_same([['mod' => 'AUBMP', 'sessions' => 1, 'minutes' => 60, 'players' => 0, 'events' => 1, 'alarms' => 1]], $summary['previous']);
+    expect_same('2026-11-28 18:00:00', $summary['since']);
+});
+
 foreach ($tests as $name => $test) {
     try {
         $test();
