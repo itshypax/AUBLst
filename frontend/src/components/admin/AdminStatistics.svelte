@@ -187,6 +187,7 @@
       </p>
       <div
         class="chart"
+        style={`gap:${trend.length > 180 ? 0 : trend.length > 60 ? 1 : 2}px`}
         role="img"
         aria-label={`${metricLabel} je ${bucket === 'week' ? 'Woche' : 'Tag'}`}
         onmouseleave={() => (hovered = null)}
@@ -530,7 +531,7 @@
     flex: 1 1 0;
     flex-direction: column-reverse;
     gap: 2px;
-    min-width: 2px;
+    min-width: 0;
     height: 100%;
   }
   .col span:last-child {

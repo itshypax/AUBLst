@@ -228,7 +228,11 @@ export function statisticsTrend(
     if (!points.has(key))
       points.set(key, {
         key,
-        label: bucket === 'week' ? `Woche ab ${shortDay(key)}` : `${WEEKDAYS[weekday(key)]} ${shortDay(key)}`,
+        // Die erste Woche beginnt mitten in der Woche, wenn der Zeitraum es tut.
+        label:
+          bucket === 'week'
+            ? `Woche ab ${shortDay(key < s.start ? s.start : key)}`
+            : `${WEEKDAYS[weekday(key)]} ${shortDay(key)}`,
         total: 0,
         values: {},
       });

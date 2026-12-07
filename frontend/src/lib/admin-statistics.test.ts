@@ -90,6 +90,7 @@ describe('Statistik der Zentrale', () => {
       ['2026-11-30', 1],
       ['2026-12-07', 0],
     ]);
+    expect(weeks[0].label).toBe('Woche ab 01.12.');
   });
 
   it('teilt Sitzungen, Einsätze und Alarme auf die Mods auf', () => {

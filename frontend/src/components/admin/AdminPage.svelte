@@ -170,7 +170,10 @@
     color: var(--text-dim);
     font-size: 13px;
   }
+  /* #app ist eine Flex-Spalte; ohne feste Breite schrumpft der Bereich auf seinen Inhalt. */
   .admin {
+    box-sizing: border-box;
+    width: 100%;
     max-width: 1100px;
     margin: 0 auto;
     padding: 20px 20px 48px;
