@@ -6,6 +6,7 @@
     Bell,
     BellRing,
     BellSlash,
+    Check,
     ChevronDown,
     Clock3,
     MessageSquarePlus,
@@ -41,6 +42,7 @@
     toggleDispatchVehicle,
   } from '../lib/state.svelte';
   import { decodeEntities } from '../lib/text';
+  import { VEHICLE_DRAG_TYPE, matchesTerms, parseCountQuery, pickByCount, searchTerms } from '../lib/vehicle-search';
   import { canSendHome, cancelPending } from '../lib/status';
   import type { EventFeedback, HospitalReservation, StateResponse, Vehicle } from '../lib/types';
   import EmptyState from './EmptyState.svelte';
@@ -49,6 +51,11 @@
   let vehicleSearch = $state('');
   let showResults = $state(false);
   let vehicleCombobox = $state<HTMLDivElement>();
+  let searchInput = $state<HTMLInputElement>();
+  let feedbackInput = $state<HTMLTextAreaElement>();
+  let activeIndex = $state(-1);
+  const marked = new SvelteSet<number>();
+  let dropActive = $state(false);
   let feedbackRows = $state<EventFeedback[]>([]);
   let feedbackText = $state('');
   let modes = $state<Record<number, string>>({});
@@ -122,24 +129,31 @@
   const stagedVehicleCount = $derived(
     stagedVehicles.reduce((count, vehicle) => count + alarmVehicleCount(vehicle, modes[vehicle.id]), 0),
   );
-  const matchingVehicles = $derived.by(() => {
-    const terms = vehicleSearch.trim().toLocaleLowerCase('de').split(/\s+/).filter(Boolean);
-    const rows = terms.length
-      ? availableVehicles.filter((vehicle) => {
-          const label = `${vehicle.name ?? ''} ${vehicle.type ?? ''} ${vehicle.game_vehicle_id}`.toLocaleLowerCase(
-            'de',
-          );
-          return terms.every((term) => label.includes(term));
-        })
-      : availableVehicles;
-    return rows;
-  });
   const isAvailableInGame = $derived(
     !currentEvent ||
       currentEvent.created_by !== 'frontend' ||
       (currentEvent.game_event_id !== null && String(currentEvent.game_event_id).trim() !== ''),
   );
   const routeToEvent = $derived(currentEvent ? createRouteCalculator(currentEvent, app.routing) : null);
+  // Road distance stands in for travel time: the game reports no speeds. Units without a position go last.
+  const nearestVehicles = $derived.by(() => {
+    const meters = new Map(
+      availableVehicles.map((vehicle) => [
+        vehicle.id,
+        routeToEvent && hasMapPosition(vehicle) ? (routeToEvent(vehicle, vehicle)?.meters ?? Infinity) : Infinity,
+      ]),
+    );
+    return [...availableVehicles].sort((a, b) => (meters.get(a.id) ?? Infinity) - (meters.get(b.id) ?? Infinity));
+  });
+  const countPick = $derived.by(() => {
+    const groups = parseCountQuery(vehicleSearch);
+    return groups ? pickByCount(groups, nearestVehicles) : null;
+  });
+  const matchingVehicles = $derived.by(() => {
+    if (countPick) return countPick.vehicles;
+    const terms = searchTerms(vehicleSearch);
+    return terms.length ? nearestVehicles.filter((vehicle) => matchesTerms(vehicle, terms)) : nearestVehicles;
+  });
   const speechRequests = $derived(
     buildSpeechRequestEntries(app.logs, app.vehicles, app.events, app.assignments).filter(
       (entry) => entry.event?.id === currentEventId,
@@ -301,10 +315,78 @@
   }
 
   function stageVehicle(vehicle: Vehicle): void {
-    if (!app.dispatchVehicleIds.includes(vehicle.id)) toggleDispatchVehicle(vehicle.id);
-    if (vehicle.modes && !modes[vehicle.id]) modes = { ...modes, [vehicle.id]: vehicle.modes.split(',')[0] };
+    stageVehicles([vehicle]);
+  }
+
+  function stageVehicles(vehicles: Vehicle[]): void {
+    const additions = vehicles.filter((vehicle) => !app.dispatchVehicleIds.includes(vehicle.id));
+    if (additions.length) setDispatchVehicleIds([...app.dispatchVehicleIds, ...additions.map((vehicle) => vehicle.id)]);
+    for (const vehicle of vehicles) {
+      if (vehicle.modes && !modes[vehicle.id]) modes = { ...modes, [vehicle.id]: vehicle.modes.split(',')[0] };
+    }
     vehicleSearch = '';
     showResults = false;
+    activeIndex = -1;
+    marked.clear();
+  }
+
+  function onSearchKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      showResults = false;
+      activeIndex = -1;
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      showResults = true;
+      if (!matchingVehicles.length) return;
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      activeIndex = (activeIndex + step + matchingVehicles.length) % matchingVehicles.length;
+      requestAnimationFrame(() =>
+        vehicleCombobox?.querySelector('.vehicle-results .active')?.scrollIntoView({ block: 'nearest' }),
+      );
+    } else if (event.key === ' ' && activeIndex >= 0 && !countPick) {
+      // Space only marks after arrow keys picked a row, so "2 hlf" can still be typed.
+      event.preventDefault();
+      const id = matchingVehicles[activeIndex]?.id;
+      if (id === undefined) return;
+      if (marked.has(id)) marked.delete(id);
+      else marked.add(id);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (countPick) stageVehicles(countPick.vehicles);
+      else if (marked.size) stageVehicles(matchingVehicles.filter((vehicle) => marked.has(vehicle.id)));
+      else if (matchingVehicles[Math.max(activeIndex, 0)]) stageVehicle(matchingVehicles[Math.max(activeIndex, 0)]);
+    }
+  }
+
+  function onShortcut(event: KeyboardEvent): void {
+    if (!currentEvent || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (document.querySelector('[aria-modal="true"]')) return;
+    if (event.key === 'F2') searchInput?.focus();
+    else if (event.key === 'F3') void alarm();
+    else if (event.key === 'F4') feedbackInput?.focus();
+    else return;
+    event.preventDefault();
+  }
+
+  function onDragOver(event: DragEvent): void {
+    if (!currentEvent || !event.dataTransfer?.types.includes(VEHICLE_DRAG_TYPE)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    dropActive = true;
+  }
+
+  function onDragLeave(event: DragEvent): void {
+    const next = event.relatedTarget;
+    if (!(next instanceof Node && (event.currentTarget as HTMLElement).contains(next))) dropActive = false;
+  }
+
+  function onDrop(event: DragEvent): void {
+    dropActive = false;
+    const id = Number(event.dataTransfer?.getData(VEHICLE_DRAG_TYPE));
+    const vehicle = availableVehicles.find((item) => item.id === id);
+    if (!vehicle) return;
+    event.preventDefault();
+    stageVehicle(vehicle);
   }
 
   function onComboboxFocusout(event: FocusEvent): void {
@@ -436,7 +518,16 @@
   const calledIds = $derived(calledVehicleIds(app.logs, app.vehicles));
 </script>
 
-<section class="panel current-event">
+<svelte:window onkeydown={onShortcut} />
+
+<section
+  class="panel current-event"
+  class:drop-active={dropActive}
+  aria-label="Aktueller Einsatz"
+  ondragover={onDragOver}
+  ondragleave={onDragLeave}
+  ondrop={onDrop}
+>
   <div class="panel-header">
     <h2>Aktueller Einsatz</h2>
     <span class="spacer"></span>
@@ -470,6 +561,7 @@
       >
         <FaIcon icon={BellRing} size={14} />
         {busy ? 'Alarmiert …' : `Alarmieren${stagedVehicles.length ? ` (${stagedVehicleCount})` : ''}`}
+        <kbd aria-hidden="true">F3</kbd>
       </button>
     </div>
 
@@ -504,25 +596,40 @@
       <div bind:this={vehicleCombobox} class="vehicle-combobox" onfocusout={onComboboxFocusout}>
         <label>
           <FaIcon icon={Search} size={14} />
-          <span class="sr-only">Fahrzeug suchen und vormerken</span>
           <input
             type="text"
+            bind:this={searchInput}
+            aria-label="Fahrzeug suchen und vormerken"
             bind:value={vehicleSearch}
-            placeholder="Fahrzeug suchen …"
+            placeholder="Fahrzeug suchen, z. B. 2 hlf 1 dlk"
             autocomplete="off"
+            aria-keyshortcuts="F2"
             onfocus={() => (showResults = true)}
-            onkeydown={(event) => {
-              if (event.key === 'Escape') showResults = false;
-              if (event.key === 'Enter' && matchingVehicles[0]) stageVehicle(matchingVehicles[0]);
+            oninput={() => {
+              activeIndex = -1;
+              showResults = true;
             }}
+            onkeydown={onSearchKeydown}
           />
+          <kbd aria-hidden="true">F2</kbd>
           <FaIcon icon={ChevronDown} size={14} />
         </label>
         {#if showResults}
           <div class="vehicle-results" aria-label="Verfügbare Fahrzeuge">
-            {#each matchingVehicles as vehicle (vehicle.id)}
+            {#if countPick}
+              <div class="results-note">
+                Enter merkt {countPick.vehicles.length} vor{#each countPick.missing as item (item.group.terms.join(' '))}<span class="missing">{item.count} {item.group.terms.join(' ').toLocaleUpperCase('de')} nicht frei</span>{/each}
+              </div>
+            {/if}
+            {#each matchingVehicles as vehicle, index (vehicle.id)}
               {@const distance = distanceText(vehicle)}
-              <button aria-label={displayName(vehicle)} onclick={() => stageVehicle(vehicle)}>
+              <button
+                class:active={index === activeIndex}
+                aria-label={displayName(vehicle)}
+                aria-pressed={marked.has(vehicle.id)}
+                onclick={() => stageVehicle(vehicle)}
+              >
+                <span class="mark" aria-hidden="true">{#if marked.has(vehicle.id)}<FaIcon icon={Check} size={12} />{/if}</span>
                 {#if !isHiddenUnit(vehicle)}<StatusBadge value={vehicle.status} alarmFrom={vehicle.alarm_from_status} called={calledIds.has(vehicle.id)} />{/if}
                 <span class="result-identity"
                   ><strong>{displayName(vehicle)}</strong><small
@@ -541,6 +648,9 @@
                 description="Suchbegriff ändern oder den aktuellen Status prüfen."
               />
             {/each}
+            {#if matchingVehicles.length && !countPick}
+              <div class="results-note">Pfeiltasten wählen, Leertaste markiert, Enter merkt vor</div>
+            {/if}
           </div>
         {/if}
       </div>
@@ -675,7 +785,7 @@
             <EmptyState
               compact
               title="Noch keine Fahrzeuge zugeordnet"
-              description="Oben suchen oder in der Fahrzeugübersicht vormerken."
+              description="Oben suchen oder aus der Fahrzeugübersicht hierher ziehen."
             />
           {/if}
         </div>
@@ -712,9 +822,11 @@
         </div>
         <div class="feedback-form">
           <textarea
+            bind:this={feedbackInput}
             bind:value={feedbackText}
             rows="2"
-            placeholder="Rückmeldung hinzufügen …"
+            aria-keyshortcuts="F4"
+            placeholder="Rückmeldung hinzufügen … (F4)"
             onkeydown={(event) => {
               if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
                 event.preventDefault();
@@ -743,6 +855,48 @@
 <style>
   .current-event {
     position: relative;
+  }
+  .current-event.drop-active {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .current-event.drop-active .vehicle-rows {
+    background: var(--row-selected);
+  }
+  kbd {
+    padding: 0 4px;
+    border: 1px solid currentColor;
+    border-radius: 2px;
+    font: inherit;
+    font-size: 10px;
+    line-height: 14px;
+    opacity: 0.9;
+  }
+  .vehicle-results .active {
+    background: var(--row-selected);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .vehicle-results .active small,
+  .vehicle-combobox kbd {
+    color: var(--text);
+  }
+  .vehicle-results .mark {
+    display: inline-flex;
+    width: 12px;
+    color: var(--good-text);
+  }
+  .results-note {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 4px 8px;
+    color: var(--text-dim);
+    font-size: 11.5px;
+    background: var(--panel-header);
+  }
+  .results-note .missing {
+    color: var(--warn-text);
+    font-weight: 600;
   }
   .event-summary {
     display: grid;

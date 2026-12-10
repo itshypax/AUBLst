@@ -140,4 +140,14 @@ describe('Einsatzübersicht', () => {
     expect(screen.queryByText('Absicherung Stadtfest')).toBeNull();
     expect(screen.getByText('Unklare Rauchentwicklung')).toBeTruthy();
   });
+
+  it('schaltet auf eine Tabelle mit Spaltenköpfen um und merkt sich das', async () => {
+    localStorage.removeItem('eventsView');
+    render(EventsPanel);
+    await fireEvent.click(screen.getByRole('button', { name: 'Einsätze als Tabelle anzeigen' }));
+
+    expect(screen.getByText('Alter')).toBeTruthy();
+    expect(localStorage.getItem('eventsView')).toBe('table');
+    localStorage.removeItem('eventsView');
+  });
 });
