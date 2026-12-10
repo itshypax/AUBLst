@@ -72,6 +72,21 @@ describe('Zentrale', () => {
     expect(await screen.findByText('Mit Discord anmelden')).toBeTruthy();
   });
 
+  it('schickt eine abgelaufene Discord-Sitzung zurück zur Anmeldung', async () => {
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes('admin_whoami')
+          ? jsonResponse(200, { user: { name: 'Hypax' }, discord: true })
+          : jsonResponse(403, { error: 'Dein Discord-Konto hat keine Betreiberrechte oder die Anmeldung ist abgelaufen.' }),
+      ),
+    );
+    render(AdminPage);
+
+    expect(await screen.findByText('Mit Discord anmelden')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('Bitte neu anmelden');
+    expect(screen.queryByText('Hypax')).toBeNull();
+  });
+
   it('zeigt eine abgelehnte Discord-Anmeldung und räumt die Adresse auf', async () => {
     history.replaceState(null, '', '/admin/?login=denied#downloads');
     fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, { user: null, discord: true })));

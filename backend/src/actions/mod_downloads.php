@@ -440,7 +440,7 @@ function action_mod_manifest(PDO $pdo): void {
 // Nimmt die Hashliste von --publish und sagt, welche Dateien fehlen und
 // welche Stücke davon schon da sind.
 function action_mod_upload_start(PDO $pdo): void {
-    require_operator_key($pdo);
+    require_operator_key($pdo, true);
     mod_respond(static function () use ($pdo): void {
         $store = mod_store_dir();
         $files = get_json_input()['files'] ?? null;
@@ -484,7 +484,7 @@ function mod_upload_row(PDO $pdo, string $sha256): array {
 
 // Ein Stück als rohe Bytes. Es landet erst unter seinem Platz, wenn die Länge stimmt.
 function action_mod_upload_chunk(PDO $pdo): void {
-    require_operator_key($pdo);
+    require_operator_key($pdo, true);
     mod_respond(static function () use ($pdo): void {
         $store = mod_store_dir();
         $sha = mod_path_param('sha256');
@@ -521,7 +521,7 @@ function action_mod_upload_chunk(PDO $pdo): void {
 }
 
 function action_mod_upload_complete(PDO $pdo): void {
-    require_operator_key($pdo);
+    require_operator_key($pdo, true);
     mod_respond(static function () use ($pdo): void {
         $store = mod_store_dir();
         $sha = mod_path_param('sha256');
@@ -543,7 +543,7 @@ function action_mod_upload_complete(PDO $pdo): void {
 // Legt eine Version als Entwurf an. Ein Entwurf derselben Nummer wird ersetzt,
 // eine veröffentlichte oder zurückgezogene Version nicht.
 function action_mod_version_create(PDO $pdo): void {
-    require_operator_key($pdo);
+    require_operator_key($pdo, true);
     mod_respond(static function () use ($pdo): void {
         $data = get_json_input();
         $mod_id = mod_path_param('mod_id');
@@ -589,7 +589,7 @@ function action_mod_version_create(PDO $pdo): void {
 }
 
 function action_mod_version_publish(PDO $pdo): void {
-    require_operator_key($pdo);
+    require_operator_key($pdo, true);
     mod_respond(static function () use ($pdo): void {
         // Der Hub veröffentlicht den Entwurf, den er gerade angelegt hat.
         $stmt = $pdo->prepare("SELECT id FROM mod_versions WHERE mod_id = ? AND version = ? ORDER BY status = 'draft' DESC, id DESC LIMIT 1");
@@ -804,7 +804,7 @@ function mod_admin_releases(PDO $pdo): array {
 }
 
 function action_admin_mod_releases(PDO $pdo): void {
-    require_operator_key($pdo);
+    require_operator_key($pdo, true);
     respond_json(200, mod_admin_releases($pdo));
 }
 

@@ -41,8 +41,10 @@ const METRICS_SUMMARY_DAYS = 30;
 
 // Betreiber ist, wer per Discord angemeldet ist (Zentrale oder Hub) und die Rolle oder
 // eine eingetragene ID hat. Der OPERATOR_KEY bleibt Rückfall, falls Discord ausfällt.
-function require_operator_key(PDO $pdo): void {
-    $discord = operator_discord_user($pdo, discord_config(), $_SERVER, $_COOKIE, time());
+// $hub erlaubt das Hub-Token (X-Hub-Login): nur für Upload, Veröffentlichen und die
+// Versionsliste, damit ein Token auf einem Spiel-PC nicht die ganze Zentrale öffnet.
+function require_operator_key(PDO $pdo, bool $hub = false): void {
+    $discord = operator_discord_user($pdo, discord_config(), operator_request_server($_SERVER, $hub), $_COOKIE, time());
     if ($discord['user'] !== null) return;
     // Der Upload schickt rohe Bytes, dort steht der Schlüssel im Header statt im JSON.
     $key = trim((string)($_SERVER['HTTP_X_OPERATOR_KEY'] ?? ''));
@@ -59,6 +61,10 @@ function require_operator_key(PDO $pdo): void {
         respond_json(403, ['error' => 'Der Betreiber-Schlüssel stimmt nicht.']);
     }
     clear_auth_failures($pdo, true, 'operator');
+}
+
+function operator_request_server(array $server, bool $hub): array {
+    return $hub ? $server : array_diff_key($server, ['HTTP_X_HUB_LOGIN' => true]);
 }
 
 function action_metrics_summary(PDO $pdo): void {

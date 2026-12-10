@@ -50,6 +50,13 @@ export function saveOperatorKey(key: string): void {
   }
 }
 
+let sessionExpired: (() => void) | null = null;
+
+// Ohne Schlüssel kommt ein 403 nur von einer abgelaufenen oder entzogenen Discord-Anmeldung.
+export function onSessionExpired(callback: (() => void) | null): void {
+  sessionExpired = callback;
+}
+
 export async function operatorPost<T>(action: string, key: string, body: Record<string, unknown> = {}): Promise<T> {
   const res = await fetch(`${app.apiBase}?action=${action}`, {
     method: 'POST',
@@ -60,6 +67,7 @@ export async function operatorPost<T>(action: string, key: string, body: Record<
   const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
   if (!res.ok) {
     const message = data?.error ?? `Serverfehler ${res.status}`;
+    if (res.status === 403 && key === '') sessionExpired?.();
     throw res.status === 403 ? new OperatorKeyError(message) : new Error(message);
   }
   return (data ?? {}) as T;

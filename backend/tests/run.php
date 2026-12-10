@@ -1623,6 +1623,18 @@ test_case('Betreiber per Discord: Cookie oder Hub-Token, Rolle wird nachgeprüft
     expect_same(null, operator_discord_user($pdo, $cfg, [], [ADMIN_COOKIE => $session], $later, $discord_fake([hub_test_reply(200, ['roles' => ['777']])], $calls))['user']);
     expect_same(1, count($calls));
     expect_same('Anna', operator_discord_user($pdo, ['admin_user_ids' => ['42']] + $cfg, [], [ADMIN_COOKIE => $session], $later, $none)['user']['name'] ?? null, 'Feste ID ohne Rolle');
+
+    // Das Hub-Token zählt nur, wo die Aktion es erlaubt.
+    $pdo->prepare('UPDATE discord_users SET roles = ?, roles_checked_at = ?')->execute(['["999"]', $at($now - 60)]);
+    expect_same(['user' => null, 'sent' => false], operator_discord_user($pdo, $cfg, operator_request_server(['HTTP_X_HUB_LOGIN' => $hub], false), [], $now, $none));
+    expect_same('Anna', operator_discord_user($pdo, $cfg, operator_request_server(['HTTP_X_HUB_LOGIN' => $hub], true), [], $now, $none)['user']['name'] ?? null);
+
+    // Antwortet Discord nicht, hält die Betreiber-Rolle eine Stunde, nicht einen Tag.
+    $down = $discord_fake([hub_test_reply(500), hub_test_reply(500)]);
+    $pdo->prepare('UPDATE discord_users SET roles_checked_at = ?')->execute([$at($now - 3000)]);
+    expect_same('Anna', operator_discord_user($pdo, $cfg, [], [ADMIN_COOKIE => $session], $now, $down)['user']['name'] ?? null);
+    $pdo->prepare('UPDATE discord_users SET roles_checked_at = ?')->execute([$at($now - 4000)]);
+    expect_same(null, operator_discord_user($pdo, $cfg, [], [ADMIN_COOKIE => $session], $now, $down)['user']);
 });
 
 test_case('Hub-Login: Rollen-Zwischenstand', static function () use ($discord_cfg, $discord_fake): void {
