@@ -88,7 +88,11 @@ function action_session_statistics(PDO $pdo): void {
 }
 
 function action_sync(PDO $pdo): void {
-    $data = get_json_input();
+    respond_json(200, ['ok' => true, 'session_id' => sync_session($pdo, get_json_input())]);
+}
+
+// Übernimmt einen Sync des Spiels und liefert die Sitzungs-ID. Auch der Takt der Adapter-API v2 nimmt diesen Weg.
+function sync_session(PDO $pdo, array $data) {
     $token = $data['session_token'] ?? null;
     if (!$token) respond_json(400, ['error' => 'Missing session_token']);
 
@@ -217,5 +221,5 @@ function action_sync(PDO $pdo): void {
     // Ein 505 oder nachgefasster 204 aus der Transaktion, siehe command_cache_bump.
     if ($orgl_reports || !empty($vehicle_changes['commands'])) command_cache_bump($sid);
     revision_cache_refresh($pdo, $sid);
-    respond_json(200, ['ok' => true, 'session_id' => $sid]);
+    return $sid;
 }

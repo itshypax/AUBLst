@@ -16,10 +16,15 @@ function action_adapter_log(PDO $pdo): void {
     if (!is_array($entries) || !array_is_list($entries) || count($entries) > SESSION_LOG_MAX_ENTRIES) {
         respond_json(400, ['error' => 'entries muss eine Liste mit höchstens ' . SESSION_LOG_MAX_ENTRIES . ' Einträgen sein']);
     }
+    respond_json(200, ['ok' => true, 'stored' => store_adapter_log($pdo, $session, $entries, $data['status'] ?? null)]);
+}
+
+// Speichert Fenster-Log und Adapterstatus, gemeinsam für v1 und den Takt der Adapter-API v2.
+function store_adapter_log(PDO $pdo, array $session, array $entries, $status): int {
     $rows = normalize_adapter_log_entries($entries, new DateTimeImmutable('now', app_time_zone()));
 
     // Ab Adapter 1.5 kommt bei jeder Lieferung mit, ob Spiel und Runde laufen.
-    $status = normalize_adapter_status($data['status'] ?? null);
+    $status = normalize_adapter_status($status);
     if ($status !== null) {
         $stmt = $pdo->prepare('UPDATE sessions SET adapter_status = ?, adapter_seen_at = CURRENT_TIMESTAMP WHERE id = ?');
         $stmt->execute([json_encode($status), (int)$session['id']]);
@@ -28,6 +33,7 @@ function action_adapter_log(PDO $pdo): void {
         send_game_sync($pdo, $stmt->fetch(), new DateTimeImmutable('now', app_time_zone()));
     }
 
+    if (!$rows) return 0;
     $count = $pdo->prepare('SELECT COUNT(*) FROM session_log WHERE session_id = ?');
     $count->execute([(int)$session['id']]);
     $room = max(0, SESSION_LOG_MAX_PER_SESSION - (int)$count->fetchColumn());
@@ -37,7 +43,7 @@ function action_adapter_log(PDO $pdo): void {
     foreach ($rows as $row) {
         $insert->execute([(int)$session['id'], $row['created_at'], $row['level'], $row['text']]);
     }
-    respond_json(200, ['ok' => true, 'stored' => count($rows)]);
+    return count($rows);
 }
 
 // Ungültige Einträge fallen weg statt die ganze Lieferung abzulehnen. Die Uhr

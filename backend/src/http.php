@@ -35,7 +35,33 @@ function send_cors_headers(): void {
     header('Access-Control-Allow-Methods: GET, POST, PATCH, PUT, DELETE, OPTIONS');
 }
 
+// Die Adapter-API v2 meldet Fehler als Objekt mit Code und Wiederholhinweis.
+// adapter.php schaltet das für /v2/… ein, alle anderen Wege bleiben bei {"error": "Text"}.
+function adapter_v2_errors(?bool $on = null): bool {
+    static $enabled = false;
+    if ($on !== null) $enabled = $on;
+    return $enabled;
+}
+
+// retry sagt dem Hub, ob dieselben Daten später durchgehen. Nur dann hebt er sie auf,
+// sonst verwirft er sie nach einigen Versuchen.
+function adapter_error(int $code, string $message): array {
+    $codes = [
+        400 => 'bad_request', 401 => 'unauthorized', 403 => 'forbidden', 404 => 'not_found',
+        405 => 'method_not_allowed', 409 => 'conflict', 413 => 'too_large', 422 => 'invalid_payload',
+        429 => 'rate_limited', 503 => 'unavailable',
+    ];
+    return [
+        'code' => $codes[$code] ?? ($code >= 500 ? 'server_error' : 'error'),
+        'message' => $message,
+        'retry' => in_array($code, [429, 503], true),
+    ];
+}
+
 function respond_json(int $code, $data): void {
+    if ($code >= 400 && adapter_v2_errors() && is_array($data) && is_string($data['error'] ?? null)) {
+        $data['error'] = adapter_error($code, $data['error']);
+    }
     http_response_code($code);
     header('Content-Type: application/json');
     header('Cache-Control: no-store');
@@ -45,7 +71,7 @@ function respond_json(int $code, $data): void {
     exit;
 }
 
-// Die Adapter-API v1 bringt den Sitzungscode im Header mit. adapter.php legt ihn
+// Die Adapter-API ab v1 bringt den Sitzungscode im Header mit. adapter.php legt ihn
 // hier ab, und get_json_input() reicht ihn an die Actions weiter, als stünde er im Body.
 function request_session_token(?string $token = null): ?string {
     static $stored = null;
