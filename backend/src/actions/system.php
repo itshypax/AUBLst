@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/admin_login.php';
+
 function action_capabilities(PDO $pdo): void {
     respond_json(200, [
         'api_version' => 1,
@@ -37,19 +39,32 @@ function action_metrics_record(PDO $pdo): void {
 // Fehlversuche laufen über dieselbe Sperre wie falsche PINs.
 const METRICS_SUMMARY_DAYS = 30;
 
-function require_operator_key(PDO $pdo): void {
-    if (OPERATOR_KEY === '') {
-        respond_json(404, ['error' => 'Die Betreiberansicht ist nicht eingerichtet (OPERATOR_KEY fehlt).']);
-    }
+// Betreiber ist, wer per Discord angemeldet ist (Zentrale oder Hub) und die Rolle oder
+// eine eingetragene ID hat. Der OPERATOR_KEY bleibt Rückfall, falls Discord ausfällt.
+// $hub erlaubt das Hub-Token (X-Hub-Login): nur für Upload, Veröffentlichen und die
+// Versionsliste, damit ein Token auf einem Spiel-PC nicht die ganze Zentrale öffnet.
+function require_operator_key(PDO $pdo, bool $hub = false): void {
+    $discord = operator_discord_user($pdo, discord_config(), operator_request_server($_SERVER, $hub), $_COOKIE, time());
+    if ($discord['user'] !== null) return;
     // Der Upload schickt rohe Bytes, dort steht der Schlüssel im Header statt im JSON.
     $key = trim((string)($_SERVER['HTTP_X_OPERATOR_KEY'] ?? ''));
     if ($key === '') $key = trim((string)(get_json_input()['operator_key'] ?? ''));
+    if ($discord['sent'] && $key === '') {
+        respond_json(403, ['error' => 'Dein Discord-Konto hat keine Betreiberrechte oder die Anmeldung ist abgelaufen.']);
+    }
+    if (OPERATOR_KEY === '') {
+        respond_json(404, ['error' => 'Die Betreiberansicht ist nicht eingerichtet (OPERATOR_KEY fehlt).']);
+    }
     guard_auth_rate_limit($pdo, true, 'operator');
     if ($key === '' || !hash_equals(OPERATOR_KEY, $key)) {
         record_auth_failure($pdo, true, 'operator');
         respond_json(403, ['error' => 'Der Betreiber-Schlüssel stimmt nicht.']);
     }
     clear_auth_failures($pdo, true, 'operator');
+}
+
+function operator_request_server(array $server, bool $hub): array {
+    return $hub ? $server : array_diff_key($server, ['HTTP_X_HUB_LOGIN' => true]);
 }
 
 function action_metrics_summary(PDO $pdo): void {

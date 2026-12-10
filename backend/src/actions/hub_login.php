@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../discord.php';
+require_once __DIR__ . '/admin_login.php';
 
 // Anmeldung des Hubs mit Discord: Der Browser landet nur mit einem Einmal-Code
 // beim Hub, das Token holt der Hub selbst. Code und Token liegen nur als SHA-256.
@@ -37,14 +38,15 @@ function hub_login_loopback(array $request, string $result): array {
     return ['redirect' => 'http://127.0.0.1:' . (int)$request['port'] . '/callback?hub_state=' . $request['hub_state'] . '&' . $result];
 }
 
-function hub_login_callback(PDO $pdo, array $cfg, array $query, int $now, callable|string $http = 'discord_request'): array {
+function hub_login_callback(PDO $pdo, array $cfg, array $query, int $now, callable|string $http = 'discord_request', ?string $admin_state = null): array {
     $state = $query['state'] ?? null;
     $select = $pdo->prepare('SELECT port, hub_state, join_guild FROM hub_login_requests WHERE state = ? AND code_hash IS NULL AND expires_at >= ?');
     $select->execute([is_string($state) ? $state : '', hub_login_time($now)]);
     $request = $select->fetch();
-    if (!$request) return ['status' => 400, 'error' => 'Diese Anmeldung ist abgelaufen. Bitte im Hub neu starten.'];
+    if (!$request) return ['status' => 400, 'error' => 'Diese Anmeldung ist abgelaufen. Bitte im Hub oder in der Zentrale neu starten.'];
     // Ab hier ist der state verbraucht, auch bei Fehlern.
     $pdo->prepare('DELETE FROM hub_login_requests WHERE state = ?')->execute([$state]);
+    if ((int)$request['port'] === ADMIN_LOGIN_PORT) return admin_login_finish($pdo, $cfg, $query, $now, $http, $admin_state);
     $code = $query['code'] ?? null;
     if (isset($query['error']) || !is_string($code) || $code === '') {
         return hub_login_loopback($request, ($query['error'] ?? null) === 'access_denied' ? 'error=denied' : 'error=failed');
@@ -111,7 +113,7 @@ function hub_login_user(PDO $pdo, string $token, int $now): ?array {
 }
 
 // Rollen aus dem Zwischenstand; nach 10 Minuten neu abfragen. Antwortet Discord nicht, gilt der alte Stand bis 24 Stunden.
-function hub_login_roles(PDO $pdo, array $cfg, string $discord_id, int $now, callable|string $http = 'discord_request'): array {
+function hub_login_roles(PDO $pdo, array $cfg, string $discord_id, int $now, callable|string $http = 'discord_request', int $stale = 86400): array {
     $select = $pdo->prepare('SELECT roles, roles_checked_at FROM discord_users WHERE discord_id = ?');
     $select->execute([$discord_id]);
     $row = $select->fetch();
@@ -128,7 +130,7 @@ function hub_login_roles(PDO $pdo, array $cfg, string $discord_id, int $now, cal
             ->execute([json_encode($fresh), hub_login_time($now), $discord_id]);
         return $fresh;
     }
-    return $checked !== null && (string)$checked >= hub_login_time($now - 86400) ? $stored : [];
+    return $checked !== null && (string)$checked >= hub_login_time($now - $stale) ? $stored : [];
 }
 
 function hub_login_logout(PDO $pdo, array $cfg, string $token, callable|string $http = 'discord_request'): void {
@@ -145,17 +147,22 @@ function hub_login_logout(PDO $pdo, array $cfg, string $token, callable|string $
     if ($problem !== null) error_log('[aublst] Hub-Rolle beim Abmelden: ' . $problem);
 }
 
-// Ein discord_users-Eintrag bleibt, solange ein Token oder ein offener Login auf ihn zeigt.
+// Ein discord_users-Eintrag bleibt, solange ein Token, eine Sitzung der Zentrale oder ein offener Login auf ihn zeigt.
 function delete_expired_hub_logins(PDO $pdo, int $now): array {
     $time = hub_login_time($now);
     $result = [];
-    foreach (['requests' => 'DELETE FROM hub_login_requests WHERE expires_at < ?', 'logins' => 'DELETE FROM hub_logins WHERE expires_at < ?'] as $key => $sql) {
+    foreach ([
+        'requests' => 'DELETE FROM hub_login_requests WHERE expires_at < ?',
+        'logins' => 'DELETE FROM hub_logins WHERE expires_at < ?',
+        'admin_sessions' => 'DELETE FROM admin_sessions WHERE expires_at < ?',
+    ] as $key => $sql) {
         $stmt = $pdo->prepare($sql);
         $stmt->execute([$time]);
         $result[$key] = $stmt->rowCount();
     }
     $stmt = $pdo->prepare('DELETE FROM discord_users
         WHERE discord_id NOT IN (SELECT discord_id FROM hub_logins)
+          AND discord_id NOT IN (SELECT discord_id FROM admin_sessions)
           AND discord_id NOT IN (SELECT discord_id FROM hub_login_requests WHERE discord_id IS NOT NULL AND expires_at >= ?)');
     $stmt->execute([$time]);
     $result['users'] = $stmt->rowCount();

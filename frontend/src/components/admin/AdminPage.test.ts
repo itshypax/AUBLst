@@ -33,11 +33,69 @@ afterEach(() => {
 });
 
 describe('Zentrale', () => {
-  it('fragt ohne gemerkten Schlüssel zuerst den Schlüssel ab', () => {
+  it('fragt ohne Discord-Anmeldung auf dem Server zuerst den Schlüssel ab', async () => {
     render(AdminPage);
 
+    expect(await screen.findByLabelText('Betreiber-Schlüssel')).toBeTruthy();
+    expect(fetchMock.mock.calls.map(actionOf)).toEqual(['admin_whoami']);
+    expect(screen.queryByText('Mit Discord anmelden')).toBeNull();
+  });
+
+  it('bietet Discord an und den Schlüssel nur als Rückfall', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, { user: null, discord: true })));
+    render(AdminPage);
+
+    const link = await screen.findByRole('link', { name: 'Mit Discord anmelden' });
+    expect(link.getAttribute('href')).toBe('/backend/discord.php/admin');
+    expect(screen.queryByLabelText('Betreiber-Schlüssel')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Mit Betreiberschlüssel anmelden' }));
     expect(screen.getByLabelText('Betreiber-Schlüssel')).toBeTruthy();
-    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('lässt eine Discord-Sitzung ohne Schlüssel herein und meldet sie ab', async () => {
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes('admin_whoami')
+          ? jsonResponse(200, { user: { name: 'Hypax' }, discord: true })
+          : jsonResponse(200, { mods: [], ok: true }),
+      ),
+    );
+    render(AdminPage);
+
+    await screen.findByRole('table');
+    expect(screen.getByText('Hypax')).toBeTruthy();
+    const modsCall = fetchMock.mock.calls.find((call) => actionOf(call) === 'admin_mods');
+    expect(JSON.parse(modsCall![1].body)).toEqual({ operator_key: '' });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Abmelden' }));
+    expect(fetchMock.mock.calls.map(actionOf)).toContain('admin_logout');
+    expect(await screen.findByText('Mit Discord anmelden')).toBeTruthy();
+  });
+
+  it('schickt eine abgelaufene Discord-Sitzung zurück zur Anmeldung', async () => {
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes('admin_whoami')
+          ? jsonResponse(200, { user: { name: 'Hypax' }, discord: true })
+          : jsonResponse(403, { error: 'Dein Discord-Konto hat keine Betreiberrechte oder die Anmeldung ist abgelaufen.' }),
+      ),
+    );
+    render(AdminPage);
+
+    expect(await screen.findByText('Mit Discord anmelden')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('Bitte neu anmelden');
+    expect(screen.queryByText('Hypax')).toBeNull();
+  });
+
+  it('zeigt eine abgelehnte Discord-Anmeldung und räumt die Adresse auf', async () => {
+    history.replaceState(null, '', '/admin/?login=denied#downloads');
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, { user: null, discord: true })));
+    render(AdminPage);
+
+    expect((await screen.findByRole('alert')).textContent).toContain('keine Betreiberrechte');
+    expect(location.search).toBe('');
+    expect(location.hash).toBe('#downloads');
+    history.replaceState(null, '', '/');
   });
 
   it('prüft den gemerkten Schlüssel und zeigt die Mods', async () => {
@@ -45,8 +103,9 @@ describe('Zentrale', () => {
     render(AdminPage);
 
     await screen.findByRole('table');
-    expect(actionOf(fetchMock.mock.calls[0])).toBe('admin_mods');
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ operator_key: 'geheim' });
+    expect(fetchMock.mock.calls.map(actionOf)).toContain('admin_whoami');
+    const modsCall = fetchMock.mock.calls.find((call) => actionOf(call) === 'admin_mods');
+    expect(JSON.parse(modsCall![1].body)).toEqual({ operator_key: 'geheim' });
     expect(screen.queryByLabelText('Betreiber-Schlüssel')).toBeNull();
   });
 
@@ -55,16 +114,15 @@ describe('Zentrale', () => {
     fetchMock.mockResolvedValue(jsonResponse(403, { error: 'Der Betreiber-Schlüssel stimmt nicht.' }));
     render(AdminPage);
 
-    await screen.findByRole('alert');
+    expect(await screen.findByLabelText('Betreiber-Schlüssel')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain('stimmt nicht');
-    expect(screen.getByLabelText('Betreiber-Schlüssel')).toBeTruthy();
     expect(sessionStorage.getItem(OPERATOR_KEY_STORAGE)).toBeNull();
   });
 
   it('merkt sich einen eingegebenen Schlüssel nach erfolgreicher Prüfung', async () => {
     render(AdminPage);
 
-    await fireEvent.input(screen.getByLabelText('Betreiber-Schlüssel'), { target: { value: 'geheim' } });
+    await fireEvent.input(await screen.findByLabelText('Betreiber-Schlüssel'), { target: { value: 'geheim' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
 
     await screen.findByRole('table');

@@ -156,10 +156,14 @@ umgerechnet.
 Unter `/admin/` liegt die Zentrale für den Betreiber: Mods (Name und
 Kartenbild setzen, Herkunft von Karte und Straßennetz sehen), laufende
 Sitzungen mit Spieler-, Fahrzeug- und Einsatzzahlen zum Beenden, die
-Tagesaggregate und das Adapter-Log der letzten 24 Stunden. Sie fragt einmal
-den `OPERATOR_KEY` ab und merkt ihn für den Tab; ohne gesetzten Schlüssel
-antwortet der Server mit 404. Das Straßennetz zeichnet weiterhin der
-Routing-Editor, der nur lokal läuft.
+Tagesaggregate und das Adapter-Log der letzten 24 Stunden. Angemeldet wird mit
+Discord: Rein kommt, wer die Rolle `DISCORD_ADMIN_ROLE_ID` hat oder mit seiner
+Discord-ID in `DISCORD_ADMIN_USER_IDS` steht. Die Rolle prüft der Server alle
+zehn Minuten neu, die Sitzung gilt zwölf Stunden. Als Rückfall bleibt der
+`OPERATOR_KEY`, den die Seite für den Tab merkt; ist weder Discord noch ein
+Schlüssel eingerichtet, antwortet der Server mit 404. Mit derselben Discord-
+Anmeldung veröffentlicht auch der Hub (Header `X-Hub-Login`). Das Straßennetz
+zeichnet weiterhin der Routing-Editor, der nur lokal läuft.
 
 ### Fahrzeug-Gruppierung
 

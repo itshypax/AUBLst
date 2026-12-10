@@ -446,3 +446,11 @@ CREATE TABLE IF NOT EXISTS discord_users (
   roles TEXT NOT NULL,
   roles_checked_at DATETIME NULL
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  token_hash CHAR(64) PRIMARY KEY,
+  discord_id VARCHAR(20) NOT NULL,
+  created_at DATETIME NOT NULL,
+  expires_at DATETIME NOT NULL,
+  INDEX idx_admin_session_user (discord_id)
+) ENGINE=InnoDB;

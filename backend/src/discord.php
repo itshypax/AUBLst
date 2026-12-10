@@ -11,6 +11,8 @@ function discord_config(): array {
         'guild_id' => DISCORD_GUILD_ID,
         'hub_role_id' => DISCORD_HUB_ROLE_ID,
         'redirect_uri' => DISCORD_REDIRECT_URI,
+        'admin_role_id' => DISCORD_ADMIN_ROLE_ID,
+        'admin_user_ids' => array_values(array_filter(array_map('trim', explode(',', DISCORD_ADMIN_USER_IDS)), 'ctype_digit')),
     ];
 }
 
