@@ -1,4 +1,4 @@
-import { isActionUnit, isHiddenUnit, mainTab, sortVehiclesByAlarmPriority, station } from './classify';
+import { isActionUnit, isHiddenUnit, mainTab, sortVehiclesByAlarmPriority, station, WORKS_FIRE_STATION } from './classify';
 import { decodeEntities } from './text';
 import type { Assignment, EventItem, Vehicle } from './types';
 
@@ -42,8 +42,9 @@ export function monitorStationsLabel(stations: readonly MonitorStation[]): strin
   return `Wache ${items.join(' + ')}${suffix}`;
 }
 
-// Die Notarztwache 42 (Wache 5 der Submod) hat keinen eigenen Spieler, sie läuft beim Spieler der Wache 4 mit.
-const MONITOR_HOME: Record<string, MonitorStation> = { '5': '4' };
+// Die Notarztwache 42 (Wache 5 der Submod) hat keinen eigenen Spieler, sie läuft beim Spieler der Wache 4 mit,
+// die Werkfeuerwehr VAW beim Spieler der Wache 3.
+const MONITOR_HOME: Record<string, MonitorStation> = { '5': '4', [WORKS_FIRE_STATION]: '3' };
 
 function belongsToStations(vehicle: Vehicle, stations: readonly MonitorStation[]): boolean {
   const rescue = mainTab(vehicle) === 'rescue';

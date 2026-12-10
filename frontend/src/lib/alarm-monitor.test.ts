@@ -192,6 +192,25 @@ describe('Alarmmonitor', () => {
     expect(monitorVehicles(fleet, ['RD']).length).toBe(3);
   });
 
+  it('zeigt die Werkfeuerwehr VAW beim Spieler der Wache 3', () => {
+    const unit = (id: number, game_vehicle_id: string, type: string): Vehicle => ({
+      id,
+      game_vehicle_id,
+      name: game_vehicle_id.replaceAll('_', '-'),
+      type,
+      modes: null,
+      x: 0,
+      y: 0,
+      status: 2,
+      assigned_player_id: null,
+    });
+    const fleet = [unit(1, 'VA99_PKW_1', '7'), unit(2, 'VA99_KLF_1', '200')];
+
+    expect(monitorVehicles(fleet, ['3']).map((vehicle) => vehicle.id).sort()).toEqual([1, 2]);
+    expect(monitorVehicles(fleet, ['3', 'FW']).length).toBe(2);
+    expect(monitorVehicles(fleet, ['4', 'RD'])).toEqual([]);
+  });
+
   it('ordnet einer Wache nur aktive Einsätze ihrer Fahrzeuge zu', () => {
     expect(monitorEvents(events, assignments, vehicles, ['1']).map((event) => event.id)).toEqual([11, 10]);
     expect(monitorEvents(events, assignments, vehicles, ['2']).map((event) => event.id)).toEqual([11]);
