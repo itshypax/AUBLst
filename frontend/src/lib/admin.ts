@@ -391,15 +391,17 @@ export async function deleteModVersion(key: string, versionId: number): Promise<
 
 export type NotesBlock = { kind: 'heading' | 'item' | 'text'; text: string };
 
-// Dieselbe kleine Auszeichnung wie im Hub: "# " für Abschnitte, "- " für Punkte.
+// Wie notes.rs im Hub: "# " bis "### " oder eine ganze Zeile **fett** beginnt einen
+// Abschnitt, "- ", "* " und "• " einen Punkt.
 export function parseNotes(notes: string): NotesBlock[] {
   return notes
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line !== '')
     .map((line) => {
-      if (line.startsWith('#')) return { kind: 'heading', text: line.replace(/^#+\s*/, '') };
-      if (/^[-*]\s/.test(line)) return { kind: 'item', text: line.slice(2).trim() };
+      const heading = /^#{1,3} (.*)$/.exec(line) ?? /^\*\*((?:(?!\*\*).)+)\*\*$/.exec(line);
+      if (heading) return { kind: 'heading', text: heading[1].trim() };
+      if (/^[-*•] /.test(line)) return { kind: 'item', text: line.slice(2).trim() };
       return { kind: 'text', text: line };
     });
 }

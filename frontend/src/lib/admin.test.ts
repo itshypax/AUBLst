@@ -82,11 +82,14 @@ describe('Zentrale', () => {
 
 describe('Versionshinweise', () => {
   it('liest Abschnitte, Punkte und Text wie der Hub', () => {
-    expect(parseNotes('# Neu\r\n- Busbahnhof\n\n* Tankstelle\nSonst nichts')).toEqual([
+    expect(parseNotes('# Neu\r\n- Busbahnhof\n\n* Tankstelle\n**Behoben**\n• WLF\n#Kein Abschnitt\n#### Auch nicht')).toEqual([
       { kind: 'heading', text: 'Neu' },
       { kind: 'item', text: 'Busbahnhof' },
       { kind: 'item', text: 'Tankstelle' },
-      { kind: 'text', text: 'Sonst nichts' },
+      { kind: 'heading', text: 'Behoben' },
+      { kind: 'item', text: 'WLF' },
+      { kind: 'text', text: '#Kein Abschnitt' },
+      { kind: 'text', text: '#### Auch nicht' },
     ]);
   });
 });
