@@ -273,21 +273,32 @@ function mod_role_ids(array $roles): array {
 function mod_catalog(PDO $pdo, array $codes, array $roles = []): array {
     $hashes = array_values(array_unique(array_map('mod_code_hash', $codes)));
     $roles = mod_role_ids($roles);
+    $matched = [];
+    $code_channels = [];
+    if ($hashes) {
+        $in = implode(',', array_fill(0, count($hashes), '?'));
+        $known = $pdo->prepare("SELECT channel_id, code_hash FROM mod_channel_codes WHERE code_hash IN ($in)");
+        $known->execute($hashes);
+        foreach ($known->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $matched[(string)$row['code_hash']] = true;
+            $code_channels[] = (int)$row['channel_id'];
+        }
+        // Die Zentrale zeigt, welcher Tester-Code zuletzt benutzt wurde.
+        if ($matched) $pdo->prepare("UPDATE mod_channel_codes SET last_used_at = CURRENT_TIMESTAMP WHERE code_hash IN ($in)")->execute($hashes);
+    }
     $where = 'c.is_public = 1';
-    if ($hashes) $where .= ' OR c.code_hash IN (' . implode(',', array_fill(0, count($hashes), '?')) . ')';
+    if ($code_channels) $where .= ' OR c.id IN (' . implode(',', array_fill(0, count($code_channels), '?')) . ')';
     if ($roles) $where .= ' OR c.discord_role_id IN (' . implode(',', array_fill(0, count($roles), '?')) . ')';
-    $stmt = $pdo->prepare("SELECT c.id, c.mod_id, c.name, c.is_public, c.code_hash, m.name AS mod_name
+    $stmt = $pdo->prepare("SELECT c.id, c.mod_id, c.name, c.is_public, m.name AS mod_name
         FROM mod_channels c LEFT JOIN mods m ON m.mod_id = c.mod_id
         WHERE $where ORDER BY c.mod_id, c.is_public DESC, c.name");
-    $stmt->execute([...$hashes, ...$roles]);
+    $stmt->execute([...$code_channels, ...$roles]);
     $latest = $pdo->prepare("SELECT version, folder, base_folder, base_label, notes, published_at, file_count, total_bytes, download_bytes
         FROM mod_versions WHERE channel_id = ? AND status = 'published'
         ORDER BY published_at DESC, id DESC");
 
     $mods = [];
-    $matched = [];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $channel) {
-        if ($channel['code_hash'] !== null) $matched[$channel['code_hash']] = true;
         $latest->execute([$channel['id']]);
         $published = $latest->fetchAll(PDO::FETCH_ASSOC);
         if (!$published) continue;
@@ -322,16 +333,21 @@ function mod_catalog(PDO $pdo, array $codes, array $roles = []): array {
 }
 
 function mod_published_version(PDO $pdo, string $mod_id, string $version, array $codes, array $roles = []): ?array {
-    $stmt = $pdo->prepare("SELECT v.*, c.name AS channel_name, c.is_public, c.code_hash, c.discord_role_id
+    // Eine beförderte Version steht in mehreren Kanälen; es reicht, einen davon sehen zu dürfen.
+    $stmt = $pdo->prepare("SELECT v.*, c.name AS channel_name, c.is_public, c.discord_role_id
         FROM mod_versions v JOIN mod_channels c ON c.id = v.channel_id
-        WHERE v.mod_id = ? AND v.version = ? AND v.status = 'published'");
+        WHERE v.mod_id = ? AND v.version = ? AND v.status = 'published'
+        ORDER BY c.is_public DESC, v.id");
     $stmt->execute([$mod_id, $version]);
-    $row = $stmt->fetch(PDO::FETCH_ASSOC);
-    if (!$row) return null;
-    if ($row['is_public']) return $row;
-    if ($row['discord_role_id'] !== null && in_array((string)$row['discord_role_id'], mod_role_ids($roles), true)) return $row;
-    foreach ($codes as $code) {
-        if ($row['code_hash'] !== null && hash_equals((string)$row['code_hash'], mod_code_hash($code))) return $row;
+    $hashes = array_values(array_unique(array_map('mod_code_hash', $codes)));
+    $has_code = $pdo->prepare('SELECT 1 FROM mod_channel_codes WHERE channel_id = ? AND code_hash = ?');
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        if ($row['is_public']) return $row;
+        if ($row['discord_role_id'] !== null && in_array((string)$row['discord_role_id'], mod_role_ids($roles), true)) return $row;
+        foreach ($hashes as $hash) {
+            $has_code->execute([$row['channel_id'], $hash]);
+            if ($has_code->fetchColumn()) return $row;
+        }
     }
     return null;
 }
@@ -545,7 +561,9 @@ function action_mod_version_create(PDO $pdo): void {
         if ($missing) throw new ModRequestError(409, count($missing) . ' Dateien fehlen noch auf dem Server.');
 
         $pdo->beginTransaction();
-        $existing = $pdo->prepare('SELECT id, status FROM mod_versions WHERE mod_id = ? AND version = ?');
+        // Die Nummer gilt je Mod über alle Kanäle. Steht sie mehrfach da (befördert),
+        // kommt eine veröffentlichte oder zurückgezogene vor dem Entwurf und sperrt sie.
+        $existing = $pdo->prepare("SELECT id, status FROM mod_versions WHERE mod_id = ? AND version = ? ORDER BY status = 'draft', id");
         $existing->execute([$mod_id, $version]);
         $row = $existing->fetch(PDO::FETCH_ASSOC);
         if ($row && $row['status'] !== 'draft') {
@@ -573,7 +591,8 @@ function action_mod_version_create(PDO $pdo): void {
 function action_mod_version_publish(PDO $pdo): void {
     require_operator_key($pdo, true);
     mod_respond(static function () use ($pdo): void {
-        $stmt = $pdo->prepare('SELECT id FROM mod_versions WHERE mod_id = ? AND version = ?');
+        // Der Hub veröffentlicht den Entwurf, den er gerade angelegt hat.
+        $stmt = $pdo->prepare("SELECT id FROM mod_versions WHERE mod_id = ? AND version = ? ORDER BY status = 'draft' DESC, id DESC LIMIT 1");
         $stmt->execute([mod_path_param('mod_id'), mod_path_param('version')]);
         $id = $stmt->fetchColumn();
         if ($id === false) throw new ModRequestError(404, 'Diese Version gibt es nicht.');
@@ -732,11 +751,10 @@ function mod_announce_version(PDO $pdo, int $id, ?callable $post = null): ?strin
 
 // ---------------------------------------------------------------- Zentrale
 
-function action_admin_mod_releases(PDO $pdo): void {
-    require_operator_key($pdo, true);
-    $channels = $pdo->query('SELECT id, mod_id, name, is_public, code_hash IS NOT NULL AS has_code, discord_role_id, created_at
+function mod_admin_releases(PDO $pdo): array {
+    $channels = $pdo->query('SELECT id, mod_id, name, is_public, discord_role_id, created_at
         FROM mod_channels ORDER BY mod_id, is_public DESC, name')->fetchAll(PDO::FETCH_ASSOC);
-    $versions = $pdo->query('SELECT id, channel_id, version, base_label, status, file_count, total_bytes, download_bytes, created_at, published_at, discord_error
+    $versions = $pdo->query('SELECT id, channel_id, version, base_label, notes, status, file_count, total_bytes, download_bytes, created_at, published_at, discord_error
         FROM mod_versions ORDER BY created_at DESC, id DESC')->fetchAll(PDO::FETCH_ASSOC);
     $by_channel = [];
     foreach ($versions as $v) {
@@ -744,6 +762,7 @@ function action_admin_mod_releases(PDO $pdo): void {
             'id' => (int)$v['id'],
             'version' => (string)$v['version'],
             'base_label' => (string)$v['base_label'],
+            'notes' => (string)$v['notes'],
             'status' => (string)$v['status'],
             'file_count' => (int)$v['file_count'],
             'total_bytes' => (int)$v['total_bytes'],
@@ -753,47 +772,205 @@ function action_admin_mod_releases(PDO $pdo): void {
             'discord_error' => $v['discord_error'] !== null ? (string)$v['discord_error'] : null,
         ];
     }
+    $codes = [];
+    foreach ($pdo->query('SELECT id, channel_id, label, created_at, last_used_at FROM mod_channel_codes ORDER BY created_at, id')->fetchAll(PDO::FETCH_ASSOC) as $c) {
+        $codes[(int)$c['channel_id']][] = [
+            'id' => (int)$c['id'],
+            'label' => (string)$c['label'],
+            'created_at' => (string)$c['created_at'],
+            'last_used_at' => $c['last_used_at'] !== null ? (string)$c['last_used_at'] : null,
+        ];
+    }
+    $names = [];
+    foreach ($pdo->query('SELECT mod_id, name FROM mods WHERE name IS NOT NULL')->fetchAll(PDO::FETCH_ASSOC) as $m) $names[(string)$m['mod_id']] = (string)$m['name'];
     $store = $pdo->query('SELECT COUNT(*) AS files, COALESCE(SUM(size), 0) AS bytes FROM mod_files')->fetch(PDO::FETCH_ASSOC);
-    respond_json(200, [
+    return [
         'enabled' => MOD_STORE_DIR !== '' && DL_SIGNING_KEY !== '',
         'store' => ['files' => (int)$store['files'], 'bytes' => (int)$store['bytes']],
         'uploads' => (int)$pdo->query('SELECT COUNT(*) FROM mod_uploads')->fetchColumn(),
+        'mod_names' => $names,
         'channels' => array_map(static fn(array $c): array => [
             'id' => (int)$c['id'],
             'mod_id' => (string)$c['mod_id'],
             'name' => (string)$c['name'],
             'public' => (bool)$c['is_public'],
-            'has_code' => (bool)$c['has_code'],
+            // Ältere Hubs lesen has_code.
+            'has_code' => isset($codes[(int)$c['id']]),
+            'codes' => $codes[(int)$c['id']] ?? [],
             'discord_role_id' => $c['discord_role_id'] !== null ? (string)$c['discord_role_id'] : null,
             'versions' => $by_channel[(int)$c['id']] ?? [],
         ], $channels),
-    ]);
+    ];
 }
 
-// Öffentlich schalten, einen neuen Zugangscode erzeugen oder die Discord-Rolle setzen. Der Code steht
-// nur in dieser Antwort, gespeichert wird sein Hash.
-function action_admin_mod_channel_update(PDO $pdo): void {
-    require_operator_key($pdo);
-    $data = get_json_input();
+function action_admin_mod_releases(PDO $pdo): void {
+    require_operator_key($pdo, true);
+    respond_json(200, mod_admin_releases($pdo));
+}
+
+function mod_channel_row(PDO $pdo, int $id): array {
+    $stmt = $pdo->prepare('SELECT * FROM mod_channels WHERE id = ?');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$row) throw new ModRequestError(404, 'Den Kanal gibt es nicht.');
+    return $row;
+}
+
+function mod_channel_name_free(PDO $pdo, string $mod_id, string $name, int $except = 0): void {
+    if (!mod_channel_name_valid($name)) throw new ModRequestError(400, 'Der Kanalname darf Buchstaben, Ziffern, Leerzeichen, Punkt und Strich enthalten, höchstens 40 Zeichen.');
+    $stmt = $pdo->prepare('SELECT id FROM mod_channels WHERE mod_id = ? AND LOWER(name) = LOWER(?) AND id <> ?');
+    $stmt->execute([$mod_id, $name, $except]);
+    if ($stmt->fetchColumn() !== false) throw new ModRequestError(409, "Den Kanal $name gibt es schon.");
+}
+
+// Öffentlich schalten, umbenennen oder die Discord-Rolle setzen.
+function mod_channel_update(PDO $pdo, array $data): void {
     $id = (int)($data['channel_id'] ?? 0);
-    $exists = $pdo->prepare('SELECT 1 FROM mod_channels WHERE id = ?');
-    $exists->execute([$id]);
-    if (!$exists->fetchColumn()) respond_json(404, ['error' => 'Den Kanal gibt es nicht.']);
-    $response = ['ok' => true];
+    $channel = mod_channel_row($pdo, $id);
     if (array_key_exists('public', $data)) {
         $pdo->prepare('UPDATE mod_channels SET is_public = ? WHERE id = ?')->execute([(bool)$data['public'] ? 1 : 0, $id]);
     }
-    if (!empty($data['new_code'])) {
-        $code = mod_generate_code();
-        $pdo->prepare('UPDATE mod_channels SET code_hash = ? WHERE id = ?')->execute([mod_code_hash($code), $id]);
-        $response['code'] = $code;
+    if (array_key_exists('name', $data)) {
+        $name = trim((string)$data['name']);
+        mod_channel_name_free($pdo, (string)$channel['mod_id'], $name, $id);
+        $pdo->prepare('UPDATE mod_channels SET name = ? WHERE id = ?')->execute([$name, $id]);
     }
     if (array_key_exists('discord_role_id', $data)) {
         $role = trim((string)$data['discord_role_id']);
-        if ($role !== '' && !preg_match('/^[0-9]{17,20}$/', $role)) respond_json(400, ['error' => 'Die Rollen-ID besteht aus 17 bis 20 Ziffern.']);
+        if ($role !== '' && !preg_match('/^[0-9]{17,20}$/', $role)) throw new ModRequestError(400, 'Die Rollen-ID besteht aus 17 bis 20 Ziffern.');
         $pdo->prepare('UPDATE mod_channels SET discord_role_id = ? WHERE id = ?')->execute([$role === '' ? null : $role, $id]);
     }
-    respond_json(200, $response);
+}
+
+function action_admin_mod_channel_update(PDO $pdo): void {
+    require_operator_key($pdo);
+    mod_respond(static function () use ($pdo): void {
+        mod_channel_update($pdo, get_json_input());
+        respond_json(200, ['ok' => true]);
+    });
+}
+
+// Neue Kanäle sind privat, wie die, die ein Upload anlegt.
+function mod_channel_create(PDO $pdo, string $mod_id, string $name): int {
+    $mod_id = trim($mod_id);
+    $name = trim($name);
+    if (!mod_id_valid($mod_id)) throw new ModRequestError(400, 'Ungültige mod_id.');
+    mod_channel_name_free($pdo, $mod_id, $name);
+    $pdo->prepare('INSERT INTO mod_channels (mod_id, name, is_public) VALUES (?, ?, 0)')->execute([$mod_id, $name]);
+    return (int)$pdo->lastInsertId();
+}
+
+function action_admin_mod_channel_create(PDO $pdo): void {
+    require_operator_key($pdo);
+    mod_respond(static function () use ($pdo): void {
+        $data = get_json_input();
+        respond_json(200, ['ok' => true, 'channel_id' => mod_channel_create($pdo, (string)($data['mod_id'] ?? ''), (string)($data['name'] ?? ''))]);
+    });
+}
+
+// Der Code steht nur in dieser Antwort, gespeichert wird sein Hash.
+function mod_code_create(PDO $pdo, int $channel_id, string $label): string {
+    mod_channel_row($pdo, $channel_id);
+    $label = trim($label);
+    if ($label === '' || mb_strlen($label) > 60) throw new ModRequestError(400, 'Gib dem Code einen Namen, höchstens 60 Zeichen, z. B. den des Testers.');
+    $code = mod_generate_code();
+    $pdo->prepare('INSERT INTO mod_channel_codes (channel_id, label, code_hash) VALUES (?, ?, ?)')->execute([$channel_id, $label, mod_code_hash($code)]);
+    return $code;
+}
+
+function action_admin_mod_code_create(PDO $pdo): void {
+    require_operator_key($pdo);
+    mod_respond(static function () use ($pdo): void {
+        $data = get_json_input();
+        respond_json(200, ['ok' => true, 'code' => mod_code_create($pdo, (int)($data['channel_id'] ?? 0), (string)($data['label'] ?? ''))]);
+    });
+}
+
+function action_admin_mod_code_delete(PDO $pdo): void {
+    require_operator_key($pdo);
+    $stmt = $pdo->prepare('DELETE FROM mod_channel_codes WHERE id = ?');
+    $stmt->execute([(int)(get_json_input()['code_id'] ?? 0)]);
+    if ($stmt->rowCount() === 0) respond_json(404, ['error' => 'Den Code gibt es nicht mehr.']);
+    respond_json(200, ['ok' => true]);
+}
+
+// Gilt für die Version in jedem Kanal, in den sie befördert wurde; eine schon
+// gesendete Discord-Meldung bleibt, wie sie ist.
+function mod_version_set_notes(PDO $pdo, int $id, string $notes): void {
+    $notes = trim($notes);
+    if (mb_strlen($notes) > 20000) throw new ModRequestError(400, 'Die Versionshinweise sind zu lang.');
+    $row = $pdo->prepare('SELECT mod_id, version FROM mod_versions WHERE id = ?');
+    $row->execute([$id]);
+    $version = $row->fetch(PDO::FETCH_ASSOC);
+    if (!$version) throw new ModRequestError(404, 'Die Version gibt es nicht mehr.');
+    $pdo->prepare('UPDATE mod_versions SET notes = ? WHERE mod_id = ? AND version = ?')->execute([$notes, $version['mod_id'], $version['version']]);
+}
+
+function action_admin_mod_version_notes(PDO $pdo): void {
+    require_operator_key($pdo);
+    mod_respond(static function () use ($pdo): void {
+        $data = get_json_input();
+        mod_version_set_notes($pdo, (int)($data['version_id'] ?? 0), (string)($data['notes'] ?? ''));
+        respond_json(200, ['ok' => true]);
+    });
+}
+
+// Befördern: dieselbe Version mit denselben Dateien zusätzlich in einem anderen Kanal
+// derselben Mod veröffentlichen. Nichts wird neu hochgeladen; Stabil meldet sich bei Discord.
+function mod_version_copy(PDO $pdo, int $version_id, int $channel_id, ?callable $post = null): ?string {
+    $stmt = $pdo->prepare('SELECT * FROM mod_versions WHERE id = ?');
+    $stmt->execute([$version_id]);
+    $source = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$source) throw new ModRequestError(404, 'Die Version gibt es nicht mehr.');
+    if ($source['status'] !== 'published') throw new ModRequestError(409, 'Nur veröffentlichte Versionen lassen sich befördern.');
+    $target = mod_channel_row($pdo, $channel_id);
+    if ($target['mod_id'] !== $source['mod_id'] || (int)$target['id'] === (int)$source['channel_id']) {
+        throw new ModRequestError(400, 'Befördern geht nur in einen anderen Kanal derselben Mod.');
+    }
+    $present = $pdo->prepare("SELECT version FROM mod_versions WHERE channel_id = ? AND status = 'published'");
+    $present->execute([$channel_id]);
+    foreach ($present->fetchAll(PDO::FETCH_COLUMN) as $other) {
+        if ($other === $source['version']) throw new ModRequestError(409, "Version {$source['version']} steht schon in {$target['name']}.");
+        // Der Katalog nimmt die zuletzt veröffentlichte; eine ältere würde neuere Hubs zurückstufen.
+        if (version_compare((string)$other, (string)$source['version'], '>')) {
+            throw new ModRequestError(409, "In {$target['name']} steht schon {$other}, neuer als {$source['version']}.");
+        }
+    }
+    $pdo->prepare('DELETE FROM mod_versions WHERE channel_id = ? AND version = ?')->execute([$channel_id, $source['version']]);
+    // Gleich veröffentlicht, damit kein halber Entwurf liegen bleibt, wenn die Discord-Meldung hängt.
+    $pdo->prepare("INSERT INTO mod_versions
+        (channel_id, mod_id, version, folder, base_folder, base_label, notes, manifest, mod_hashes, file_count, total_bytes, download_bytes, status, published_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', CURRENT_TIMESTAMP)")
+        ->execute([
+            $channel_id, $source['mod_id'], $source['version'], $source['folder'], $source['base_folder'], $source['base_label'],
+            $source['notes'], $source['manifest'], $source['mod_hashes'], $source['file_count'], $source['total_bytes'], $source['download_bytes'],
+        ]);
+    return mod_announce_version($pdo, (int)$pdo->lastInsertId(), $post);
+}
+
+function action_admin_mod_version_copy(PDO $pdo): void {
+    require_operator_key($pdo);
+    mod_respond(static function () use ($pdo): void {
+        $data = get_json_input();
+        $error = mod_version_copy($pdo, (int)($data['version_id'] ?? 0), (int)($data['channel_id'] ?? 0));
+        respond_json(200, ['ok' => true, 'discord_error' => $error]);
+    });
+}
+
+// Rollen des Discord-Servers für die Auswahl am Kanal; ohne Bot eine leere Liste.
+function mod_discord_roles(array $cfg, callable|string $http = 'discord_request'): array {
+    if (!discord_login_ready($cfg)) return [];
+    $reply = discord_bot_call($cfg, 'GET', '/guilds/' . rawurlencode($cfg['guild_id']) . '/roles', null, $http);
+    if ($reply['status'] !== 200 || !is_array($reply['body'])) return [];
+    $roles = array_filter($reply['body'], static fn($r): bool => is_array($r) && is_string($r['id'] ?? null)
+        && $r['id'] !== $cfg['guild_id'] && empty($r['managed']));
+    usort($roles, static fn(array $a, array $b): int => ((int)($b['position'] ?? 0)) <=> ((int)($a['position'] ?? 0)));
+    return array_values(array_map(static fn(array $r): array => ['id' => $r['id'], 'name' => (string)($r['name'] ?? $r['id'])], $roles));
+}
+
+function action_admin_discord_roles(PDO $pdo): void {
+    require_operator_key($pdo);
+    respond_json(200, ['roles' => mod_discord_roles(discord_config())]);
 }
 
 function action_admin_mod_version_status(PDO $pdo): void {

@@ -9,3 +9,4 @@ backend/config.local.php
 docs/superpowers/
 docs/konzepte-*.md
 backend/php_errors.log
+/php_errors.log

@@ -6,6 +6,7 @@ import {
   formatMetric,
   groupSessionLog,
   metricSeries,
+  parseNotes,
   sessionIsStale,
   type AdminSession,
   type MetricsDay,
@@ -76,5 +77,19 @@ describe('Zentrale', () => {
     expect(formatBytes(0)).toBe('–');
     expect(formatBytes(2048)).toBe('2 kB');
     expect(formatBytes(3 * 1024 * 1024)).toBe('3.0 MB');
+  });
+});
+
+describe('Versionshinweise', () => {
+  it('liest Abschnitte, Punkte und Text wie der Hub', () => {
+    expect(parseNotes('# Neu\r\n- Busbahnhof\n\n* Tankstelle\n**Behoben**\n• WLF\n#Kein Abschnitt\n#### Auch nicht')).toEqual([
+      { kind: 'heading', text: 'Neu' },
+      { kind: 'item', text: 'Busbahnhof' },
+      { kind: 'item', text: 'Tankstelle' },
+      { kind: 'heading', text: 'Behoben' },
+      { kind: 'item', text: 'WLF' },
+      { kind: 'text', text: '#Kein Abschnitt' },
+      { kind: 'text', text: '#### Auch nicht' },
+    ]);
   });
 });
