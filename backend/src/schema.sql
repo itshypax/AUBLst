@@ -375,11 +375,20 @@ CREATE TABLE IF NOT EXISTS mod_channels (
   mod_id VARCHAR(64) NOT NULL,
   name VARCHAR(40) NOT NULL,
   is_public TINYINT(1) NOT NULL DEFAULT 0,
-  code_hash CHAR(64) NULL,
   discord_role_id VARCHAR(20) NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE KEY uniq_mod_channel (mod_id, name),
-  UNIQUE KEY uniq_mod_channel_code (code_hash)
+  UNIQUE KEY uniq_mod_channel (mod_id, name)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS mod_channel_codes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  channel_id INT NOT NULL,
+  label VARCHAR(60) NOT NULL,
+  code_hash CHAR(64) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  last_used_at TIMESTAMP NULL DEFAULT NULL,
+  UNIQUE KEY uniq_mod_channel_code (code_hash),
+  CONSTRAINT fk_mod_channel_code_channel FOREIGN KEY (channel_id) REFERENCES mod_channels(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS mod_versions (
@@ -400,7 +409,8 @@ CREATE TABLE IF NOT EXISTS mod_versions (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   published_at TIMESTAMP NULL DEFAULT NULL,
   discord_error VARCHAR(500) NULL,
-  UNIQUE KEY uniq_mod_version (mod_id, version),
+  UNIQUE KEY uniq_mod_channel_version (channel_id, version),
+  INDEX idx_mod_version_number (mod_id, version),
   INDEX idx_mod_version_channel (channel_id, status, published_at),
   CONSTRAINT fk_mod_version_channel FOREIGN KEY (channel_id) REFERENCES mod_channels(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;

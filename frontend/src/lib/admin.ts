@@ -289,6 +289,7 @@ export interface AdminModVersion {
   id: number;
   version: string;
   base_label: string;
+  notes: string;
   status: ModVersionStatus;
   file_count: number;
   total_bytes: number;
@@ -299,12 +300,19 @@ export interface AdminModVersion {
   discord_error: string | null;
 }
 
+export interface AdminModCode {
+  id: number;
+  label: string;
+  created_at: string;
+  last_used_at: string | null;
+}
+
 export interface AdminModChannel {
   id: number;
   mod_id: string;
   name: string;
   public: boolean;
-  has_code: boolean;
+  codes: AdminModCode[];
   /** Discord-Rolle, die den privaten Kanal öffnet. */
   discord_role_id: string | null;
   versions: AdminModVersion[];
@@ -314,7 +322,13 @@ export interface AdminModReleases {
   enabled: boolean;
   store: { files: number; bytes: number };
   uploads: number;
+  mod_names: Record<string, string>;
   channels: AdminModChannel[];
+}
+
+export interface DiscordRole {
+  id: string;
+  name: string;
 }
 
 export async function fetchModReleases(key: string): Promise<AdminModReleases> {
@@ -323,22 +337,48 @@ export async function fetchModReleases(key: string): Promise<AdminModReleases> {
     enabled: Boolean(data.enabled),
     store: { files: Number(data.store?.files ?? 0), bytes: Number(data.store?.bytes ?? 0) },
     uploads: Number(data.uploads ?? 0),
-    channels: Array.isArray(data.channels) ? data.channels : [],
+    mod_names: data.mod_names && typeof data.mod_names === 'object' ? data.mod_names : {},
+    channels: Array.isArray(data.channels) ? data.channels.map((c) => ({ ...c, codes: c.codes ?? [] })) : [],
   };
 }
 
-export async function setChannelPublic(key: string, channelId: number, isPublic: boolean): Promise<void> {
-  await operatorPost('admin_mod_channel_update', key, { channel_id: channelId, public: isPublic });
+export async function fetchDiscordRoles(key: string): Promise<DiscordRole[]> {
+  const data = await operatorPost<{ roles?: DiscordRole[] }>('admin_discord_roles', key);
+  return Array.isArray(data.roles) ? data.roles : [];
+}
+
+export async function updateChannel(
+  key: string,
+  channelId: number,
+  change: { public?: boolean; name?: string; discord_role_id?: string },
+): Promise<void> {
+  await operatorPost('admin_mod_channel_update', key, { channel_id: channelId, ...change });
+}
+
+export async function createChannel(key: string, modId: string, name: string): Promise<void> {
+  await operatorPost('admin_mod_channel_create', key, { mod_id: modId, name });
 }
 
 // Der Server speichert nur den Hash, der Code steht einmal in dieser Antwort.
-export async function newChannelCode(key: string, channelId: number): Promise<string> {
-  const data = await operatorPost<{ code?: string }>('admin_mod_channel_update', key, { channel_id: channelId, new_code: true });
+export async function createChannelCode(key: string, channelId: number, label: string): Promise<string> {
+  const data = await operatorPost<{ code?: string }>('admin_mod_code_create', key, { channel_id: channelId, label });
   return String(data.code ?? '');
+}
+
+export async function deleteChannelCode(key: string, codeId: number): Promise<void> {
+  await operatorPost('admin_mod_code_delete', key, { code_id: codeId });
 }
 
 export async function setModVersionStatus(key: string, versionId: number, status: 'published' | 'withdrawn'): Promise<void> {
   await operatorPost('admin_mod_version_status', key, { version_id: versionId, status });
+}
+
+export async function setModVersionNotes(key: string, versionId: number, notes: string): Promise<void> {
+  await operatorPost('admin_mod_version_notes', key, { version_id: versionId, notes });
+}
+
+export async function copyModVersion(key: string, versionId: number, channelId: number): Promise<void> {
+  await operatorPost('admin_mod_version_copy', key, { version_id: versionId, channel_id: channelId });
 }
 
 export async function resendModAnnouncement(key: string, versionId: number): Promise<void> {
@@ -349,7 +389,17 @@ export async function deleteModVersion(key: string, versionId: number): Promise<
   await operatorPost('admin_mod_version_delete', key, { version_id: versionId });
 }
 
-// Leer entfernt die Rolle, sonst prüft der Server die ID.
-export async function setChannelRole(key: string, channelId: number, roleId: string): Promise<void> {
-  await operatorPost('admin_mod_channel_update', key, { channel_id: channelId, discord_role_id: roleId });
+export type NotesBlock = { kind: 'heading' | 'item' | 'text'; text: string };
+
+// Dieselbe kleine Auszeichnung wie im Hub: "# " für Abschnitte, "- " für Punkte.
+export function parseNotes(notes: string): NotesBlock[] {
+  return notes
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+    .map((line) => {
+      if (line.startsWith('#')) return { kind: 'heading', text: line.replace(/^#+\s*/, '') };
+      if (/^[-*]\s/.test(line)) return { kind: 'item', text: line.slice(2).trim() };
+      return { kind: 'text', text: line };
+    });
 }

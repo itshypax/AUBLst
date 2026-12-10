@@ -1,0 +1,2 @@
+[10-Dec-2026 07:49:04 UTC] PHP Warning:  Undefined variable $discord_cfg in F:\Github Projects\EMDispatch-modadmin\backend\tests\run.php on line 1167
+[10-Dec-2026 07:49:04 UTC] PHP Warning:  Undefined variable $discord_fake in F:\Github Projects\EMDispatch-modadmin\backend\tests\run.php on line 1167

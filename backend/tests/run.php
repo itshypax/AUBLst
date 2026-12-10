@@ -988,14 +988,17 @@ test_case('Mod-Download: Stücke werden zusammengesetzt und gegen SHA-256 geprü
 function mod_test_db(): PDO {
     $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $pdo->exec('CREATE TABLE mods (mod_id TEXT PRIMARY KEY, name TEXT)');
-    $pdo->exec('CREATE TABLE mod_channels (id INTEGER PRIMARY KEY, mod_id TEXT, name TEXT, is_public INT, code_hash TEXT, discord_role_id TEXT)');
+    $pdo->exec('CREATE TABLE mod_channels (id INTEGER PRIMARY KEY, mod_id TEXT, name TEXT, is_public INT DEFAULT 0, discord_role_id TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
+    $pdo->exec('CREATE TABLE mod_channel_codes (id INTEGER PRIMARY KEY, channel_id INT, label TEXT, code_hash TEXT UNIQUE,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP, last_used_at TEXT)');
     $pdo->exec('CREATE TABLE mod_versions (id INTEGER PRIMARY KEY, channel_id INT, mod_id TEXT, version TEXT, folder TEXT, base_folder TEXT, base_label TEXT,
-        notes TEXT, manifest BLOB, mod_hashes TEXT, file_count INT, total_bytes INT, download_bytes INT, status TEXT, created_at TEXT, published_at TEXT, discord_error TEXT)');
+        notes TEXT, manifest BLOB, mod_hashes TEXT, file_count INT, total_bytes INT, download_bytes INT, status TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        published_at TEXT, discord_error TEXT, UNIQUE (channel_id, version))');
     $pdo->exec('CREATE TABLE mod_files (sha256 TEXT PRIMARY KEY, size INT, created_at TEXT)');
     $pdo->exec('CREATE TABLE mod_uploads (sha256 TEXT PRIMARY KEY, size INT, chunk_size INT, received TEXT, created_at TEXT, updated_at TEXT)');
     $pdo->exec("INSERT INTO mods VALUES ('SUB', 'Hypax Submod')");
-    $pdo->prepare("INSERT INTO mod_channels VALUES (1, 'SUB', 'Stabil', 1, NULL, NULL), (2, 'SUB', 'Test', 0, ?, '777'), (3, 'SUB', 'Leer', 0, NULL, NULL)")
-        ->execute([mod_code_hash('ABCD-EFGH-JKLM')]);
+    $pdo->exec("INSERT INTO mod_channels (id, mod_id, name, is_public, discord_role_id) VALUES (1, 'SUB', 'Stabil', 1, NULL), (2, 'SUB', 'Test', 0, '777'), (3, 'SUB', 'Leer', 0, NULL)");
+    $pdo->prepare("INSERT INTO mod_channel_codes (channel_id, label, code_hash) VALUES (2, 'Anna', ?)")->execute([mod_code_hash('ABCD-EFGH-JKLM')]);
     $version = $pdo->prepare("INSERT INTO mod_versions (channel_id, mod_id, version, folder, base_folder, base_label, notes, manifest, mod_hashes, file_count, total_bytes, download_bytes, status, published_at)
         VALUES (?, 'SUB', ?, 'Sub', 'AUBMP', '2.1', ?, '', ?, 1, 10, 5, ?, ?)");
     $version->execute([1, '1.0', 'alt', str_repeat('1', 64), 'published', '2026-11-01 10:00:00']);
@@ -1073,6 +1076,92 @@ test_case('Mod-Download: cleanup löscht nur Dateien ohne Version und alte Uploa
     } finally {
         mod_test_remove($store);
     }
+});
+
+function expect_mod_error(int $status, callable $call, string $part = ''): void {
+    try {
+        $call();
+    } catch (ModRequestError $e) {
+        expect_same($status, $e->status, $e->getMessage());
+        expect_true(str_contains($e->getMessage(), $part), "Fehlertext ohne \"$part\": {$e->getMessage()}");
+        return;
+    }
+    throw new RuntimeException("Erwartet: Fehler $status");
+}
+
+test_case('Mod-Verwaltung: mehrere benannte Codes, einzeln gesperrt', static function (): void {
+    $pdo = mod_test_db();
+    $ben = mod_code_create($pdo, 2, ' Ben ');
+    expect_true((bool)preg_match('/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/', $ben));
+    expect_same(['Anna', 'Ben'], $pdo->query('SELECT label FROM mod_channel_codes ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
+    expect_true(!str_contains(json_encode($pdo->query('SELECT * FROM mod_channel_codes')->fetchAll()), $ben), 'Nur der Hash liegt in der Datenbank');
+
+    $catalog = mod_catalog($pdo, [strtolower($ben)]);
+    expect_same(['Stabil', 'Test'], array_column($catalog['mods'][0]['channels'], 'name'));
+    $used = $pdo->query('SELECT label, last_used_at FROM mod_channel_codes ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
+    expect_true($used['Ben'] !== null && $used['Anna'] === null, 'Nur der benutzte Code bekommt einen Zeitstempel');
+
+    $pdo->exec("DELETE FROM mod_channel_codes WHERE label = 'Anna'");
+    $catalog = mod_catalog($pdo, ['ABCD-EFGH-JKLM', $ben]);
+    expect_same(['ABCD-EFGH-JKLM'], $catalog['unknown_codes'], 'Gesperrt heißt unbekannt');
+    expect_true(mod_published_version($pdo, 'SUB', '1.3-test', ['ABCD-EFGH-JKLM']) === null);
+    expect_true(mod_published_version($pdo, 'SUB', '1.3-test', [$ben]) !== null);
+
+    expect_mod_error(400, static fn() => mod_code_create($pdo, 2, '   '), 'Namen');
+    expect_mod_error(404, static fn() => mod_code_create($pdo, 99, 'Tim'));
+});
+
+test_case('Mod-Verwaltung: Befördern veröffentlicht dieselbe Version in einem zweiten Kanal', static function (): void {
+    $pdo = mod_test_db();
+    $sent = [];
+    $post = static function (array $message) use (&$sent): ?string {
+        $sent[] = $message;
+        return null;
+    };
+    expect_same(null, mod_version_copy($pdo, 4, 1, $post));
+    expect_same(1, count($sent), 'Stabil meldet sich bei Discord');
+    $copy = $pdo->query("SELECT * FROM mod_versions WHERE channel_id = 1 AND version = '1.3-test'")->fetch();
+    expect_same('published', $copy['status']);
+    expect_same(str_repeat('4', 64), $copy['mod_hashes'], 'Dieselben Dateien, nichts neu hochgeladen');
+
+    $public = mod_catalog($pdo, []);
+    expect_same('1.3-test', $public['mods'][0]['channels'][0]['version']['version']);
+    expect_true(mod_published_version($pdo, 'SUB', '1.3-test', []) !== null, 'Ohne Code über die öffentliche Kopie');
+    $tester = mod_catalog($pdo, ['ABCD-EFGH-JKLM']);
+    expect_same(['1.3-test', '1.3-test'], array_map(static fn(array $c): string => $c['version']['version'], $tester['mods'][0]['channels']), 'Tester sind schon aktuell');
+
+    expect_mod_error(409, static fn() => mod_version_copy($pdo, 4, 1, $post), 'schon');
+    expect_mod_error(409, static fn() => mod_version_copy($pdo, 3, 2, $post), 'veröffentlichte');
+    expect_mod_error(400, static fn() => mod_version_copy($pdo, 4, 2, $post), 'anderen Kanal');
+    $pdo->exec("INSERT INTO mod_channels (id, mod_id, name, is_public) VALUES (9, 'ANDERE', 'Stabil', 1)");
+    expect_mod_error(400, static fn() => mod_version_copy($pdo, 4, 9, $post), 'derselben Mod');
+});
+
+test_case('Mod-Verwaltung: Hinweise nachträglich ändern', static function (): void {
+    $pdo = mod_test_db();
+    mod_version_set_notes($pdo, 4, "  # Neu\n- Busbahnhof  ");
+    $catalog = mod_catalog($pdo, ['ABCD-EFGH-JKLM']);
+    expect_same("# Neu\n- Busbahnhof", $catalog['mods'][0]['channels'][1]['version']['notes']);
+    expect_mod_error(400, static fn() => mod_version_set_notes($pdo, 4, str_repeat('x', 20001)), 'zu lang');
+    expect_mod_error(404, static fn() => mod_version_set_notes($pdo, 99, 'x'));
+});
+
+test_case('Mod-Verwaltung: Kanäle anlegen und umbenennen', static function (): void {
+    $pdo = mod_test_db();
+    $id = mod_channel_create($pdo, 'SUB', ' Beta ');
+    $row = $pdo->query("SELECT name, is_public FROM mod_channels WHERE id = $id")->fetch();
+    expect_same(['name' => 'Beta', 'is_public' => 0], ['name' => $row['name'], 'is_public' => (int)$row['is_public']]);
+    expect_mod_error(409, static fn() => mod_channel_create($pdo, 'SUB', 'beta'), 'gibt es schon');
+    expect_mod_error(400, static fn() => mod_channel_create($pdo, 'SUB', '-x'));
+    expect_mod_error(400, static fn() => mod_channel_create($pdo, '../x', 'Neu'));
+
+    expect_mod_error(409, static fn() => mod_channel_update($pdo, ['channel_id' => 3, 'name' => 'Stabil']));
+    mod_channel_update($pdo, ['channel_id' => 3, 'name' => 'Nightly', 'public' => true]);
+    expect_same(['name' => 'Nightly', 'is_public' => 1], array_map(static fn($v) => is_numeric($v) ? (int)$v : $v,
+        $pdo->query('SELECT name, is_public FROM mod_channels WHERE id = 3')->fetch()));
+    mod_channel_update($pdo, ['channel_id' => 2, 'name' => 'Test']);
+    expect_mod_error(400, static fn() => mod_channel_update($pdo, ['channel_id' => 2, 'discord_role_id' => '12']), '17 bis 20');
+    expect_mod_error(404, static fn() => mod_channel_update($pdo, ['channel_id' => 99]));
 });
 
 test_case('Mod-Download: Discord meldet eine stabile Version nur beim ersten Veröffentlichen', static function (): void {
@@ -1623,6 +1712,20 @@ test_case('Statistik übernimmt Sitzungen, Einsätze und Alarme vor dem Aufräum
     expect_same([['mod' => 'AUBMP', 'vehicle' => '1_HLF_1', 'count' => 1], ['mod' => 'AUBMP', 'vehicle' => '72_RTW_A', 'count' => 1]], $summary['vehicles']);
     expect_same([['mod' => 'AUBMP', 'sessions' => 1, 'minutes' => 60, 'players' => 0, 'events' => 1, 'alarms' => 1]], $summary['previous']);
     expect_same('2026-11-28 18:00:00', $summary['since']);
+});
+
+test_case('Mod-Verwaltung: Rollenliste vom Discord-Server', static function () use ($discord_cfg, $discord_fake): void {
+    $calls = [];
+    $roles = mod_discord_roles($discord_cfg, $discord_fake([hub_test_reply(200, [
+        ['id' => '222', 'name' => '@everyone', 'position' => 0],
+        ['id' => '501', 'name' => 'Tester', 'position' => 3],
+        ['id' => '502', 'name' => 'AUBLst Hub Bot', 'position' => 5, 'managed' => true],
+        ['id' => '503', 'name' => 'Betreiber', 'position' => 7],
+    ])], $calls));
+    expect_same([['id' => '503', 'name' => 'Betreiber'], ['id' => '501', 'name' => 'Tester']], $roles);
+    expect_same('https://discord.com/api/v10/guilds/222/roles', $calls[0][1]);
+    expect_same([], mod_discord_roles($discord_cfg, $discord_fake([hub_test_reply(500)])));
+    expect_same([], mod_discord_roles(['bot_token' => ''] + $discord_cfg, $discord_fake([])), 'Ohne Bot keine Abfrage');
 });
 
 foreach ($tests as $name => $test) {

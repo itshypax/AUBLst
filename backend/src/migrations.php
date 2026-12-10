@@ -379,8 +379,39 @@ function migration_definitions(): array {
         '2026121001_admin_discord_login' => static function (PDO $pdo): void {
             $pdo->exec(ADMIN_SESSIONS_TABLE);
         },
+        // Mehrere benannte Codes je Kanal; der bisherige Code zieht mit um. Eine Version
+        // darf zusätzlich in einem zweiten Kanal stehen (Befördern), die Nummer bleibt je Kanal eindeutig.
+        '2026121002_mod_release_admin' => static function (PDO $pdo): void {
+            $pdo->exec(MOD_CHANNEL_CODES_TABLE);
+            if (database_column_exists($pdo, 'mod_channels', 'code_hash')) {
+                $pdo->exec("INSERT INTO mod_channel_codes (channel_id, label, code_hash, created_at)
+                    SELECT id, 'Bisheriger Code', code_hash, created_at FROM mod_channels WHERE code_hash IS NOT NULL");
+                $pdo->exec('ALTER TABLE mod_channels DROP COLUMN code_hash');
+            }
+            if (!database_index_exists($pdo, 'mod_versions', 'idx_mod_version_number')) {
+                $pdo->exec('ALTER TABLE mod_versions ADD INDEX idx_mod_version_number (mod_id, version)');
+            }
+            if (database_index_exists($pdo, 'mod_versions', 'uniq_mod_version')) {
+                $pdo->exec('ALTER TABLE mod_versions DROP INDEX uniq_mod_version');
+            }
+            if (!database_index_exists($pdo, 'mod_versions', 'uniq_mod_channel_version')) {
+                $pdo->exec('ALTER TABLE mod_versions ADD UNIQUE KEY uniq_mod_channel_version (channel_id, version)');
+            }
+        },
     ];
 }
+
+// Steht auch so in schema.sql.
+const MOD_CHANNEL_CODES_TABLE = "CREATE TABLE IF NOT EXISTS mod_channel_codes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    channel_id INT NOT NULL,
+    label VARCHAR(60) NOT NULL,
+    code_hash CHAR(64) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    last_used_at TIMESTAMP NULL DEFAULT NULL,
+    UNIQUE KEY uniq_mod_channel_code (code_hash),
+    CONSTRAINT fk_mod_channel_code_channel FOREIGN KEY (channel_id) REFERENCES mod_channels(id) ON DELETE CASCADE
+) ENGINE=InnoDB";
 
 // Steht auch so in schema.sql.
 const ADMIN_SESSIONS_TABLE = "CREATE TABLE IF NOT EXISTS admin_sessions (
