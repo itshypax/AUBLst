@@ -13,6 +13,7 @@
     loadOperatorKey,
     operatorPost,
     OperatorKeyError,
+    onSessionExpired,
     saveOperatorKey,
   } from '../../lib/admin';
   import { app } from '../../lib/state.svelte';
@@ -103,12 +104,19 @@
   }
 
   onMount(() => {
+    onSessionExpired(() => {
+      user = null;
+      error = 'Deine Anmeldung ist abgelaufen oder die Betreiberrechte fehlen. Bitte neu anmelden.';
+    });
     void init();
     const onHashChange = (): void => {
       tab = tabFromHash();
     };
     window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+      onSessionExpired(null);
+    };
   });
 </script>
 

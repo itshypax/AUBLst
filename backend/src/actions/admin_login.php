@@ -22,7 +22,8 @@ function admin_login_available(array $cfg): bool {
 function discord_is_operator(PDO $pdo, array $cfg, string $discord_id, int $now, callable|string $http = 'discord_request'): bool {
     if (in_array($discord_id, $cfg['admin_user_ids'], true)) return true;
     if ($cfg['admin_role_id'] === '') return false;
-    return in_array($cfg['admin_role_id'], hub_login_roles($pdo, $cfg, $discord_id, $now, $http), true);
+    // Fällt Discord aus, gilt eine entzogene Betreiber-Rolle höchstens eine Stunde weiter.
+    return in_array($cfg['admin_role_id'], hub_login_roles($pdo, $cfg, $discord_id, $now, $http, 3600), true);
 }
 
 function admin_login_start(PDO $pdo, array $cfg, int $now): array {
