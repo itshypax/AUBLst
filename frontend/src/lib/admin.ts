@@ -65,6 +65,30 @@ export async function operatorPost<T>(action: string, key: string, body: Record<
   return (data ?? {}) as T;
 }
 
+export interface AdminWhoami {
+  user: { name: string } | null;
+  discord: boolean;
+}
+
+// Fragt nach der Discord-Sitzung (Cookie). Ein älterer Server kennt die Aktion nicht,
+// dann bleibt es beim Schlüssel.
+export async function fetchAdminWhoami(): Promise<AdminWhoami> {
+  try {
+    const data = await operatorPost<{ user?: { name?: string } | null; discord?: boolean }>('admin_whoami', '');
+    return { user: data.user?.name ? { name: data.user.name } : null, discord: Boolean(data.discord) };
+  } catch {
+    return { user: null, discord: false };
+  }
+}
+
+export async function adminLogout(): Promise<void> {
+  await operatorPost('admin_logout', '');
+}
+
+export function discordLoginUrl(): string {
+  return app.apiBase.replace(/api\.php$/, 'discord.php/admin');
+}
+
 export async function fetchMetricsSummary(key: string): Promise<MetricsSummary> {
   const data = await operatorPost<{ enabled?: boolean; days_back?: number; days?: MetricsDay[] }>('metrics_summary', key);
   return {

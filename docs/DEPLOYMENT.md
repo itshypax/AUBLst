@@ -93,9 +93,12 @@ ORDER BY metric_day DESC, metric_name;
 ```
 
 Dieselben Zahlen zeigt die Zentrale unter `/admin/` im Bereich Messwerte als
-Tabelle je Tag mit kleinen Balken. Die Zentrale ist nur erreichbar, wenn
-`OPERATOR_KEY` gesetzt ist; sie fragt den Schlüssel einmal ab und merkt ihn
-für den Tab. Falsche Eingaben zählen wie falsche PINs in die Sperre.
+Tabelle je Tag mit kleinen Balken. In die Zentrale kommt man mit Discord, wenn
+die Discord-Anmeldung eingerichtet ist (`DISCORD_CLIENT_ID` und Co.) und
+`DISCORD_ADMIN_ROLE_ID` oder `DISCORD_ADMIN_USER_IDS` gesetzt ist. Die
+Rückleitung ist dieselbe wie beim Hub (`DISCORD_REDIRECT_URI`), in Discord ist
+also nichts neu einzutragen. Als Rückfall fragt sie den `OPERATOR_KEY` ab und
+merkt ihn für den Tab. Falsche Eingaben zählen wie falsche PINs in die Sperre.
 
 Mit `ENABLE_ANONYMOUS_METRICS=false` lässt sich die Sammlung vollständig
 abschalten. Vorhandene Zeilen werden dabei nicht automatisch gelöscht.

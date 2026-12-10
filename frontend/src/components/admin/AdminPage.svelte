@@ -6,7 +6,15 @@
   import AdminSessions from './AdminSessions.svelte';
   import AdminStatistics from './AdminStatistics.svelte';
   import ConfirmDialog from '../ConfirmDialog.svelte';
-  import { loadOperatorKey, operatorPost, OperatorKeyError, saveOperatorKey } from '../../lib/admin';
+  import {
+    adminLogout,
+    discordLoginUrl,
+    fetchAdminWhoami,
+    loadOperatorKey,
+    operatorPost,
+    OperatorKeyError,
+    saveOperatorKey,
+  } from '../../lib/admin';
   import { app } from '../../lib/state.svelte';
 
   const tabs = [
@@ -25,11 +33,40 @@
     return tabs.some((tab) => tab.id === id) ? (id as TabId) : 'mods';
   }
 
+  const LOGIN_ERRORS: Record<string, string> = {
+    denied: 'Dein Discord-Konto hat keine Betreiberrechte.',
+    failed: 'Die Anmeldung mit Discord hat nicht geklappt. Bitte noch einmal versuchen.',
+  };
+
   let key = $state(loadOperatorKey());
+  let user = $state<{ name: string } | null>(null);
+  let discord = $state(false);
+  let ready = $state(false);
+  let showKey = $state(false);
   let input = $state('');
   let error = $state('');
   let checking = $state(false);
   let tab = $state<TabId>(tabFromHash());
+  // Mit Discord-Sitzung bleibt der Schlüssel leer, der Server erkennt das Cookie.
+  const signedIn = $derived(user !== null || key !== '');
+
+  async function init(): Promise<void> {
+    const login = new URLSearchParams(location.search).get('login');
+    if (login !== null) {
+      error = LOGIN_ERRORS[login] ?? '';
+      history.replaceState(null, '', location.pathname + location.hash);
+    }
+    const who = await fetchAdminWhoami();
+    user = who.user;
+    discord = who.discord;
+    ready = true;
+    if (!user && key) await check(key);
+  }
+
+  async function logout(): Promise<void> {
+    await adminLogout().catch(() => undefined);
+    user = null;
+  }
 
   // Ein Abruf prüft den Schlüssel, bevor die Bereiche ihn benutzen; sonst
   // zählt ein Tippfehler in jedem Bereich als eigener Fehlversuch.
@@ -66,7 +103,7 @@
   }
 
   onMount(() => {
-    if (key) void check(key);
+    void init();
     const onHashChange = (): void => {
       tab = tabFromHash();
     };
@@ -77,32 +114,52 @@
 
 <header class="bar">
   <h1>Zentrale</h1>
-  {#if key}
+  {#if signedIn}
     <nav>
       {#each tabs as entry (entry.id)}
         <button class="tab" class:active={tab === entry.id} onclick={() => select(entry.id)}>{entry.label}</button>
       {/each}
     </nav>
     <a class="back" href="../">Zur Leitstelle</a>
-    <button class="ghost" onclick={forget}>Schlüssel vergessen</button>
+    {#if user}
+      <span class="user">{user.name}</span>
+      <button class="ghost" onclick={logout}>Abmelden</button>
+    {:else}
+      <button class="ghost" onclick={forget}>Schlüssel vergessen</button>
+    {/if}
   {/if}
 </header>
 
 <main class="admin">
-  {#if !key}
-    <form class="key-form" onsubmit={submit}>
-      <label>
-        <span>Betreiber-Schlüssel</span>
-        <input type="password" bind:value={input} autocomplete="off" spellcheck="false" />
-      </label>
-      <button type="submit" class="primary" disabled={!input.trim() || checking}>Anmelden</button>
-      <p>Der Schlüssel steht in der Backend-Konfiguration als OPERATOR_KEY. Er wird nur für diesen Tab gemerkt.</p>
-    </form>
+  {#if ready && !signedIn}
+    <section class="login">
+      <h2>Zentrale</h2>
+      <p>Verwaltung von AUBLst und Auenburg+. Nur für Betreiber.</p>
+      {#if discord}
+        <a class="discord" href={discordLoginUrl()}>Mit Discord anmelden</a>
+        {#if !showKey}
+          <p class="fallback">
+            Discord geht gerade nicht?
+            <button class="link" onclick={() => (showKey = true)}>Mit Betreiberschlüssel anmelden</button>
+          </p>
+        {/if}
+      {/if}
+      {#if !discord || showKey}
+        <form class="key-form" onsubmit={submit}>
+          <label>
+            <span>Betreiber-Schlüssel</span>
+            <input type="password" bind:value={input} autocomplete="off" spellcheck="false" />
+          </label>
+          <button type="submit" class="primary" disabled={!input.trim() || checking}>Anmelden</button>
+          <p>Der Schlüssel steht in der Backend-Konfiguration als OPERATOR_KEY. Er wird nur für diesen Tab gemerkt.</p>
+        </form>
+      {/if}
+    </section>
   {/if}
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-  {#if key}
+  {#if signedIn}
     {#if tab === 'mods'}
       <AdminMods {key} />
     {:else if tab === 'downloads'}
@@ -180,6 +237,55 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
+  }
+  .login {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 400px;
+    margin: 40px auto 0;
+    padding: 24px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--panel);
+  }
+  .login h2 {
+    margin: 0;
+    font-size: 17px;
+  }
+  .login > p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .discord {
+    padding: 9px 14px;
+    border-radius: var(--radius);
+    background: #5865f2;
+    color: #fff;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+  }
+  .discord:hover,
+  .discord:focus-visible {
+    background: #4752c4;
+  }
+  .login > p.fallback {
+    font-size: 12.5px;
+  }
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .user {
+    font-size: 13px;
+    color: var(--text-dim);
   }
   .key-form {
     display: flex;

@@ -375,8 +375,21 @@ function migration_definitions(): array {
         '2026120701_usage_statistics' => static function (PDO $pdo): void {
             foreach (statistics_tables() as $sql) $pdo->exec($sql);
         },
+        // Anmeldung an der Zentrale über Discord, siehe actions/admin_login.php.
+        '2026121001_admin_discord_login' => static function (PDO $pdo): void {
+            $pdo->exec(ADMIN_SESSIONS_TABLE);
+        },
     ];
 }
+
+// Steht auch so in schema.sql.
+const ADMIN_SESSIONS_TABLE = "CREATE TABLE IF NOT EXISTS admin_sessions (
+    token_hash CHAR(64) PRIMARY KEY,
+    discord_id VARCHAR(20) NOT NULL,
+    created_at DATETIME NOT NULL,
+    expires_at DATETIME NOT NULL,
+    INDEX idx_admin_session_user (discord_id)
+) ENGINE=InnoDB";
 
 // Steht auch so in schema.sql.
 function mod_download_tables(): array {

@@ -26,7 +26,15 @@ components:
       type: apiKey
       in: header
       name: X-Operator-Key
-      description: OPERATOR_KEY des Servers, nur für `AUBLstHub.exe --publish`
+      description: OPERATOR_KEY des Servers, Rückfall für `AUBPlusHub.exe --publish`
+    hubLogin:
+      type: apiKey
+      in: header
+      name: X-Hub-Login
+      description: |
+        Login-Token aus `POST /v1/hub/login`. Gilt wie der Betreiberschlüssel, wenn der
+        Discord-Nutzer die Rolle `DISCORD_ADMIN_ROLE_ID` hat oder in `DISCORD_ADMIN_USER_IDS`
+        steht; sonst 403.
   schemas:
     ModFile:
       type: object
@@ -366,6 +374,7 @@ paths:
         von einem abgebrochenen Upload schon da sind.
       security:
         - operator: []
+        - hubLogin: []
       requestBody:
         content:
           application/json:
@@ -405,6 +414,7 @@ paths:
       description: Rohe Bytes, jedes Stück chunk_size lang, nur das letzte kürzer.
       security:
         - operator: []
+        - hubLogin: []
       parameters:
         - { name: sha256, in: path, required: true, schema: { type: string } }
         - { name: chunk, in: path, required: true, schema: { type: integer } }
@@ -429,6 +439,7 @@ paths:
       description: Setzt die Stücke zusammen und prüft Größe und SHA-256. Passt es nicht, ist der Upload verworfen.
       security:
         - operator: []
+        - hubLogin: []
       parameters:
         - { name: sha256, in: path, required: true, schema: { type: string } }
       responses:
@@ -443,6 +454,7 @@ paths:
         derselben Nummer wird ersetzt. Ein neuer Kanal ist privat und ohne Code.
       security:
         - operator: []
+        - hubLogin: []
       parameters:
         - { name: mod_id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -465,6 +477,7 @@ paths:
       summary: Version veröffentlichen
       security:
         - operator: []
+        - hubLogin: []
       parameters:
         - { name: mod_id, in: path, required: true, schema: { type: string } }
         - { name: version, in: path, required: true, schema: { type: string } }

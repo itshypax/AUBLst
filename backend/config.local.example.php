@@ -30,5 +30,9 @@ define('DISCORD_GUILD_ID', '');
 define('DISCORD_HUB_ROLE_ID', '');
 // Rückleitung der Anmeldung, z. B. https://game.aublst.de/backend/discord.php/callback.
 define('DISCORD_REDIRECT_URI', '');
+// Wer diese Rolle hat, ist Betreiber und kommt in die Zentrale. Leer: nur die IDs darunter.
+define('DISCORD_ADMIN_ROLE_ID', '');
+// Discord-IDs, die immer Betreiber sind, mit Komma getrennt, z. B. '123456789012345678'.
+define('DISCORD_ADMIN_USER_IDS', '');
 // Zeitzone für alle Zeitstempel (PHP und Datenbankverbindung).
 define('APP_TIMEZONE', 'Europe/Berlin');

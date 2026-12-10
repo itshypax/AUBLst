@@ -43,6 +43,9 @@ if (!defined('DISCORD_BOT_TOKEN')) define('DISCORD_BOT_TOKEN', trim((string)(get
 if (!defined('DISCORD_GUILD_ID')) define('DISCORD_GUILD_ID', trim((string)(getenv('DISCORD_GUILD_ID') ?: '')));
 if (!defined('DISCORD_HUB_ROLE_ID')) define('DISCORD_HUB_ROLE_ID', trim((string)(getenv('DISCORD_HUB_ROLE_ID') ?: '')));
 if (!defined('DISCORD_REDIRECT_URI')) define('DISCORD_REDIRECT_URI', trim((string)(getenv('DISCORD_REDIRECT_URI') ?: '')));
+// Betreiber der Zentrale: wer diese Rolle hat oder mit seiner Discord-ID in der Liste steht (Komma getrennt).
+if (!defined('DISCORD_ADMIN_ROLE_ID')) define('DISCORD_ADMIN_ROLE_ID', trim((string)(getenv('DISCORD_ADMIN_ROLE_ID') ?: '')));
+if (!defined('DISCORD_ADMIN_USER_IDS')) define('DISCORD_ADMIN_USER_IDS', trim((string)(getenv('DISCORD_ADMIN_USER_IDS') ?: '')));
 if (!defined('ENABLE_REALTIME_STREAM')) define('ENABLE_REALTIME_STREAM', env_flag('ENABLE_REALTIME_STREAM', true));
 if (!defined('STATE_CACHE_SECONDS')) define('STATE_CACHE_SECONDS', max(0, (int)(getenv('STATE_CACHE_SECONDS') ?: 5)));
 if (!defined('SESSION_TTL_SECONDS')) define('SESSION_TTL_SECONDS', max(900, (int)(getenv('SESSION_TTL_SECONDS') ?: 3600)));
