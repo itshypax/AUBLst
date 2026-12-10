@@ -170,7 +170,7 @@ describe('Aktueller Einsatz', () => {
     }));
     render(CurrentEventPanel);
 
-    await fireEvent.focus(screen.getByPlaceholderText('Fahrzeug suchen …'));
+    await fireEvent.focus(screen.getByLabelText('Fahrzeug suchen und vormerken'));
 
     expect(screen.getAllByText(/^\d+-HLF-1$/)).toHaveLength(12);
   });
@@ -180,7 +180,7 @@ describe('Aktueller Einsatz', () => {
     app.vehicles = [{ ...app.vehicles[0], status: 2 }];
     render(CurrentEventPanel);
 
-    await fireEvent.focus(screen.getByPlaceholderText('Fahrzeug suchen …'));
+    await fireEvent.focus(screen.getByLabelText('Fahrzeug suchen und vormerken'));
     expect(screen.getByRole('button', { name: '4-RTW-B' })).toBeTruthy();
 
     await fireEvent.pointerDown(screen.getByRole('heading', { name: 'Aktueller Einsatz' }));
@@ -238,7 +238,7 @@ describe('Aktueller Einsatz', () => {
     ];
     render(CurrentEventPanel);
 
-    await fireEvent.focus(screen.getByPlaceholderText('Fahrzeug suchen …'));
+    await fireEvent.focus(screen.getByLabelText('Fahrzeug suchen und vormerken'));
 
     expect(screen.getByText('22 m')).toBeTruthy();
     expect(screen.queryByText('AuenPort')).toBeNull();
@@ -616,7 +616,7 @@ describe('Aktueller Einsatz', () => {
     app.assignments = [{ event_id: 1030, vehicle_id: 33 }];
     render(CurrentEventPanel);
 
-    const search = screen.getByPlaceholderText('Fahrzeug suchen …');
+    const search = screen.getByLabelText('Fahrzeug suchen und vormerken');
     await fireEvent.focus(search);
     await fireEvent.input(search, { target: { value: 'Stadtwerke' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Stadtwerke' }));
@@ -629,5 +629,76 @@ describe('Aktueller Einsatz', () => {
     render(CurrentEventPanel);
 
     expect(screen.queryByRole('button', { name: 'Einsatzansicht schließen' })).toBeNull();
+  });
+  describe('Fahrzeuge zuordnen', () => {
+    const free = (id: number, name: string, type: string, x: number) => ({
+      id, game_vehicle_id: name.replaceAll('-', '_'), name, type, modes: null, x, y: 200, status: 2, assigned_player_id: null,
+    });
+
+    beforeEach(() => {
+      app.assignments = [];
+      app.vehicles = [free(1, '1-HLF-1', 'HLF', 4000), free(2, '2-HLF-1', 'HLF', 150), free(3, '1-DLK-1', 'DLK', 900), free(4, '4-RTW-B', 'RTW', 600)];
+    });
+
+    it('sortiert Treffer nach Entfernung und merkt mit Enter das nächste vor', async () => {
+      render(CurrentEventPanel);
+      const search = screen.getByLabelText('Fahrzeug suchen und vormerken');
+      await fireEvent.focus(search);
+      await fireEvent.input(search, { target: { value: 'hlf' } });
+
+      expect([...document.querySelectorAll('.vehicle-results strong')].map((node) => node.textContent)).toEqual(['2-HLF-1', '1-HLF-1']);
+      await fireEvent.keyDown(search, { key: 'Enter' });
+      expect(app.dispatchVehicleIds).toEqual([2]);
+    });
+
+    it('merkt mit Anzahl und Typ mehrere Fahrzeuge auf einmal vor', async () => {
+      render(CurrentEventPanel);
+      const search = screen.getByLabelText('Fahrzeug suchen und vormerken');
+      await fireEvent.focus(search);
+      await fireEvent.input(search, { target: { value: '2 hlf 1 dlk 1 elw' } });
+
+      expect(screen.getByText(/Enter merkt 3 vor/)).toBeTruthy();
+      expect(screen.getByText('1 ELW nicht frei')).toBeTruthy();
+      await fireEvent.keyDown(search, { key: 'Enter' });
+      expect(app.dispatchVehicleIds).toEqual([2, 1, 3]);
+    });
+
+    it('wählt mit Pfeiltasten, markiert mit Leertaste und übernimmt mit Enter', async () => {
+      render(CurrentEventPanel);
+      const search = screen.getByLabelText('Fahrzeug suchen und vormerken');
+      await fireEvent.focus(search);
+      await fireEvent.keyDown(search, { key: 'ArrowDown' });
+      await fireEvent.keyDown(search, { key: ' ' });
+      await fireEvent.keyDown(search, { key: 'ArrowDown' });
+      await fireEvent.keyDown(search, { key: 'ArrowDown' });
+      await fireEvent.keyDown(search, { key: ' ' });
+
+      expect(screen.getByRole('button', { name: '2-HLF-1' }).getAttribute('aria-pressed')).toBe('true');
+      await fireEvent.keyDown(search, { key: 'Enter' });
+      expect(app.dispatchVehicleIds).toEqual([2, 3]);
+    });
+
+    it('nimmt ein Fahrzeug per Ziehen und Ablegen auf', async () => {
+      render(CurrentEventPanel);
+      const panel = screen.getByRole('region', { name: 'Aktueller Einsatz' });
+      const dataTransfer = { types: ['application/x-aublst-vehicle'], getData: () => '4', dropEffect: 'none' };
+
+      await fireEvent.dragOver(panel, { dataTransfer });
+      expect(panel.classList.contains('drop-active')).toBe(true);
+      await fireEvent.drop(panel, { dataTransfer });
+      expect(app.dispatchVehicleIds).toEqual([4]);
+      expect(panel.classList.contains('drop-active')).toBe(false);
+    });
+
+    it('springt mit F2 in die Suche und alarmiert mit F3', async () => {
+      render(CurrentEventPanel);
+      await fireEvent.keyDown(window, { key: 'F2' });
+      expect(document.activeElement).toBe(screen.getByLabelText('Fahrzeug suchen und vormerken'));
+
+      mocks.api.mockImplementation(async (action: string) => (action === 'state' ? { vehicles: app.vehicles } : { feedback: [] }));
+      app.dispatchVehicleIds = [2];
+      await fireEvent.keyDown(window, { key: 'F3' });
+      await waitFor(() => expect(mocks.api).toHaveBeenCalledWith('events_assign', expect.objectContaining({ vehicle_ids: [2] })));
+    });
   });
 });

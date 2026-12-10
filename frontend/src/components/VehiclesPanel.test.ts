@@ -150,4 +150,15 @@ describe('Statusbadge mit Spielstatus und Sprechaufforderung', () => {
     expect(screen.getByText('3J')).toBeTruthy();
     expect(screen.getByText('3J').classList.contains('status-called')).toBe(true);
   });
+
+  it('lässt freie Fahrzeuge in den offenen Einsatz ziehen und zeigt die Statusdauer', () => {
+    app.vehicles = [{ ...fireVehicle(1, 1, 'HLF', 2), status_since: new Date(Date.now() - 25 * 60_000).toISOString() }, fireVehicle(2, 1, 'DLK', 3)];
+    app.assignEvent = { id: 9, game_event_id: '9', name: 'Brand', x: 0, y: 0, status: 'active', created_by: 'game' };
+    render(VehiclesPanel);
+
+    const free = screen.getByText('HLF 1').closest('.row');
+    expect(free?.getAttribute('draggable')).toBe('true');
+    expect(screen.getByText('DLK 2').closest('.row')?.getAttribute('draggable')).toBeNull();
+    expect(free?.querySelector('.status-badge')?.getAttribute('aria-label')).toBe('Einsatzbereit Wache seit 25 Min.');
+  });
 });

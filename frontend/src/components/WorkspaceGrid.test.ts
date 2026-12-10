@@ -41,7 +41,7 @@ describe('Arbeitsfläche im Raster', () => {
     const onChange = vi.fn();
     render(WorkspaceGrid, { props: { layout, editing: true, onChange } });
 
-    const handle = screen.getByRole('button', { name: 'FMS-LOG anordnen' });
+    const handle = screen.getByRole('button', { name: 'FMS-Log anordnen' });
     await fireEvent.keyDown(handle, { key: 'ArrowRight' });
     expect(onChange.mock.calls[0][0].panels.find((panel: { key: string }) => panel.key === 'logs')).toMatchObject({ x: 9, y: 0 });
 
@@ -103,7 +103,7 @@ describe('Ziehen mit Live-Vorschau', () => {
     mockGridSize(container);
     const grid = container.querySelector('.workspace-grid') as HTMLElement;
 
-    await fireEvent.pointerDown(screen.getByRole('button', { name: 'FMS-LOG anordnen' }), { button: 0, clientX: 850, clientY: 20, pointerId: 1 });
+    await fireEvent.pointerDown(screen.getByRole('button', { name: 'FMS-Log anordnen' }), { button: 0, clientX: 850, clientY: 20, pointerId: 1 });
     await fireEvent.pointerMove(grid, { clientX: 950, clientY: 20, pointerId: 1 });
 
     expect(panelOf(container, 'logs').style.gridColumn).toBe('10 / span 8');

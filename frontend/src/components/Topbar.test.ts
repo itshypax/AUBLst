@@ -9,6 +9,7 @@ const apiMocks = vi.hoisted(() => ({ api: vi.fn(async () => ({ ok: true })) }));
 vi.mock('../lib/api', () => ({ api: apiMocks.api }));
 
 vi.mock('../lib/polling', () => ({
+  acknowledgeLog: vi.fn(async () => undefined),
   pollLogs: vi.fn(),
   refreshState: vi.fn(),
   switchSession: vi.fn(),
@@ -158,5 +159,17 @@ describe('Kopfzeile', () => {
     expect(screen.getByText('Alarmstufe').classList.contains('alarm-level')).toBe(true);
     expect(screen.getByText('Notarztalarm').classList.contains('doctor-alarm')).toBe(true);
     expect(screen.getByText('Unwetterwarnung').classList.contains('default')).toBe(true);
+  });
+
+  it('zählt wartende Sprechwünsche und öffnet den nächsten', async () => {
+    const event = { id: 7, game_event_id: '7', name: 'Brand', x: 0, y: 0, status: 'active' as const, created_by: 'game' as const };
+    app.events = [event];
+    app.vehicles = [{ id: 4, game_vehicle_id: '4_RTW_B', name: '4-RTW-B', type: 'RTW', modes: null, x: 0, y: 0, status: 5, assigned_player_id: null }];
+    app.assignments = [{ event_id: 7, vehicle_id: 4 }];
+    app.logs = [{ id: 30, type: 'vehicle', entity_id: '4_RTW_B', event_id: 7, message: 'Sprechwunsch', long_message: '4-RTW-B mit Sprechwunsch', state: 'active', updated_at: '2026-08-10 15:42:00' }];
+    render(Topbar, { props: { onResetLayout: vi.fn(), onOpenWorkspaceEditor: vi.fn(), workspaceName: 'Standard' } });
+
+    await fireEvent.click(screen.getByRole('button', { name: '1 Sprechwünsche warten, 4-RTW-B öffnen' }));
+    expect(app.assignEvent?.id).toBe(7);
   });
 });

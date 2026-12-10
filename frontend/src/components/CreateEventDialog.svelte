@@ -62,7 +62,7 @@
     </header>
     <div class="body">
       <span class="meta" title={`Position ${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}`}>{locationLabel ?? `Position ${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}`}</span>
-      <input type="text" bind:this={input} bind:value={name} placeholder="Einsatzstichwort" data-autofocus disabled={busy} />
+      <input type="text" bind:this={input} bind:value={name} placeholder="Einsatzstichwort" required data-autofocus disabled={busy} />
       {#if errorMsg}
         <span class="error">{errorMsg}</span>
       {/if}
