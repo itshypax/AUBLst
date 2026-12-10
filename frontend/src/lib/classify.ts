@@ -13,8 +13,10 @@ const RESCUE_STATIONS = new Set(['72', '74', '6', '7', 'CHRISTOPH']);
 const SUBMOD_NEF_STATIONS: Record<string, string> = { '32': '2', '34': '4', '35': '5', '36': '6', '37': '7' };
 // Nach V0.2.3.2 heißen 2_NEF_1, 4_NEF_1, 4_RTW_1/2/9, 5_NEF_1 und 5_ITW_1 21_..., 41_... und 42_...; sie bleiben bei ihren Wachen.
 const SUBMOD_RD_STATIONS: Record<string, string> = { '21': '2', '41': '4', '42': '5' };
-// Werkfeuerwehr der Vereinigten Auenburger Werke (Auenburg+): VA99_PKW_1, VA99_KLF_1. Gehört zum Spieler der Wache 3.
-export const WORKS_FIRE_STATION = 'VA99';
+// Werkfeuerwehr der Vereinigten Auenburger Werke (Auenburg+): VA99_PKW_1 und VA99_KLF_1 sind Wache 99,
+// gehören aber zum Spieler der Wache 3.
+const WORKS_FIRE_PREFIX = 'VA99';
+export const WORKS_FIRE_STATION = '99';
 
 // Einheiten ohne Kartenposition; alarmierbar, aber nicht in der Übersicht
 const HIDDEN_IDS = new Set(['ASF', 'BSW', 'JA', 'FUSTW', 'TD', 'KRAN']);
@@ -38,6 +40,7 @@ function idParts(v: Vehicle): string[] {
 
 export function station(v: Vehicle): string {
   const [first = '', type] = idParts(v);
+  if (first === WORKS_FIRE_PREFIX) return WORKS_FIRE_STATION;
   return (type === 'NEF' && SUBMOD_NEF_STATIONS[first]) || (['NEF', 'RTW', 'ITW'].includes(type) && SUBMOD_RD_STATIONS[first]) || first;
 }
 
@@ -164,7 +167,7 @@ export function stationGroups(vehicles: Vehicle[], tab: MainTab): StationGroup[]
   for (const v of vehicles) {
     if (isActionUnit(v) || isHiddenUnit(v) || mainTab(v) !== tab) continue;
     let key = station(v);
-    if (!/^\d+$/.test(key) && key !== 'CHRISTOPH' && key !== WORKS_FIRE_STATION) {
+    if (!/^\d+$/.test(key) && key !== 'CHRISTOPH') {
       key = OTHER_KEY;
     }
     if (!buckets.has(key)) buckets.set(key, []);

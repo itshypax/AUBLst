@@ -220,13 +220,14 @@ describe('Fahrzeugliste ohne Tabtrennung', () => {
 
   it('stellt die Werkfeuerwehr VAW als eigene Gruppe unter Wache 3', () => {
     // Typen wie in der AUBMP.cfg von Auenburg+: Zahlen statt Kürzel.
-    const pkw = { ...unit(1, 'VA99_PKW_1'), name: 'VA99-PKW-1', type: '7' };
-    const klf = { ...unit(2, 'VA99_KLF_1'), name: 'VA99-KLF-1', type: '200' };
+    const pkw = { ...unit(1, 'VA99_PKW_1'), name: '99-PKW-1', type: '7' };
+    const klf = { ...unit(2, 'VA99_KLF_1'), name: '99-KLF-1', type: '200' };
     const fleet = [pkw, klf, unit(3, '3_HLF_1'), unit(4, '31_HLF_1'), unit(5, '3_RTW_1')];
     const labels = (column: { label: string; tab?: string }[]) => column.map((group) => `${group.label}/${group.tab}`);
     const ids = (group: { vehicles: Vehicle[] }) => group.vehicles.map((v) => v.game_vehicle_id);
 
     expect(mainTab(klf)).toBe('fire');
+    expect(station(pkw)).toBe('99');
     const mixed = stationColumnsMixed(fleet)[2];
     expect(labels(mixed)).toEqual(['Wache 3/fire', 'Wache 3/rescue', 'Wache 31/fire', 'Werkfeuerwehr VAW/fire']);
     expect(ids(mixed[3])).toEqual(['VA99_KLF_1', 'VA99_PKW_1']);
