@@ -894,14 +894,16 @@ function action_admin_mod_code_delete(PDO $pdo): void {
     respond_json(200, ['ok' => true]);
 }
 
-// Gilt für jede Version; eine schon gesendete Discord-Meldung bleibt, wie sie ist.
+// Gilt für die Version in jedem Kanal, in den sie befördert wurde; eine schon
+// gesendete Discord-Meldung bleibt, wie sie ist.
 function mod_version_set_notes(PDO $pdo, int $id, string $notes): void {
     $notes = trim($notes);
     if (mb_strlen($notes) > 20000) throw new ModRequestError(400, 'Die Versionshinweise sind zu lang.');
-    $exists = $pdo->prepare('SELECT 1 FROM mod_versions WHERE id = ?');
-    $exists->execute([$id]);
-    if (!$exists->fetchColumn()) throw new ModRequestError(404, 'Die Version gibt es nicht mehr.');
-    $pdo->prepare('UPDATE mod_versions SET notes = ? WHERE id = ?')->execute([$notes, $id]);
+    $row = $pdo->prepare('SELECT mod_id, version FROM mod_versions WHERE id = ?');
+    $row->execute([$id]);
+    $version = $row->fetch(PDO::FETCH_ASSOC);
+    if (!$version) throw new ModRequestError(404, 'Die Version gibt es nicht mehr.');
+    $pdo->prepare('UPDATE mod_versions SET notes = ? WHERE mod_id = ? AND version = ?')->execute([$notes, $version['mod_id'], $version['version']]);
 }
 
 function action_admin_mod_version_notes(PDO $pdo): void {
@@ -925,17 +927,25 @@ function mod_version_copy(PDO $pdo, int $version_id, int $channel_id, ?callable 
     if ($target['mod_id'] !== $source['mod_id'] || (int)$target['id'] === (int)$source['channel_id']) {
         throw new ModRequestError(400, 'Befördern geht nur in einen anderen Kanal derselben Mod.');
     }
-    $taken = $pdo->prepare('SELECT 1 FROM mod_versions WHERE channel_id = ? AND version = ?');
-    $taken->execute([$channel_id, $source['version']]);
-    if ($taken->fetchColumn()) throw new ModRequestError(409, "Version {$source['version']} steht schon in {$target['name']}.");
+    $present = $pdo->prepare("SELECT version FROM mod_versions WHERE channel_id = ? AND status = 'published'");
+    $present->execute([$channel_id]);
+    foreach ($present->fetchAll(PDO::FETCH_COLUMN) as $other) {
+        if ($other === $source['version']) throw new ModRequestError(409, "Version {$source['version']} steht schon in {$target['name']}.");
+        // Der Katalog nimmt die zuletzt veröffentlichte; eine ältere würde neuere Hubs zurückstufen.
+        if (version_compare((string)$other, (string)$source['version'], '>')) {
+            throw new ModRequestError(409, "In {$target['name']} steht schon {$other}, neuer als {$source['version']}.");
+        }
+    }
+    $pdo->prepare('DELETE FROM mod_versions WHERE channel_id = ? AND version = ?')->execute([$channel_id, $source['version']]);
+    // Gleich veröffentlicht, damit kein halber Entwurf liegen bleibt, wenn die Discord-Meldung hängt.
     $pdo->prepare("INSERT INTO mod_versions
-        (channel_id, mod_id, version, folder, base_folder, base_label, notes, manifest, mod_hashes, file_count, total_bytes, download_bytes, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')")
+        (channel_id, mod_id, version, folder, base_folder, base_label, notes, manifest, mod_hashes, file_count, total_bytes, download_bytes, status, published_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', CURRENT_TIMESTAMP)")
         ->execute([
             $channel_id, $source['mod_id'], $source['version'], $source['folder'], $source['base_folder'], $source['base_label'],
             $source['notes'], $source['manifest'], $source['mod_hashes'], $source['file_count'], $source['total_bytes'], $source['download_bytes'],
         ]);
-    return mod_publish_version($pdo, (int)$pdo->lastInsertId(), $post);
+    return mod_announce_version($pdo, (int)$pdo->lastInsertId(), $post);
 }
 
 function action_admin_mod_version_copy(PDO $pdo): void {

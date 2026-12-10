@@ -384,19 +384,17 @@ function migration_definitions(): array {
         '2026121002_mod_release_admin' => static function (PDO $pdo): void {
             $pdo->exec(MOD_CHANNEL_CODES_TABLE);
             if (database_column_exists($pdo, 'mod_channels', 'code_hash')) {
-                $pdo->exec("INSERT INTO mod_channel_codes (channel_id, label, code_hash, created_at)
+                // IGNORE: DDL schreibt sofort fest; bricht das DROP ab, darf ein zweiter Lauf nicht am Code scheitern.
+                $pdo->exec("INSERT IGNORE INTO mod_channel_codes (channel_id, label, code_hash, created_at)
                     SELECT id, 'Bisheriger Code', code_hash, created_at FROM mod_channels WHERE code_hash IS NOT NULL");
                 $pdo->exec('ALTER TABLE mod_channels DROP COLUMN code_hash');
             }
-            if (!database_index_exists($pdo, 'mod_versions', 'idx_mod_version_number')) {
-                $pdo->exec('ALTER TABLE mod_versions ADD INDEX idx_mod_version_number (mod_id, version)');
-            }
-            if (database_index_exists($pdo, 'mod_versions', 'uniq_mod_version')) {
-                $pdo->exec('ALTER TABLE mod_versions DROP INDEX uniq_mod_version');
-            }
-            if (!database_index_exists($pdo, 'mod_versions', 'uniq_mod_channel_version')) {
-                $pdo->exec('ALTER TABLE mod_versions ADD UNIQUE KEY uniq_mod_channel_version (channel_id, version)');
-            }
+            // Ein ALTER, damit es keinen Moment ohne eindeutigen Schlüssel gibt.
+            $changes = [];
+            if (!database_index_exists($pdo, 'mod_versions', 'idx_mod_version_number')) $changes[] = 'ADD INDEX idx_mod_version_number (mod_id, version)';
+            if (database_index_exists($pdo, 'mod_versions', 'uniq_mod_version')) $changes[] = 'DROP INDEX uniq_mod_version';
+            if (!database_index_exists($pdo, 'mod_versions', 'uniq_mod_channel_version')) $changes[] = 'ADD UNIQUE KEY uniq_mod_channel_version (channel_id, version)';
+            if ($changes) $pdo->exec('ALTER TABLE mod_versions ' . implode(', ', $changes));
         },
     ];
 }

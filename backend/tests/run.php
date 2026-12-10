@@ -1135,6 +1135,15 @@ test_case('Mod-Verwaltung: Befördern veröffentlicht dieselbe Version in einem 
     expect_mod_error(400, static fn() => mod_version_copy($pdo, 4, 2, $post), 'anderen Kanal');
     $pdo->exec("INSERT INTO mod_channels (id, mod_id, name, is_public) VALUES (9, 'ANDERE', 'Stabil', 1)");
     expect_mod_error(400, static fn() => mod_version_copy($pdo, 4, 9, $post), 'derselben Mod');
+
+    // Eine ältere Version würde im Katalog die neuere ablösen.
+    $pdo->exec("INSERT INTO mod_versions (id, channel_id, mod_id, version, notes, mod_hashes, status, published_at) VALUES (7, 3, 'SUB', '1.0.5', 'alt', '', 'published', '2026-11-30 10:00:00')");
+    expect_mod_error(409, static fn() => mod_version_copy($pdo, 7, 1, $post), 'neuer als 1.0.5');
+    expect_same(0, (int)$pdo->query("SELECT COUNT(*) FROM mod_versions WHERE version = '1.0.5' AND channel_id = 1")->fetchColumn());
+
+    // Hinweise gelten für die Version in beiden Kanälen.
+    mod_version_set_notes($pdo, 4, 'Neu');
+    expect_same(['Neu', 'Neu'], $pdo->query("SELECT notes FROM mod_versions WHERE version = '1.3-test' ORDER BY id")->fetchAll(PDO::FETCH_COLUMN));
 });
 
 test_case('Mod-Verwaltung: Hinweise nachträglich ändern', static function (): void {

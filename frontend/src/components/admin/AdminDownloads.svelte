@@ -26,6 +26,9 @@
 
   const { key }: { key: string } = $props();
 
+  // Wie MOD_ANNOUNCED_CHANNEL im Backend: nur dieser Kanal meldet sich bei Discord.
+  const ANNOUNCED_CHANNEL = 'Stabil';
+
   let data = $state<AdminModReleases | null>(null);
   let roles = $state<DiscordRole[]>([]);
   let error = $state('');
@@ -72,7 +75,10 @@
       await task();
       await load(key);
     } catch (cause) {
-      error = (cause as Error).message;
+      // Neu laden, damit Felder wie die Rollenauswahl wieder den Stand des Servers zeigen.
+      const message = (cause as Error).message;
+      await load(key);
+      error = message;
     } finally {
       busy = false;
     }
@@ -91,7 +97,7 @@
   }
 
   function stableTarget(channel: AdminModChannel, version: AdminModVersion): AdminModChannel | undefined {
-    return copyTargets(channel, version).find((c) => c.name.toLowerCase() === 'stabil');
+    return copyTargets(channel, version).find((c) => c.name === ANNOUNCED_CHANNEL);
   }
 
   function alsoIn(channel: AdminModChannel, version: AdminModVersion): string[] {
@@ -161,7 +167,7 @@
   function promote(version: AdminModVersion, target: AdminModChannel): Promise<void> {
     return run(async () => {
       const who = target.public ? `Jeder Hub sieht ${version.version} dann ohne Code.` : `Wer ${target.name} sehen darf, bekommt ${version.version}.`;
-      const discord = target.name.toLowerCase() === 'stabil' ? ' Die Discord-Meldung für Stabil geht raus.' : '';
+      const discord = target.name === ANNOUNCED_CHANNEL ? ' Die Discord-Meldung für Stabil geht raus.' : '';
       const ok = await askConfirm(
         `${version.version} nach ${target.name} befördern? ${who} Es wird nichts neu hochgeladen, wer ${version.version} schon hat, ist aktuell.${discord}`,
       );
@@ -404,6 +410,8 @@
   <p class="hint">Downloads werden geladen.</p>
 {/if}
 
+<svelte:window onkeydown={(event) => notes && event.key === 'Escape' && (notes = null)} />
+
 {#if notes}
   <div class="backdrop">
     <div
@@ -412,7 +420,6 @@
       aria-modal="true"
       aria-labelledby="notes-title"
       tabindex="-1"
-      onkeydown={(event) => event.key === 'Escape' && (notes = null)}
     >
       <h3 id="notes-title">Hinweise zu {notes.version.version} ({notes.channel})</h3>
       <div class="cols">
@@ -427,7 +434,7 @@
         </div>
       </div>
       <footer>
-        <span class="hint">Hubs zeigen die neuen Hinweise beim nächsten Laden. Eine schon gesendete Discord-Meldung bleibt, wie sie ist.</span>
+        <span class="hint">Gilt für diese Version in allen Kanälen. Hubs zeigen die neuen Hinweise beim nächsten Laden. Eine schon gesendete Discord-Meldung bleibt, wie sie ist.</span>
         <span class="actions">
           <button class="ghost" onclick={() => (notes = null)}>Abbrechen</button>
           <button class="primary" disabled={busy} onclick={saveNotes}>Speichern</button>
