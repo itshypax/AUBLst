@@ -24,7 +24,7 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
-describe('FMS-LOG', () => {
+describe('FMS-Log', () => {
   it('zeigt Sprechwünsche nur als Eintrag in der Chronologie', () => {
     render(LogPanel);
 
@@ -59,7 +59,7 @@ describe('FMS-LOG', () => {
     app.statusHistory = [{ id: 8, game_vehicle_id: '4_RTW_B', vehicle_name: '4-RTW-B', status: 5, created_at: '2026-08-09 20:46:00' }];
     render(LogPanel);
 
-    expect(screen.getByRole('heading', { name: 'FMS-LOG' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'FMS-Log' })).toBeTruthy();
     expect(screen.getByText('20:46')).toBeTruthy();
     expect(screen.getByLabelText('Sprechwunsch').textContent).toBe('5');
   });

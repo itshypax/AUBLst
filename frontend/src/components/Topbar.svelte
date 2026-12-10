@@ -3,11 +3,12 @@
   import { monitorUrl } from '../lib/app-url';
   import FaIcon from './FaIcon.svelte';
   import { CircleAlert, ClipboardList, Clock, KeyRound, LayoutGrid, Map as MapIcon, Moon, Play, RadioTower, RefreshCw, Settings, Sun, Volume2, VolumeX, Wifi, WifiOff } from '../lib/fontawesome-icons';
-  import { pollLogs, refreshState, switchSession } from '../lib/polling';
+  import { acknowledgeLog, pollLogs, refreshState, switchSession } from '../lib/polling';
+  import { buildSpeechRequestEntries } from '../lib/speech-requests';
   import { dismissible } from '../lib/dismissible-details';
   import { configureSounds, getDefaultSoundProfile, getSoundProfileOptions, loadSoundManifest, testSound } from '../lib/sounds';
   import { MAP_STYLE_KINDS, type MapStyleKind } from '../lib/map-style';
-  import { app, persistSoundSettings, setColorMode, setMapStyle, showNotice } from '../lib/state.svelte';
+  import { app, focusVehicle, openAssign, persistSoundSettings, setColorMode, setMapStyle, showNotice } from '../lib/state.svelte';
   import { decodeEntities } from '../lib/text';
   import { userFacingError } from '../lib/user-facing-error';
   import { adapterIndicator } from '../lib/adapter-status';
@@ -16,6 +17,20 @@
   import { api } from '../lib/api';
 
   let { onResetLayout, onOpenWorkspaceEditor, onEditLayout = () => undefined, workspaceName }: { onResetLayout: () => void; onOpenWorkspaceEditor: () => void; onEditLayout?: () => void; workspaceName: string } = $props();
+
+  const speechRequests = $derived(buildSpeechRequestEntries(app.logs, app.vehicles, app.events, app.assignments));
+  const waitingSpeech = $derived(
+    speechRequests.filter((entry) => !entry.rows.every((row) => row.acknowledged === true || Number(row.acknowledged) === 1)),
+  );
+  const nextSpeech = $derived(waitingSpeech[0] ?? speechRequests[0]);
+
+  function openNextSpeech(): void {
+    const entry = nextSpeech;
+    if (!entry) return;
+    if (entry.event) openAssign(entry.event);
+    if (entry.vehicle) focusVehicle(entry.vehicle);
+    if (waitingSpeech.includes(entry)) void acknowledgeLog(entry.row.id).catch((error: Error) => (app.lastError = error.message));
+  }
 
   let tokenInput = $state(app.sessionToken);
   let pinInput = $state(app.pin);
@@ -180,6 +195,20 @@
     <FaIcon icon={Clock} size={14} />
     <span>{clockText}</span>
   </div>
+
+  {#if nextSpeech}
+    {@const name = nextSpeech.vehicle?.name || nextSpeech.vehicle?.game_vehicle_id || nextSpeech.row.entity_id || ''}
+    <button
+      class="speech-chip"
+      class:waiting={waitingSpeech.length > 0}
+      data-tooltip="Zum nächsten Sprechwunsch"
+      aria-label={`${waitingSpeech.length ? `${waitingSpeech.length} Sprechwünsche warten` : `${speechRequests.length} Sprechwünsche offen`}, ${name} öffnen`}
+      onclick={openNextSpeech}
+    >
+      <span class="status-badge status-5" aria-hidden="true">5</span>
+      {waitingSpeech.length ? `${waitingSpeech.length} wartet` : `${speechRequests.length} offen`}{name ? ` · ${name}` : ''}
+    </button>
+  {/if}
 
   {#if modName}
     <div class="mod-chip" data-tooltip={`Die Sitzung gehört zu ${modName}. Im Spiel muss derselbe Mod laufen, sonst fehlen Fahrzeuge oder es sind die falschen.`}>
@@ -367,6 +396,8 @@
   .build-version { color: var(--text-dim); font-size: 9px; line-height: 1; }
   .clock, .mod-chip { display: flex; align-items: center; gap: 6px; padding: 4px 9px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); font-variant-numeric: tabular-nums; font-weight: 600; }
   .mod-chip { font-size: 12px; white-space: nowrap; }
+  .speech-chip { padding: 2px 9px 2px 3px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--panel); border-color: var(--border); }
+  .speech-chip.waiting { border-color: var(--status-5-border); background: color-mix(in srgb, var(--status-5-start) 22%, var(--panel)); }
   .clock :global(svg) { color: var(--text-dim); }
   .game-states { display: flex; flex: 1 1 320px; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
   .game-state { font-size: 12px; padding: 3px 8px; border-radius: var(--radius-sm); border: 1px solid var(--attention-border); background: var(--attention-bg); color: var(--attention-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(360px, 100%); }

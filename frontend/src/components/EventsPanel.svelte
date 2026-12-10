@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import FaIcon from './FaIcon.svelte';
-  import { Axe, Biohazard, CircleCheck, Cross, Flame, MessageSquareText, RadioTower, Search, TriangleAlert, Waves } from '../lib/fontawesome-icons';
+  import { Axe, Biohazard, CircleCheck, Cross, Flame, Grid3X3, MessageSquareText, RadioTower, Search, TriangleAlert, Waves } from '../lib/fontawesome-icons';
   import { api } from '../lib/api';
   import { eventCategory, type EventCategory } from '../lib/classify';
   import { refreshState } from '../lib/polling';
@@ -30,6 +30,7 @@
       filters = new Set(settings ?? EVENTS_FILTERS);
     });
   });
+  let tableView = $state(localStorage.getItem('eventsView') === 'table');
   let now = $state(Date.now());
   let finishing = $state<Set<number>>(new Set());
 
@@ -97,6 +98,11 @@
     return assignedCount(event.id) === 0 ? 'new' : 'current';
   }
 
+  function toggleTableView(): void {
+    tableView = !tableView;
+    localStorage.setItem('eventsView', tableView ? 'table' : 'cards');
+  }
+
   function toggleFilter(filter: EventFilter): void {
     const next = new Set(filters);
     if (next.has(filter)) next.delete(filter);
@@ -116,13 +122,19 @@
       <span class="sr-only">Einsätze filtern</span>
       <input type="text" bind:value={query} placeholder="Filtern" />
     </label>
+    <button class="ghost" aria-pressed={tableView} data-tooltip={tableView ? 'Als Karten anzeigen' : 'Als Tabelle anzeigen'} aria-label="Einsätze als Tabelle anzeigen" onclick={toggleTableView}>
+      <FaIcon icon={Grid3X3} size={14} />
+    </button>
     <span class="count">{sorted.length}</span>
   </div>
   <div class="event-filters" aria-label="Einsatzstatus">
     <button class:active={filters.has('new')} aria-pressed={filters.has('new')} onclick={() => toggleFilter('new')}>Neu <span>{counts.new}</span></button>
     <button class:active={filters.has('current')} aria-pressed={filters.has('current')} onclick={() => toggleFilter('current')}>Aktuell <span>{counts.current}</span></button>
   </div>
-  <div class="panel-body">
+  <div class="panel-body" class:table={tableView}>
+    {#if tableView && sorted.length}
+      <div class="table-head" aria-hidden="true"><span>Nr</span><span></span><span>Einsatz</span><span>Alter</span><span>Fz</span></div>
+    {/if}
     {#each sorted as ev (ev.id)}
       {@const cat = eventCategory(ev.name)}
       {@const isControlRoomEvent = ev.created_by === 'frontend'}
@@ -132,7 +144,13 @@
       {@const age = ageText(ev)}
       <div class="row {cat}" role="group" class:control-room={isControlRoomEvent} class:highlighted={app.highlightedEventId === ev.id} class:open={app.assignEvent?.id === ev.id} onmouseenter={() => setHighlightedEvent(ev.id)} onmouseleave={() => setHighlightedEvent(null)}>
         <button class="event-open" onclick={() => openAssign(ev)}>
-          <span class="cat {cat}" class:control-room={isControlRoomEvent} data-tooltip={iconTitle} aria-label={iconTitle}><FaIcon icon={Icon} size={16} /></span>
+          {#if tableView}<span class="cell-id">{ev.id}</span>{/if}
+          <span class="cat {cat}" class:control-room={isControlRoomEvent} data-tooltip={iconTitle} aria-label={iconTitle}><FaIcon icon={Icon} size={tableView ? 14 : 16} /></span>
+          {#if tableView}
+            <span class="name">{ev.name || 'Einsatz'}</span>
+            <span class="cell-age">{age.replace(/^seit /, '').replace('gerade angelegt', 'neu')}</span>
+            <span class="cell-count" aria-label={`${assignedCount(ev.id)} Fahrzeuge`}>{assignedCount(ev.id)}</span>
+          {:else}
           <span class="details">
             <span class="name">{ev.name || 'Einsatz'}</span>
             <span class="meta">
@@ -140,6 +158,7 @@
               {#if isControlRoomEvent} · {isAvailableInGame ? 'Leitstelle' : 'wird ans Spiel übertragen'}{/if}
             </span>
           </span>
+          {/if}
         </button>
         {#if isControlRoomEvent}
           <button class="ghost finish" data-tooltip="Einsatz abschließen" aria-label="Einsatz abschließen" disabled={finishing.has(ev.id) || !canWrite()} onclick={(e) => void finish(ev, e)}>
@@ -189,8 +208,7 @@
   }
 
   .row:hover,
-  .row.highlighted,
-  .row.open {
+  .row.highlighted {
     border-top-color: var(--selection);
     border-right-color: var(--selection);
     border-bottom-color: var(--selection);
@@ -203,6 +221,17 @@
   .row.water { border-left-color: var(--water); }
   .row.medical { border-left-color: var(--good); }
   .row.control-room { border-left-color: var(--accent); }
+  .row.open { border-color: var(--accent); background: var(--row-selected); box-shadow: inset 3px 0 0 var(--accent); }
+
+  .table { padding: 0; }
+  .table .row { display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 4px; margin: 0; padding: 2px 6px 2px 8px; border-radius: 0; border-width: 0 0 1px 3px; border-bottom-color: var(--border); background: transparent; }
+  .table .row.open { border-top: 0; border-right: 0; border-bottom-color: var(--accent); background: var(--row-selected); }
+  .table-head, .table .event-open { display: grid; grid-template-columns: 34px 16px minmax(0, 1fr) 72px 24px; align-items: center; gap: 6px; }
+  .table-head { position: sticky; top: 0; z-index: 1; padding: 3px 38px 3px 11px; background: var(--panel-header); border-bottom: 1px solid var(--border-strong); color: var(--text-dim); font-size: 11.5px; font-weight: 600; }
+  .table .event-open { min-height: 24px; }
+  .cell-id, .cell-age, .cell-count { font-size: 12px; color: var(--text-dim); white-space: nowrap; }
+  .cell-count { text-align: right; }
+  .table .row.open :is(.cell-id, .cell-age, .cell-count) { color: var(--text); }
   .event-open { flex: 1; min-width: 0; justify-content: flex-start; padding: 0; border: 0; background: transparent; text-align: left; }
   .event-open:hover:not(:disabled) { background: transparent; border-color: transparent; }
   .finish { flex: 0 0 auto; }

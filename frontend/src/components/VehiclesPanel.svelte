@@ -8,8 +8,9 @@
   import { roadLocationLabel } from '../lib/routing';
   import { getSoundAlertConfig } from '../lib/sounds';
   import { app, canWrite, focusVehicle, openVehicleMenu, setDispatchVehicleIds, setHighlightedVehicle, toggleDispatchVehicle } from '../lib/state.svelte';
-  import { canSendHome, cancelPending } from '../lib/status';
+  import { canSendHome, cancelPending, statusLabel } from '../lib/status';
   import type { HospitalReservation, Vehicle } from '../lib/types';
+  import { VEHICLE_DRAG_TYPE } from '../lib/vehicle-search';
   import { UnassignedVehicleWarningTracker } from '../lib/vehicle-warnings';
   import EmptyState from './EmptyState.svelte';
   import StatusBadge from './StatusBadge.svelte';
@@ -98,6 +99,19 @@
     const location = roadLocationLabel(v, app.routing);
     if (location) parts.push(location);
     return parts.join(' · ');
+  }
+
+  function statusTitle(v: Vehicle): string {
+    const label = statusLabel(v.status, { called: calledIds.has(v.id) });
+    const since = v.status_since ? new Date(v.status_since.replace(' ', 'T')).getTime() : NaN;
+    if (Number.isNaN(since)) return label;
+    const minutes = Math.max(0, Math.floor((nowMs - since) / 60_000));
+    return `${label} seit ${minutes < 60 ? `${minutes} Min.` : `${Math.floor(minutes / 60)} Std. ${minutes % 60} Min.`}`;
+  }
+
+  function onDragStart(e: DragEvent, v: Vehicle): void {
+    e.dataTransfer?.setData(VEHICLE_DRAG_TYPE, String(v.id));
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy';
   }
 
   async function sendHome(v: Vehicle): Promise<void> {
@@ -220,11 +234,14 @@
               <div class="vehicle-list" role="list">
                 {#each g.vehicles as v (v.id)}
                   {@const reservation = reservationFor(v)}
+                  {@const draggable = Boolean(app.assignEvent) && canStage(v) && !app.dispatchVehicleIds.includes(v.id)}
                   <div
                     class="row"
                     class:highlighted={app.highlightedVehicleId === v.id}
                     class:staged={app.dispatchVehicleIds.includes(v.id)}
                     role="listitem"
+                    draggable={draggable ? 'true' : undefined}
+                    ondragstart={(e) => onDragStart(e, v)}
                   >
                     <button
                       class="vehicle-main"
@@ -239,7 +256,7 @@
                       onclick={() => focusVehicle(v)}
                       aria-label={`${displayName(v)}, Status ${v.status}, auf Karte zeigen`}
                     >
-                      <StatusBadge value={v.status} alarmFrom={v.alarm_from_status} called={calledIds.has(v.id)} />
+                      <StatusBadge value={v.status} alarmFrom={v.alarm_from_status} called={calledIds.has(v.id)} title={statusTitle(v)} />
                       <span class="vehicle-label" data-tooltip={rowTitle(v, reservation)}>
                         <span class="name">{displayName(v)}</span>
                         {#if reservation}
@@ -267,7 +284,7 @@
                       <button
                         class="ghost row-action dispatch-action"
                         class:selected={app.dispatchVehicleIds.includes(v.id)}
-                        data-tooltip={app.dispatchVehicleIds.includes(v.id) ? 'Vormerkung entfernen' : `Für Einsatz ${app.assignEvent.id} vormerken`}
+                        data-tooltip={app.dispatchVehicleIds.includes(v.id) ? 'Vormerkung entfernen' : `Für Einsatz ${app.assignEvent.id} vormerken, auch per Ziehen`}
                         aria-label={`${displayName(v)} ${app.dispatchVehicleIds.includes(v.id) ? 'aus der Vormerkung entfernen' : `für Einsatz ${app.assignEvent.id} vormerken`}`}
                         onclick={(e) => { e.stopPropagation(); toggleDispatchVehicle(v.id); }}
                       >
@@ -434,6 +451,7 @@
   }
 
   .row.staged { border-left: 2px solid var(--warn); }
+  .row[draggable='true'] { cursor: grab; }
 
   .row .name {
     overflow: hidden;

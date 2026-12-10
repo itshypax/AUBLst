@@ -4,6 +4,7 @@
   import { vehicleDisplayNameForIdentifier } from '../lib/classify';
   import { dismissLog } from '../lib/polling';
   import { isSpeechRequest } from '../lib/speech-requests';
+  import { statusLabel } from '../lib/status';
   import { app, canWrite, eventById, openAssign, setHighlightedEvent } from '../lib/state.svelte';
   import { decodeEntities } from '../lib/text';
   import type { LogRow, VehicleStatusChange } from '../lib/types';
@@ -76,7 +77,7 @@
 
 <section class="panel">
   <div class="panel-header">
-    <h2>FMS-LOG</h2>
+    <h2>FMS-Log</h2>
     <span class="spacer"></span>
     <label class="log-search">
       <FaIcon icon={Search} size={13} />
@@ -92,12 +93,14 @@
     <span class="count">{rows.length}</span>
   </div>
   <div class="panel-body log" role="list" aria-live="polite">
+    <div class="row log-head" aria-hidden="true"><span>Zeit</span><span>St</span><span>Rufname</span><span>Meldung</span></div>
     {#each rows as item (item.key)}
       {#if item.kind === 'status'}
         <div class="row status-change" role="listitem">
           <span class="time" data-tooltip={item.row.created_at}>{statusTime(item.row)}</span>
-          <span class="entity">{item.row.vehicle_name || item.row.game_vehicle_id}</span>
           <StatusBadge value={Number(item.row.status)} />
+          <span class="entity">{item.row.vehicle_name || item.row.game_vehicle_id}</span>
+          <span class="message dim">{statusLabel(Number(item.row.status))}</span>
         </div>
       {:else}
       {@const row = item.row}
@@ -111,9 +114,8 @@
         role="listitem"
       >
         <span class="time" data-tooltip={row.updated_at}>{timeOf(row)}</span>
-        {#if row.entity_id}
-          <span class="entity">{entityName(row)}</span>
-        {/if}
+        <span></span>
+        <span class="entity">{row.entity_id ? entityName(row) : ''}</span>
         <span class="message">{decodeEntities(row.long_message)}</span>
         {#if row.state === 'inactive'}
           <span class="done-mark" data-tooltip="Abgearbeitet" aria-label="Abgearbeitet"><FaIcon icon={Check} size={13} /></span>
@@ -150,18 +152,40 @@
   }
 
   .log {
-    font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-    font-size: 12px;
-    padding: 4px;
+    font-size: 12.5px;
+    padding: 0;
   }
 
   .row {
-    display: flex;
+    display: grid;
+    grid-template-columns: 40px 24px minmax(70px, max-content) minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 8px;
-    padding: 4px 6px;
-    border-radius: var(--radius-sm);
+    min-height: 26px;
+    padding: 2px 6px;
+    border-bottom: 1px solid var(--border);
     border-left: 2px solid transparent;
+  }
+
+  .log-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    min-height: 0;
+    padding-block: 3px;
+    background: var(--panel-header);
+    border-bottom-color: var(--border-strong);
+    color: var(--text-dim);
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+
+  .log-head:hover {
+    background: var(--panel-header);
+  }
+
+  .dim {
+    color: var(--text-dim);
   }
 
   .row:hover {
@@ -186,7 +210,7 @@
   .entity {
     color: var(--accent-outline);
     font-weight: 600;
-    flex: 0 0 auto;
+    white-space: nowrap;
   }
 
   .message {
@@ -194,8 +218,6 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
-
-  .status-change { min-height: 28px; }
 
   .done-mark {
     color: var(--good);

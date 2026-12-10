@@ -18,7 +18,7 @@ export const PANEL_LABELS: Record<PanelId, string> = {
   vehicles: 'Fahrzeuge',
   events: 'Einsätze',
   current_event: 'Aktueller Einsatz',
-  logs: 'FMS-LOG',
+  logs: 'FMS-Log',
   speech_requests: 'Sprechwünsche',
   hospitals: 'Krankenhäuser',
   bmas: 'BMAs',
