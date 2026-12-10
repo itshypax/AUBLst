@@ -1,12 +1,17 @@
 openapi: 3.1.0
 info:
   title: AUBLst Adapter-API
-  version: "1"
+  version: "2"
   description: |
     Schnittstelle zwischen AUBLstAdapter und Leitstelle. Jede Route läuft auf
-    dieselbe Action wie `api.php?action=…`, dort bleiben Adapter vor 1.5.
+    eine Action wie `api.php?action=…`, dort bleiben Adapter vor 1.5.
     Ob ein Server diese API kennt, sagt `api.php?action=capabilities` mit
-    `adapter_api: 1`. Der Sitzungscode steht im Header, nie in URL oder Body.
+    `adapter_api` (1 oder 2). Der Sitzungscode steht im Header, nie in URL oder Body.
+
+    v2 gibt es nur für die Mod-ID `AUBPlus`. Statt sync, Befehle, Ack und Log
+    einzeln schickt der Hub einen Takt (`POST /v2/session/tick`). Fehler unter
+    `/v2/` kommen als `ErrorV2` mit Code und `retry`. Hubs, die nur v1 kennen,
+    prüfen `adapter_api >= 1` und bleiben bei v1.
 servers:
   - url: /backend/adapter.php
 security:
@@ -56,12 +61,57 @@ components:
       type: object
       properties:
         error: { type: string }
+    ErrorV2:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retry]
+          properties:
+            code:
+              type: string
+              enum: [bad_request, unauthorized, forbidden, not_found, method_not_allowed, conflict, too_large, invalid_payload, rate_limited, unavailable, server_error, error]
+            message: { type: string }
+            retry:
+              type: boolean
+              description: |
+                true bei 429 und 503 (z. B. Datenbank nicht erreichbar): dieselben Daten gehen
+                später durch, der Hub hebt sie auf. Sonst verwirft er sie nach einigen Versuchen.
+            field:
+              type: string
+              description: Nur bei invalid_payload, z. B. sync.time oder ack.3.
+    LogEntry:
+      type: object
+      properties:
+        time: { type: string }
+        level: { type: string, enum: [info, good, warn, bad] }
+        text: { type: string, maxLength: 500 }
+    AdapterStatus:
+      type: object
+      properties:
+        game: { type: boolean }
+        round: { type: boolean }
+        version: { type: string, maxLength: 20 }
+        game_command:
+          type: integer
+          description: Ab Adapter 1.6. Der Adapter schreibt Befehle vom Typ game_command als "<code>|<feld>|...|" in die Sync-Datei.
+        game_features:
+          type: object
+          description: Ab Adapter 1.6. Die Codes, die die Mod mit ihrer f-Zeile gemeldet hat, fehlt nach 30 s ohne Meldung.
+          properties:
+            commands: { type: array, maxItems: 16, items: { type: integer, minimum: 500, maximum: 999 } }
   responses:
     Error:
       description: Fehler mit Text für das Log
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
+    ErrorV2:
+      description: Fehler mit Code und Hinweis, ob ein neuer Versuch lohnt
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorV2" }
 paths:
   /v1/sessions:
     post:
@@ -161,26 +211,8 @@ paths:
                 entries:
                   type: array
                   maxItems: 50
-                  items:
-                    type: object
-                    properties:
-                      time: { type: string }
-                      level: { type: string, enum: [info, good, warn, bad] }
-                      text: { type: string, maxLength: 500 }
-                status:
-                  type: object
-                  properties:
-                    game: { type: boolean }
-                    round: { type: boolean }
-                    version: { type: string, maxLength: 20 }
-                    game_command:
-                      type: integer
-                      description: Ab Adapter 1.6. Der Adapter schreibt Befehle vom Typ game_command als "<code>|<feld>|...|" in die Sync-Datei.
-                    game_features:
-                      type: object
-                      description: Ab Adapter 1.6. Die Codes, die die Mod mit ihrer f-Zeile gemeldet hat, fehlt nach 30 s ohne Meldung.
-                      properties:
-                        commands: { type: array, maxItems: 16, items: { type: integer, minimum: 500, maximum: 999 } }
+                  items: { $ref: "#/components/schemas/LogEntry" }
+                status: { $ref: "#/components/schemas/AdapterStatus" }
       responses:
         "200": { description: Gespeichert }
         "401": { $ref: "#/components/responses/Error" }
@@ -454,3 +486,95 @@ paths:
                       Kanal Stabil rausgeht. Die Version ist trotzdem veröffentlicht, die Zentrale
                       bietet "Erneut senden" an.
         "404": { $ref: "#/components/responses/Error" }
+  /v2/sessions:
+    post:
+      summary: Sitzung anlegen (wie /v1/sessions, Fehler als ErrorV2)
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mod_id: { type: string, example: AUBPlus }
+                pin: { type: string }
+      responses:
+        "200": { description: Neue Sitzung, Felder wie bei /v1/sessions }
+        "400": { $ref: "#/components/responses/ErrorV2" }
+  /v2/session/tick:
+    post:
+      summary: Takt des Hubs
+      description: |
+        Eine Anfrage pro Sekunde, solange Daten, offene Quittungen oder Log-Einträge
+        da sind, sonst spätestens nach `poll_ms`. Der Server übernimmt erst `sync`,
+        quittiert dann `ack`, speichert `status` und `log` und liefert zuletzt die
+        offenen Befehle. Quittierte Befehle kommen deshalb nicht noch einmal.
+        Der Aufbau wird vor dem Speichern geprüft, ein Fehler ändert nichts.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [schema, mod_id]
+              properties:
+                schema: { type: integer, enum: [2] }
+                mod_id: { type: string, enum: [AUBPlus] }
+                sync:
+                  type: object
+                  description: Felder wie bei /v1/session/sync, leer oder weggelassen ohne neue Spieldaten.
+                  properties:
+                    vehicles: { type: array, items: { type: object } }
+                    hospitals: { type: array, items: { type: object } }
+                    events: { type: array, items: { type: object } }
+                    messages: { type: array, items: { type: object } }
+                    players: { type: object }
+                    time:
+                      type: object
+                      required: [h, m]
+                      properties:
+                        h: { type: integer }
+                        m: { type: integer }
+                    map_bounds:
+                      type: object
+                      properties:
+                        min_x: { type: number }
+                        min_y: { type: number }
+                        max_x: { type: number }
+                        max_y: { type: number }
+                ack:
+                  type: array
+                  maxItems: 500
+                  description: IDs der Befehle, die seit dem letzten Takt in der Sync-Datei stehen.
+                  items: { type: [integer, string] }
+                status: { $ref: "#/components/schemas/AdapterStatus" }
+                log:
+                  type: array
+                  maxItems: 50
+                  items: { $ref: "#/components/schemas/LogEntry" }
+                want_commands:
+                  type: boolean
+                  default: false
+                  description: Nur während einer Runde true, sonst bleiben die Befehle auf dem Server.
+      responses:
+        "200":
+          description: Übernommen
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  session_id: { type: integer }
+                  synced: { type: boolean }
+                  acked: { type: integer, description: Zeilen, die das Ack geändert hat }
+                  log_stored: { type: integer }
+                  commands:
+                    type: array
+                    description: Wie bei GET /v1/session/commands, leer ohne want_commands.
+                    items: { type: object }
+                  poll_ms: { type: integer, enum: [1000, 5000] }
+        "400": { $ref: "#/components/responses/ErrorV2" }
+        "401": { $ref: "#/components/responses/ErrorV2" }
+        "404": { $ref: "#/components/responses/ErrorV2" }
+        "422": { $ref: "#/components/responses/ErrorV2" }
+        "503": { $ref: "#/components/responses/ErrorV2" }

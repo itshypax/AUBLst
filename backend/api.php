@@ -20,6 +20,7 @@ require_once __DIR__ . '/src/actions/logs.php';
 require_once __DIR__ . '/src/actions/layouts.php';
 require_once __DIR__ . '/src/actions/system.php';
 require_once __DIR__ . '/src/actions/session_log.php';
+require_once __DIR__ . '/src/actions/session_tick.php';
 require_once __DIR__ . '/src/actions/admin.php';
 require_once __DIR__ . '/src/actions/mod_downloads.php';
 require_once __DIR__ . '/src/actions/hub_login.php';
@@ -78,6 +79,7 @@ const ACTIONS = [
     'commands_pending'       => 'action_commands_pending',
     'commands_ack'           => 'action_commands_ack',
     'adapter_log'            => 'action_adapter_log',
+    'session_tick'           => 'action_session_tick',
     'session_log_list'       => 'action_session_log_list',
     'admin_mods'             => 'action_admin_mods',
     'admin_sessions'         => 'action_admin_sessions',
@@ -162,5 +164,10 @@ try {
         $e->getFile(),
         $e->getLine()
     ));
+    // v2 trennt eine weggebrochene Datenbank (503, der Hub hebt die Daten auf) von
+    // anderen Fehlern. v1 bleibt bei 500.
+    if (adapter_v2_errors() && $e instanceof PDOException) {
+        respond_json(503, ['error' => 'Datenbank nicht erreichbar']);
+    }
     respond_json(500, ['error' => 'Internal server error']);
 }

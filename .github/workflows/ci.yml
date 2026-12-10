@@ -87,3 +87,5 @@ jobs:
         run: PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8080 -t . > /tmp/aublst-api.log 2>&1 &
       - name: Parallelzugriffe prüfen
         run: node scripts/load-smoke.mjs http://127.0.0.1:8080/backend/api.php '' 20
+      - name: Adapter-API v2 prüfen
+        run: node scripts/adapter-v2-smoke.mjs http://127.0.0.1:8080/backend/api.php

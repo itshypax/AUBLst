@@ -222,8 +222,16 @@ Ab Adapter 1.5 gibt es dieselben Aufrufe auch als Adapter-API v1 unter
 | `POST /v1/session/commands/ack` | `commands_ack` |
 | `POST /v1/session/log` | `adapter_log` |
 
-`capabilities` meldet die API mit `adapter_api: 1`. Fehlt das Feld, bleibt der
+`capabilities` meldet die API mit `adapter_api` (1 oder 2). Fehlt das Feld, bleibt der
 Adapter bei den `?action=`-Aufrufen oben, die weiter unverändert gelten.
+
+Für Auenburg+ (Mod-ID `AUBPlus`) gibt es zusätzlich v2. Der Hub schickt dann
+statt Sync, Befehlsabruf, Quittung und Log nur noch einen Takt an
+`POST /v2/session/tick` (Sitzung anlegen über `POST /v2/sessions`). Die Antwort
+bringt die neuen Befehle. Fehler kommen unter `/v2/` als Objekt mit `code`,
+`message` und `retry`. Bei `retry: true` (etwa Datenbank nicht erreichbar) hebt
+der Hub die Spieldaten auf, statt sie nach einigen Versuchen zu verwerfen.
+Hubs, die v2 nicht kennen, und alle anderen Mods bleiben bei v1.
 
 ## API (Leitstelle → Server)
 

@@ -789,14 +789,61 @@ test_case('Adapter-API v1 löst Pfade auf und liest den Sitzungscode nur aus dem
     expect_same(null, bearer_token('Bearer ab12 x'));
 });
 
-test_case('Adapter-API v1: Routentabelle und adapter-api.yaml stimmen überein', static function (): void {
+test_case('Adapter-API: Routentabelle und adapter-api.yaml stimmen überein', static function (): void {
     $yaml = (string)file_get_contents(__DIR__ . '/../adapter-api.yaml');
-    preg_match_all('/^  (\/v1\/\S+):\R    (get|post|put):/m', $yaml, $m, PREG_SET_ORDER);
+    preg_match_all('/^  (\/v[12]\/\S+):\R    (get|post|put):/m', $yaml, $m, PREG_SET_ORDER);
     $documented = array_map(static fn(array $r): string => strtoupper($r[2]) . ' ' . $r[1], $m);
     sort($documented);
     $routes = array_keys(ADAPTER_ROUTES);
     sort($routes);
     expect_same($routes, $documented);
+});
+
+test_case('Adapter-API v2: Takt-Route und Fehlerobjekt', static function (): void {
+    expect_same(['session_tick', true, []], adapter_route('POST', '/v2/session/tick'));
+    expect_same(['session_create', false, []], adapter_route('POST', '/v2/sessions'));
+    expect_same([405, 'Methode nicht erlaubt'], adapter_route('GET', '/v2/session/tick'));
+    expect_same(404, adapter_route('POST', '/v2/session/sync')[0], 'v2 hat keine Einzelrouten für den Sync');
+    expect_same(['code' => 'invalid_payload', 'message' => 'x', 'retry' => false], adapter_error(422, 'x'));
+    expect_true(adapter_error(503, 'x')['retry'], 'Eine weggebrochene Datenbank ist einen neuen Versuch wert');
+    expect_true(!adapter_error(500, 'x')['retry'], 'Ein Fehler im Server verwirft die Daten nach einigen Versuchen');
+    expect_same('server_error', adapter_error(500, 'x')['code']);
+    expect_same(false, adapter_v2_errors(), 'Ohne adapter.php/v2 bleibt das Fehlerformat von v1');
+});
+
+test_case('Adapter-API v2: Takt wird vor dem Speichern geprüft', static function (): void {
+    $ok = ['schema' => 2, 'mod_id' => 'AUBPlus'];
+    expect_same(null, adapter_tick_problem($ok));
+    expect_same(null, adapter_tick_problem($ok + [
+        'sync' => [
+            'vehicles' => [['game_vehicle_id' => '1']],
+            'players' => ['0' => 'Name'],
+            'time' => ['h' => 12, 'm' => '5'],
+            'map_bounds' => ['min_x' => -1.5, 'max_x' => '100'],
+        ],
+        'ack' => [7, '8'],
+        'status' => ['game' => true],
+        'log' => [['level' => 'info', 'text' => 'x']],
+        'want_commands' => true,
+    ]));
+    $field = static fn(array $extra): ?string => adapter_tick_problem($extra + $ok)[0] ?? null;
+    expect_same('schema', adapter_tick_problem(['mod_id' => 'AUBPlus'])[0]);
+    expect_same('mod_id', $field(['mod_id' => 'AUBMP']));
+    expect_same('mod_id', adapter_tick_problem(['schema' => 2])[0]);
+    expect_same('want_commands', $field(['want_commands' => 1]));
+    expect_same('sync', $field(['sync' => [1, 2]]));
+    expect_same('sync.vehicles', $field(['sync' => ['vehicles' => ['a' => []]]]));
+    expect_same('sync.events.1', $field(['sync' => ['events' => [[], 'x']]]));
+    expect_same('sync.players', $field(['sync' => ['players' => 'Name']]));
+    expect_same('sync.time', $field(['sync' => ['time' => ['h' => 'zwölf', 'm' => 0]]]));
+    expect_same('sync.time', $field(['sync' => ['time' => ['h' => 1]]]));
+    expect_same('sync.map_bounds.max_y', $field(['sync' => ['map_bounds' => ['max_y' => 'weit']]]));
+    expect_same('ack', $field(['ack' => '7']));
+    expect_same('ack', $field(['ack' => range(1, ADAPTER_TICK_MAX_ACK + 1)]));
+    expect_same('ack.0', $field(['ack' => [0]]));
+    expect_same('ack.1', $field(['ack' => [1, '1 OR 1=1']]));
+    expect_same('status', $field(['status' => 'läuft']));
+    expect_same('log', $field(['log' => array_fill(0, SESSION_LOG_MAX_ENTRIES + 1, [])]));
 });
 
 test_case('Adapter-API v1: Mod-Routen lesen Platzhalter aus dem Pfad', static function (): void {
