@@ -3,6 +3,7 @@
   import { Check, FolderOpen, Search } from '../lib/fontawesome-icons';
   import { vehicleDisplayNameForIdentifier } from '../lib/classify';
   import { dismissLog } from '../lib/polling';
+  import { logKind } from '../lib/log-kinds';
   import { isSpeechRequest } from '../lib/speech-requests';
   import { statusLabel } from '../lib/status';
   import { app, canWrite, eventById, openAssign, setHighlightedEvent } from '../lib/state.svelte';
@@ -105,6 +106,7 @@
       {:else}
       {@const row = item.row}
       {@const speechRequest = isSpeechRequest(row)}
+      {@const kind = logKind(row)}
       <div
         class="row"
         class:fresh={app.lastLogBatch.includes(row.id)}
@@ -114,8 +116,12 @@
         role="listitem"
       >
         <span class="time" data-tooltip={row.updated_at}>{timeOf(row)}</span>
-        <span></span>
-        <span class="entity">{row.entity_id ? entityName(row) : ''}</span>
+        <span class="status-badge log-kind {kind.tone}" data-tooltip={kind.label} aria-label={`Meldungsart: ${kind.label}`}><FaIcon icon={kind.icon} size={12} /></span>
+        {#if row.entity_id}
+          <span class="entity">{entityName(row)}</span>
+        {:else}
+          <span class="entity sender">{row.type === 'global' ? 'Lage' : ''}</span>
+        {/if}
         <span class="message">{decodeEntities(row.long_message)}</span>
         {#if row.state === 'inactive'}
           <span class="done-mark" data-tooltip="Abgearbeitet" aria-label="Abgearbeitet"><FaIcon icon={Check} size={13} /></span>
@@ -217,6 +223,42 @@
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  /* status-badge gives it the size of the status badges, only the colours differ */
+  .log-kind {
+    background: var(--kind-bg);
+    color: var(--kind-text);
+    box-shadow: inset 0 0 0 1px var(--kind-border);
+  }
+
+  .log-kind.lage {
+    --kind-bg: #2b3a4f;
+    --kind-text: #a9c4ea;
+    --kind-border: rgba(0, 0, 0, 0.35);
+  }
+
+  .log-kind.orgl {
+    --kind-bg: var(--game-doctor-bg);
+    --kind-text: var(--game-doctor-text);
+    --kind-border: var(--game-doctor-border);
+  }
+
+  .log-kind.speech {
+    --kind-bg: var(--attention-bg);
+    --kind-text: var(--warn-text);
+    --kind-border: var(--attention-border);
+  }
+
+  .log-kind.radio {
+    --kind-bg: var(--bg-raised);
+    --kind-text: var(--text-dim);
+    --kind-border: var(--border-strong);
+  }
+
+  .sender {
+    color: var(--text-dim);
+    font-style: italic;
   }
 
   .done-mark {

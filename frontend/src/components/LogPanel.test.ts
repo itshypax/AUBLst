@@ -91,4 +91,16 @@ describe('FMS-Log', () => {
     await user.type(search, 'xyz');
     expect(screen.getByText('Keine passenden FMS-Einträge')).toBeTruthy();
   });
+
+  it('markiert Funkmeldungen ohne Status mit ihrer Art und Lagemeldungen mit Absender', () => {
+    app.logs = [
+      app.logs[0],
+      { id: 23, type: 'global', entity_id: '', event_id: null, message: '&#x1F6A2', long_message: 'Schiffsverkehr gesperrt', state: 'active', updated_at: '2026-08-09 20:46:00' },
+    ];
+    render(LogPanel);
+
+    expect(screen.getByLabelText('Meldungsart: Sprechwunsch')).toBeTruthy();
+    expect(screen.getByLabelText('Meldungsart: Schiffsverkehr').classList).toContain('status-badge');
+    expect(screen.getByText('Lage')).toBeTruthy();
+  });
 });
