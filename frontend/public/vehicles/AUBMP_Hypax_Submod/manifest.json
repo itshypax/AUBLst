@@ -1,5 +1,5 @@
 {
-  "version": 10,
+  "version": 11,
   "extends": "AUBMP",
   "icons": [
     { "game_vehicle_id": "41_NEF_1", "file": "41_NEF_1.webp" },
