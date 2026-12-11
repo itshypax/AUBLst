@@ -2,6 +2,17 @@ import { mount } from 'svelte';
 import './styles/app.css';
 import App from './App.svelte';
 
+// After a deploy a tab that stayed open still asks for the old build's lazy chunks,
+// which are gone (404). One reload fetches the new build; the minute guard keeps a
+// chunk that is really missing from reloading the page in a loop.
+window.addEventListener('vite:preloadError', (event) => {
+  const key = 'aublst-stale-chunk-reload';
+  if (Date.now() - Number(sessionStorage.getItem(key) ?? 0) < 60_000) return;
+  sessionStorage.setItem(key, String(Date.now()));
+  event.preventDefault();
+  window.location.reload();
+});
+
 const app = mount(App, { target: document.getElementById('app')! });
 
 if ('serviceWorker' in navigator) {
