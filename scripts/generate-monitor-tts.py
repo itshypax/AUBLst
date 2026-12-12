@@ -1,17 +1,17 @@
 from __future__ import annotations
 
 import argparse
-import asyncio
 import json
+import os
 import shutil
 import subprocess
+import urllib.request
 from pathlib import Path
 
-import edge_tts
 
-
-VOICE = "de-DE-ConradNeural"
-RATE = "-6%"
+# ElevenLabs-Stimme "Konrad Fichte"
+VOICE_ID = "loz8rFIyEGZqFnwI07Yo"
+MODEL_ID = "eleven_v4"
 
 SPELLING_ALPHABET = {
     "a": "Anton",
@@ -65,6 +65,7 @@ TYPE_TEXT = {
     "rw": "R W",
     "tlf": "T L F",
     "tmf": "T M F",
+    "vlf": "V L F",
     "wlf": "W L F",
 }
 
@@ -87,21 +88,36 @@ AUENBURG_MONITOR_CALLSIGNS = (
     "2_DLK_1", "3_TMF_1", "4_DLK_1", "4_ORGL_1",
     "41_NEF_1", "41_RTW_1", "41_RTW_2", "41_RTW_9", "21_NEF_1", "42_NEF_1", "42_ITW_1",
     "Christoph_82", "Christoph_84", "0_KLB_1", "0_FLB_1",
+    "2_TLF_1", "4_VLF_1",
 )
+
+
+# Zahlen als Wörter, sonst liest die Stimme "1." als "erste".
+ONES = ["null", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"]
+TENS = {2: "zwanzig", 3: "dreißig", 4: "vierzig", 5: "fünfzig", 6: "sechzig", 7: "siebzig", 8: "achtzig", 9: "neunzig"}
+
+
+def number_text(number: int) -> str:
+    if number < 13:
+        return ONES[number]
+    tens, ones = divmod(number, 10)
+    if ones == 0:
+        return TENS[tens]
+    return ("ein" if ones == 1 else ONES[ones]) + "und" + TENS[tens]
 
 
 def callsign_text(identifier: str) -> str:
     if identifier.startswith("Christoph_"):
-        return identifier.replace("_", " ")
+        return "Christoph " + number_text(int(identifier.split("_")[1]))
     if identifier == "0_KLB_1":
         return "K L B Bad Greifszoll"
     if identifier == "0_FLB_1":
         return "F L B Oberschwaben"
     if identifier == "2_WLF_K_1":
-        return "2, W L F K, 1"
+        return "zwei, W L F K, eins"
     station, vehicle_type, suffix = identifier.split("_", maxsplit=2)
-    spoken_suffix = SPELLING_ALPHABET[suffix.lower()] if suffix.isalpha() else suffix
-    return ", ".join((station, TYPE_TEXT[vehicle_type.lower()], spoken_suffix))
+    spoken_suffix = SPELLING_ALPHABET[suffix.lower()] if suffix.isalpha() else number_text(int(suffix))
+    return ", ".join((number_text(int(station)), TYPE_TEXT[vehicle_type.lower()], spoken_suffix))
 
 
 def fragments() -> dict[str, str]:
@@ -113,62 +129,56 @@ def fragments() -> dict[str, str]:
     return result
 
 
-async def generate_one(
-    output: Path,
-    relative_path: str,
-    text: str,
-    semaphore: asyncio.Semaphore,
-    force: bool,
-) -> None:
+def speak(text: str, api_key: str) -> bytes:
+    request = urllib.request.Request(
+        f"https://api.elevenlabs.io/v1/text-to-speech/{VOICE_ID}?output_format=mp3_44100_128",
+        data=json.dumps({"text": text, "model_id": MODEL_ID}).encode("utf-8"),
+        headers={"xi-api-key": api_key, "Content-Type": "application/json", "Accept": "audio/mpeg"},
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return response.read()
+
+
+def generate_one(output: Path, relative_path: str, text: str, api_key: str, force: bool) -> None:
     target = output / relative_path
     if not force and target.is_file() and target.stat().st_size > 0:
         return
     target.parent.mkdir(parents=True, exist_ok=True)
-    async with semaphore:
-        await edge_tts.Communicate(text, VOICE, rate=RATE).save(str(target))
-        ffmpeg = shutil.which("ffmpeg")
-        if not ffmpeg:
-            return
-        trimmed = target.with_suffix(".trimmed.mp3")
-        subprocess.run(
-            [
-                ffmpeg,
-                "-y",
-                "-v",
-                "error",
-                "-i",
-                str(target),
-                "-af",
-                "silenceremove=start_periods=1:start_duration=0.03:start_threshold=-45dB,"
-                "areverse,silenceremove=start_periods=1:start_duration=0.03:start_threshold=-45dB:"
-                "start_silence=0.5,areverse",
-                str(trimmed),
-            ],
-            check=True,
-        )
-        trimmed.replace(target)
-
-
-async def generate(output: Path, force: bool = False) -> None:
-    items = fragments()
-    semaphore = asyncio.Semaphore(6)
-    await asyncio.gather(
-        *(generate_one(output, relative_path, text, semaphore, force) for relative_path, text in items.items())
+    raw = target.with_suffix(".raw.mp3")
+    raw.write_bytes(speak(text, api_key))
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raw.replace(target)
+        return
+    # Stille vorn und hinten weg, dann 0,5 Sekunden Pause bis zum nächsten Fahrzeug
+    subprocess.run(
+        [
+            ffmpeg, "-y", "-v", "error", "-i", str(raw),
+            "-af",
+            "silenceremove=start_periods=1:start_duration=0.03:start_threshold=-45dB,"
+            "areverse,silenceremove=start_periods=1:start_duration=0.03:start_threshold=-45dB,"
+            "areverse,apad=pad_dur=0.5",
+            "-c:a", "libmp3lame", "-q:a", "3", str(target),
+        ],
+        check=True,
     )
+    raw.unlink()
+
+
+def generate(output: Path, api_key: str, force: bool = False) -> None:
+    items = fragments()
+    for relative_path, text in items.items():
+        generate_one(output, relative_path, text, api_key, force)
     expected_files = {output / relative_path for relative_path in items}
     for generated_file in output.rglob("*.mp3"):
         if generated_file not in expected_files:
             generated_file.unlink()
-    for directory in sorted((path for path in output.rglob("*") if path.is_dir()), reverse=True):
-        try:
-            directory.rmdir()
-        except OSError:
-            pass
     (output / "manifest.json").write_text(
         json.dumps(
             {
-                "voice": VOICE,
-                "rate": RATE,
+                "voice": "ElevenLabs Konrad Fichte",
+                "voice_id": VOICE_ID,
+                "model": MODEL_ID,
                 "spelling_alphabet": SPELLING_ALPHABET,
                 "source": "AUBMP/4_LST/AUBMP.cfg",
                 "callsigns": list(AUENBURG_MONITOR_CALLSIGNS),
@@ -188,11 +198,20 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("frontend/public/sounds/monitor/tts-conrad"),
+        default=Path("frontend/public/sounds/monitor/tts-konrad"),
     )
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--manifest-only", action="store_true")
     args = parser.parse_args()
-    asyncio.run(generate(args.output, args.force))
+    api_key = os.environ.get("ELEVENLABS_API_KEY", "")
+    if not api_key and not args.manifest_only:
+        raise SystemExit("ELEVENLABS_API_KEY fehlt")
+    if args.manifest_only:
+        # Dateien sind schon da, nur Manifest schreiben (fehlende Dateien würden sonst angefragt)
+        missing = [path for path in fragments() if not (args.output / path).is_file()]
+        if missing:
+            raise SystemExit(f"fehlende Dateien: {missing}")
+    generate(args.output, api_key, False)
 
 
 if __name__ == "__main__":

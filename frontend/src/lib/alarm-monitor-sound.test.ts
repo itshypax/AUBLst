@@ -48,7 +48,7 @@ describe('Alarmmonitor-Ton', () => {
 
   it('spricht die Fahrzeugkennung mit Anton aus der deutschen Buchstabiertafel', () => {
     expect(monitorVehicleSpeechSources('1_RTW_A')).toEqual([
-      './sounds/monitor/tts-conrad/callsigns/1_rtw_a.mp3',
+      './sounds/monitor/tts-konrad/callsigns/1_rtw_a.mp3',
     ]);
   });
 
@@ -58,33 +58,33 @@ describe('Alarmmonitor-Ton', () => {
 
   it('verwendet die tatsächliche KMB-Kennung aus der Auenburg-Mod', () => {
     expect(monitorVehicleSpeechSources('4_KMB_1')).toEqual([
-      './sounds/monitor/tts-conrad/callsigns/4_kmb_1.mp3',
+      './sounds/monitor/tts-konrad/callsigns/4_kmb_1.mp3',
     ]);
     expect(monitorVehicleSpeechSources('4_KMBD_1')).toEqual([]);
   });
 
   it('kündigt die neuen NEF- und Rettungswachen-Kennungen der Hypax-Submod an', () => {
     expect(monitorVehicleSpeechSources('36_NEF_A')).toEqual([
-      './sounds/monitor/tts-conrad/callsigns/36_nef_a.mp3',
+      './sounds/monitor/tts-konrad/callsigns/36_nef_a.mp3',
     ]);
     expect(monitorVehicleSpeechSources('6_NEF_A')).toEqual([
-      './sounds/monitor/tts-conrad/callsigns/6_nef_a.mp3',
+      './sounds/monitor/tts-konrad/callsigns/6_nef_a.mp3',
     ]);
     expect(monitorVehicleSpeechSources('7-RTW-B')).toEqual([
-      './sounds/monitor/tts-conrad/callsigns/7_rtw_b.mp3',
+      './sounds/monitor/tts-konrad/callsigns/7_rtw_b.mp3',
     ]);
     expect(monitorVehicleSpeechSources('5_ITW_A')).toEqual([
-      './sounds/monitor/tts-conrad/callsigns/5_itw_a.mp3',
+      './sounds/monitor/tts-konrad/callsigns/5_itw_a.mp3',
     ]);
     expect(monitorVehicleSpeechSources('2_MLF_1')).toEqual([
-      './sounds/monitor/tts-conrad/callsigns/2_mlf_1.mp3',
+      './sounds/monitor/tts-konrad/callsigns/2_mlf_1.mp3',
     ]);
     expect(monitorVehicleSpeechSources('2-WLF-K-1')).toEqual([
-      './sounds/monitor/tts-conrad/callsigns/2_wlf_k_1.mp3',
+      './sounds/monitor/tts-konrad/callsigns/2_wlf_k_1.mp3',
     ]);
     for (const callsign of ['2_DLK_1', '3_TMF_1', '4_DLK_1', '4_ORGL_1', '4_RTW_1', '2_RTW_5', '2_ITW_9']) {
       expect(monitorVehicleSpeechSources(callsign)).toEqual([
-        `./sounds/monitor/tts-conrad/callsigns/${callsign.toLowerCase()}.mp3`,
+        `./sounds/monitor/tts-konrad/callsigns/${callsign.toLowerCase()}.mp3`,
       ]);
     }
   });
@@ -94,9 +94,9 @@ describe('Alarmmonitor-Ton', () => {
       { gameVehicleId: '1_HLF_1', displayName: '1-HLF-1' },
       { gameVehicleId: '1_RTW_A', displayName: '1-RTW-A' },
     ])).toEqual([
-      './sounds/monitor/tts-conrad/intro.mp3',
-      './sounds/monitor/tts-conrad/callsigns/1_hlf_1.mp3',
-      './sounds/monitor/tts-conrad/callsigns/1_rtw_a.mp3',
+      './sounds/monitor/tts-konrad/intro.mp3',
+      './sounds/monitor/tts-konrad/callsigns/1_hlf_1.mp3',
+      './sounds/monitor/tts-konrad/callsigns/1_rtw_a.mp3',
     ]);
   });
 });
@@ -104,9 +104,9 @@ describe('Alarmmonitor-Ton', () => {
 import { MONITOR_VOICES, saveMonitorSoundSettings } from './alarm-monitor-sound';
 
 describe('Alarmmonitor-Stimme', () => {
-  it('bietet Conrad und Marvin an und startet mit Conrad', () => {
-    expect(MONITOR_VOICES.map((voice) => voice.id)).toEqual(['conrad', 'marvin']);
-    expect(DEFAULT_MONITOR_SOUND_SETTINGS.voice).toBe('conrad');
+  it('bietet Konrad und Marvin an und startet mit Konrad', () => {
+    expect(MONITOR_VOICES.map((voice) => voice.id)).toEqual(['konrad', 'marvin']);
+    expect(DEFAULT_MONITOR_SOUND_SETTINGS.voice).toBe('konrad');
   });
 
   it('spricht mit Marvin aus dem eigenen Ordner im m4a-Format', () => {
@@ -128,18 +128,25 @@ describe('Alarmmonitor-Stimme', () => {
       './sounds/monitor/tts-marvin/intro.m4a',
       './sounds/monitor/tts-marvin/callsigns/2_hlf_1.m4a',
     ]);
-    expect(monitorVehicleSpeechSources('2_RTW_1', 'conrad')).toEqual([
-      './sounds/monitor/tts-conrad/callsigns/2_rtw_1.mp3',
+    expect(monitorVehicleSpeechSources('2_RTW_1', 'konrad')).toEqual([
+      './sounds/monitor/tts-konrad/callsigns/2_rtw_1.mp3',
     ]);
   });
 
-  it('merkt sich die gewählte Stimme und fällt bei Unbekanntem auf Conrad zurück', () => {
+  it('kündigt das getauschte 2-TLF-1 und 4-VLF-1 an', () => {
+    expect(monitorVehicleSpeechSources('2_TLF_1')).toEqual(['./sounds/monitor/tts-konrad/callsigns/2_tlf_1.mp3']);
+    expect(monitorVehicleSpeechSources('4-VLF-1')).toEqual(['./sounds/monitor/tts-konrad/callsigns/4_vlf_1.mp3']);
+  });
+
+  it('merkt sich die gewählte Stimme und fällt bei Unbekanntem auf Konrad zurück', () => {
     let stored = '';
     saveMonitorSoundSettings(
       { ...DEFAULT_MONITOR_SOUND_SETTINGS, voice: 'marvin' },
       { setItem: (_key, value) => { stored = value; } },
     );
     expect(loadMonitorSoundSettings({ getItem: () => stored }).voice).toBe('marvin');
-    expect(loadMonitorSoundSettings({ getItem: () => JSON.stringify({ voice: 'siri', version: 2 }) }).voice).toBe('conrad');
+    expect(loadMonitorSoundSettings({ getItem: () => JSON.stringify({ voice: 'siri', version: 2 }) }).voice).toBe('konrad');
+    // die abgelöste Microsoft-Stimme Conrad
+    expect(loadMonitorSoundSettings({ getItem: () => JSON.stringify({ voice: 'konrad', version: 2 }) }).voice).toBe('konrad');
   });
 });

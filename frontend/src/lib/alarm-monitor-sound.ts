@@ -1,5 +1,5 @@
 export type MonitorGongId = 'stuttgart' | 'hamburg' | 'soundxpro-fire-station';
-export type MonitorVoiceId = 'conrad' | 'marvin';
+export type MonitorVoiceId = 'konrad' | 'marvin';
 
 export interface MonitorSoundSettings {
   gongEnabled: boolean;
@@ -45,7 +45,7 @@ const AUBMP_MONITOR_CALLSIGNS = [
   '72_NEF_A', '72_RTW_A', '72_RTW_B', '74_NEF_A', '74_RTW_A', '74_RTW_B',
   'CHRISTOPH_82', 'CHRISTOPH_84', '0_KLB_1', '0_FLB_1',
 ];
-// Nur Conrad (generiert). Für Marvin gibt es diese Aufnahmen nicht, eine fehlende Datei
+// Nur Konrad (generiert). Für Marvin gibt es diese Aufnahmen nicht, eine fehlende Datei
 // würde die Ansage beim ersten Submod-Fahrzeug abbrechen.
 const SUBMOD_MONITOR_CALLSIGNS = [
   '5_NEF_A', '6_NEF_A', '7_NEF_A', '32_NEF_A', '34_NEF_A', '35_NEF_A', '36_NEF_A', '37_NEF_A', '5_ITW_A', '2_MLF_1', '2_WLF_K_1', '6_RTW_A', '6_RTW_B', '7_RTW_A', '7_RTW_B',
@@ -54,10 +54,12 @@ const SUBMOD_MONITOR_CALLSIGNS = [
   '2_DLK_1', '3_TMF_1', '4_DLK_1', '4_ORGL_1',
   // nach V0.2.3.2 tragen die RD-Fahrzeuge der Wachen 2, 4 und 5 die Nummern 21, 41 und 42
   '41_NEF_1', '41_RTW_1', '41_RTW_2', '41_RTW_9', '21_NEF_1', '42_NEF_1', '42_ITW_1',
+  // Auenburg+ tauscht TLF, VLF und KEF zwischen den Wachen 2, 3 und 4
+  '2_TLF_1', '4_VLF_1',
 ];
 
-// Vorab aufgenommene Fahrzeugansagen. Conrad ist die Microsoft-Stimme aus
-// scripts/generate-monitor-tts.py (mp3), Marvin eine eigene Aufnahme (m4a).
+// Vorab aufgenommene Fahrzeugansagen. Konrad ist die ElevenLabs-Stimme Konrad Fichte
+// aus scripts/generate-monitor-tts.py (mp3), Marvin eine eigene Aufnahme (m4a).
 export const MONITOR_VOICES: ReadonlyArray<{
   id: MonitorVoiceId;
   label: string;
@@ -66,9 +68,9 @@ export const MONITOR_VOICES: ReadonlyArray<{
   callsigns: ReadonlySet<string>;
 }> = [
   {
-    id: 'conrad',
-    label: 'Stimme Conrad',
-    root: './sounds/monitor/tts-conrad',
+    id: 'konrad',
+    label: 'Stimme Konrad',
+    root: './sounds/monitor/tts-konrad',
     extension: 'mp3',
     callsigns: new Set([...AUBMP_MONITOR_CALLSIGNS, ...SUBMOD_MONITOR_CALLSIGNS]),
   },
@@ -85,7 +87,7 @@ export const DEFAULT_MONITOR_SOUND_SETTINGS: MonitorSoundSettings = {
   gongEnabled: true,
   ttsEnabled: false,
   gong: 'stuttgart',
-  voice: 'conrad',
+  voice: 'konrad',
   volume: 0.7,
 };
 
@@ -144,14 +146,14 @@ export function saveMonitorSoundSettings(
   );
 }
 
-export function monitorVehicleSpeechSources(gameVehicleId: string, voiceId: MonitorVoiceId = 'conrad'): string[] {
+export function monitorVehicleSpeechSources(gameVehicleId: string, voiceId: MonitorVoiceId = 'konrad'): string[] {
   const identifier = gameVehicleId.trim().toLocaleUpperCase('de').replaceAll('-', '_');
   const voice = voiceById(voiceId);
   if (!voice.callsigns.has(identifier)) return [];
   return [`${voice.root}/callsigns/${identifier.toLocaleLowerCase('de')}.${voice.extension}`];
 }
 
-export function monitorAnnouncementSources(vehicles: MonitorAnnouncementVehicle[], voiceId: MonitorVoiceId = 'conrad'): string[] {
+export function monitorAnnouncementSources(vehicles: MonitorAnnouncementVehicle[], voiceId: MonitorVoiceId = 'konrad'): string[] {
   const vehicleSources = vehicles
     .map((vehicle) => monitorVehicleSpeechSources(vehicle.gameVehicleId, voiceId))
     .filter((sources) => sources.length > 0);

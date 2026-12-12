@@ -18,25 +18,26 @@ und die Wiedergabe nicht von der Erreichbarkeit der Quellseite abhängt.
 
 ## Sprachansage
 
-`tts-conrad/` enthält vorab erzeugte Bausteine der Microsoft-Stimme
-`de-DE-ConradNeural`. Die enthaltenen Funkrufnamen entsprechen exakt den regulären
+`tts-konrad/` enthält vorab erzeugte Bausteine der ElevenLabs-Stimme
+„Konrad Fichte“. Die enthaltenen Funkrufnamen entsprechen exakt den regulären
 Fahrzeugen aus `4_LST/AUBMP.cfg`. Versteckte Sammel- und Aktions-Einheiten wie TD,
 FuSTW oder FS_LST werden nicht als Wachfahrzeuge angesagt. Jeder Funkrufname wird
 als vollständige Aufnahme gesprochen; der Browser setzt nur die fertigen
 Fahrzeugnamen zur Ansage zusammen.
-Buchstabenkennungen verwenden die klassische deutsche Buchstabiertafel, also zum
+Zahlen stehen im Text als Wörter („zwei, T L F, eins“), sonst liest die
+Stimme „1.“ als „erste“. Buchstabenkennungen verwenden die klassische deutsche Buchstabiertafel, also zum
 Beispiel Anton, Berta und Cäsar.
 
 Nach dem Gong beginnt die Stimme mit „Einsatz für“. Mehrere Fahrzeugnamen folgen
 ohne Verbindungswort und mit ungefähr 0,5 Sekunden Pause aufeinander.
 
-Die Dateien lassen sich mit `scripts/generate-monitor-tts.py` neu erzeugen. Das
-Skript braucht dafür das Python-Paket `edge-tts`; zur Laufzeit gibt es keine
-Verbindung zu einem Sprachdienst.
+Fehlende Dateien erzeugt `scripts/generate-monitor-tts.py` über die ElevenLabs-API,
+der Schlüssel kommt aus `ELEVENLABS_API_KEY`. Vorhandene Dateien bleiben, `--force`
+erzeugt alle neu. Zur Laufzeit gibt es keine Verbindung zu einem Sprachdienst.
 
 `tts-marvin/` ist eine eigene Aufnahme mit denselben Rufnamen und demselben
 Intro, als m4a statt mp3. Welche Stimme läuft, wählt der Monitor in den
-Alarmton-Einstellungen unter „Stimme“; Conrad bleibt die Standardauswahl.
+Alarmton-Einstellungen unter „Stimme“; Konrad ist die Standardauswahl.
 Beide Ordner müssen denselben Satz Rufnamen enthalten, sonst bleibt bei der
 fehlenden Stimme nur das betroffene Fahrzeug stumm.
 
