@@ -179,10 +179,8 @@ function select_fire_incident_leader(array $vehicles): ?int {
             ?: ((int)$left['id'] <=> (int)$right['id']);
     });
 
-    foreach (['1_KDOW_1', '4_ELW_1'] as $commandVehicleId) {
-        foreach ($eligible as $vehicle) {
-            if (normalized_incident_vehicle_id($vehicle) === $commandVehicleId) return (int)$vehicle['id'];
-        }
+    foreach ($eligible as $vehicle) {
+        if (normalized_incident_vehicle_id($vehicle) === '1_KDOW_1') return (int)$vehicle['id'];
     }
     foreach ($eligible as $vehicle) {
         if (vehicle_has_incident_type($vehicle, 'ELW')) return (int)$vehicle['id'];

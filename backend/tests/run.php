@@ -499,7 +499,7 @@ test_case('Notarzt- und Intensivtransportmittel gelten als notarztbesetzt', stat
     expect_true(!is_physician_staffed_incident_vehicle(['game_vehicle_id' => '4_RTW_A']));
 });
 
-test_case('Einsatzleiter FW folgt der Reihenfolge HLF, ELW, B-Dienst und A-Dienst', static function (): void {
+test_case('Einsatzleiter FW folgt der Reihenfolge HLF, ELW und B-Dienst', static function (): void {
     $vehicles = [
         ['id' => 1, 'game_vehicle_id' => '2_HLF_1', 'type' => 'HLF', 'status' => 4, 'first_status_4_at' => '2026-08-18 10:02:00'],
         ['id' => 2, 'game_vehicle_id' => '3_HLF_1', 'type' => 'HLF', 'status' => 4, 'first_status_4_at' => '2026-08-18 10:04:00'],
@@ -509,17 +509,18 @@ test_case('Einsatzleiter FW folgt der Reihenfolge HLF, ELW, B-Dienst und A-Diens
     $vehicles[] = ['id' => 3, 'game_vehicle_id' => '2_ELW_1', 'type' => 'ELW', 'status' => 4, 'first_status_4_at' => '2026-08-18 10:06:00'];
     expect_same(3, select_fire_incident_leader($vehicles));
 
+    // 4-ELW-1 ist ein C-Dienst wie die anderen ELW, der erste ELW vor Ort bleibt
     $vehicles[] = ['id' => 4, 'game_vehicle_id' => '4_ELW_1', 'type' => 'ELW', 'status' => 4, 'first_status_4_at' => '2026-08-18 10:08:00'];
-    expect_same(4, select_fire_incident_leader($vehicles));
+    expect_same(3, select_fire_incident_leader($vehicles));
 
     $vehicles[] = ['id' => 5, 'game_vehicle_id' => '1_KDOW_1', 'type' => 'KDOW', 'status' => 4, 'first_status_4_at' => '2026-08-18 10:10:00'];
     expect_same(5, select_fire_incident_leader($vehicles));
 
     $vehicles[4]['status'] = 7;
-    expect_same(4, select_fire_incident_leader($vehicles));
-    $vehicles[3]['status'] = 1;
     expect_same(3, select_fire_incident_leader($vehicles));
     $vehicles[2]['status'] = 1;
+    expect_same(4, select_fire_incident_leader($vehicles));
+    $vehicles[3]['status'] = 1;
     expect_same(1, select_fire_incident_leader($vehicles));
 });
 
