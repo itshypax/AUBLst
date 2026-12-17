@@ -8,6 +8,7 @@ export interface SpeechRequestEntry {
   event?: EventItem;
   requestedAt: string;
   urgent: boolean;
+  call: boolean;
 }
 
 export function isSpeechRequest(row: LogRow): boolean {
@@ -22,15 +23,33 @@ export function isSpeechRequest(row: LogRow): boolean {
   );
 }
 
-// Status 0 (dringender Sprechwunsch) kommt als Sprechwunsch mit Priorität,
-// damit Leitstellen ohne diese Prüfung ihn als normalen Sprechwunsch sehen.
-export function isUrgentSpeechRequest(row: LogRow): boolean {
-  if (!isSpeechRequest(row) || !row.meta) return false;
+// Status 0 (dringender Sprechwunsch) und der Anruf eines Streifenwagens kommen
+// als Sprechwunsch mit Priorität, damit Leitstellen ohne diese Prüfung ihn als
+// normalen Sprechwunsch sehen.
+function speechPriority(row: LogRow): unknown {
+  if (!isSpeechRequest(row) || !row.meta) return undefined;
   try {
-    return (JSON.parse(row.meta) as { priority?: unknown } | null)?.priority === 'urgent';
+    return (JSON.parse(row.meta) as { priority?: unknown } | null)?.priority;
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+export function isUrgentSpeechRequest(row: LogRow): boolean {
+  return speechPriority(row) === 'urgent';
+}
+
+export function isCallSpeechRequest(row: LogRow): boolean {
+  return speechPriority(row) === 'call';
+}
+
+// Streifenwagen führt die Leitstelle nicht als Fahrzeug, es bleibt ihre Spiel-ID FuSTW_3.
+export function speechRequestName(entry: SpeechRequestEntry): string {
+  return (
+    entry.vehicle?.name ||
+    entry.vehicle?.game_vehicle_id ||
+    (entry.row.entity_id ?? '').replace(/^FuSTW_(\d+)$/i, 'FuStW $1')
+  );
 }
 
 function technicalIdentifier(value: string | null | undefined): string {
@@ -109,6 +128,7 @@ export function buildSpeechRequestEntries(
       if (requestTime(row) < existing.requestedAt) existing.requestedAt = requestTime(row);
       if (!existing.event) existing.event = eventForRequest(row, vehicle, events, assignments);
       if (isUrgentSpeechRequest(row)) existing.urgent = true;
+      if (isCallSpeechRequest(row)) existing.call = true;
       continue;
     }
     grouped.set(key, {
@@ -119,6 +139,7 @@ export function buildSpeechRequestEntries(
       event: eventForRequest(row, vehicle, events, assignments),
       requestedAt: requestTime(row),
       urgent: isUrgentSpeechRequest(row),
+      call: isCallSpeechRequest(row),
     });
   }
 

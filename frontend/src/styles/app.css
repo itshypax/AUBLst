@@ -32,6 +32,9 @@
   --game-doctor-border: #8257aa;
   --speech-alert-bg: rgba(232, 82, 74, 0.72);
   --speech-alert-text: #ffffff;
+  --speech-call-bg: rgba(76, 141, 255, 0.78);
+  --speech-call-text: #ffffff;
+  --speech-call-tag: #8fb6ff;
   --vehicle-outline: #dfe7ff;
   --shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
   --radius: 4px;
@@ -109,6 +112,9 @@
   --game-doctor-border: #755091;
   --speech-alert-bg: #efaaa5;
   --speech-alert-text: #521316;
+  --speech-call-bg: #a9c6f5;
+  --speech-call-text: #10284f;
+  --speech-call-tag: #1f4f9c;
   --vehicle-outline: #31343a;
   --shadow: 0 8px 24px rgba(39, 39, 35, 0.16);
   --panel-header-active: #dcdfe3;
