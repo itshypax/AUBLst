@@ -4,7 +4,7 @@
   import { Check, Crosshair, FolderOpen, Hospital } from '../lib/fontawesome-icons';
   import { isHospitalTransportUnit } from '../lib/classify';
   import { acknowledgeLog, dismissLog } from '../lib/polling';
-  import { buildSpeechRequestEntries, type SpeechRequestEntry } from '../lib/speech-requests';
+  import { buildSpeechRequestEntries, speechRequestName, type SpeechRequestEntry } from '../lib/speech-requests';
   import { app, canWrite, focusVehicle, openAssign } from '../lib/state.svelte';
 
   let acknowledging = $state<Set<string>>(new Set());
@@ -24,7 +24,7 @@
   });
 
   function vehicleName(entry: SpeechRequestEntry): string {
-    return entry.vehicle?.name || entry.vehicle?.game_vehicle_id || entry.row.entity_id || 'Unbekannt';
+    return speechRequestName(entry) || 'Unbekannt';
   }
 
   function timeOf(entry: SpeechRequestEntry): string {
@@ -145,17 +145,20 @@
           <tr
             class:unacknowledged={!isAcknowledged(entry)}
             class:urgent={entry.urgent}
+            class:call={entry.call && !entry.urgent}
             class:busy={dismissing.has(entry.key)}
             tabindex="0"
             onclick={() => singleClick(entry)}
             ondblclick={() => doubleClick(entry)}
             oncontextmenu={(event) => openMenu(event, entry)}
             onkeydown={(event) => onRowKeydown(event, entry)}
-            aria-label={`${entry.urgent ? 'Status 0, ' : ''}${vehicleName(entry)}, ${entry.event?.name || 'ohne Einsatzbezug'}`}
+            aria-label={`${entry.urgent ? 'Status 0, ' : entry.call ? 'Anruf, ' : ''}${vehicleName(entry)}, ${entry.event?.name || 'ohne Einsatzbezug'}`}
           >
             <td class="time">{timeOf(entry)}</td>
             <td>
-              <span class="request-text">{vehicleName(entry)}</span>
+              <span class="request-text"
+                >{vehicleName(entry)}{#if entry.call && !entry.urgent}<span class="call-tag">ANRUF</span>{/if}</span
+              >
             </td>
           </tr>
         {/each}
@@ -295,6 +298,30 @@
       background-color: transparent;
     }
   }
+  /* Anruf eines Streifenwagens: blau statt rot, im Takt des Sprechwunschs. */
+  tbody tr.call.unacknowledged {
+    background-color: var(--speech-call-bg);
+    animation-name: speech-request-call;
+  }
+  .speech-panel tbody tr.call.unacknowledged td {
+    color: var(--speech-call-text);
+  }
+  @keyframes speech-request-call {
+    0%, 49% {
+      background-color: var(--speech-call-bg);
+    }
+    50%, 100% {
+      background-color: transparent;
+    }
+  }
+  .call-tag {
+    margin-left: 6px;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+  tbody tr.call:not(.unacknowledged) .call-tag {
+    color: var(--speech-call-tag);
+  }
   /* Status 0: rot/weiß im schnellen Wechsel, nach dem Quittieren dauerhaft rot. */
   .speech-panel tbody tr.urgent,
   .speech-panel tbody tr.urgent td {
@@ -317,6 +344,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     tbody tr.unacknowledged,
+    tbody tr.call.unacknowledged,
     .speech-panel tbody tr.urgent.unacknowledged,
     .speech-panel tbody tr.urgent.unacknowledged td {
       animation: none;

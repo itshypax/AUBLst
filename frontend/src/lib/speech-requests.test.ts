@@ -3,8 +3,10 @@ import type { Assignment, EventItem, LogRow, Vehicle } from './types';
 import {
   buildSpeechRequestEntries,
   calledVehicleIds,
+  isCallSpeechRequest,
   isSpeechRequest,
   isUrgentSpeechRequest,
+  speechRequestName,
   speechRequestVehicle,
 } from './speech-requests';
 
@@ -28,6 +30,17 @@ function log(id: number, entity: string, message = 'Sprechwunsch'): LogRow {
 }
 
 describe('Sprechwunsch-Warteschlange', () => {
+  it('zeigt den Anruf eines Streifenwagens als Anruf mit Kurzname', () => {
+    const call = { ...log(1, 'FuSTW_3'), long_message: 'Funkstreifenwagen 3 ruft an', meta: JSON.stringify({ priority: 'call' }) };
+    expect(isCallSpeechRequest(call)).toBe(true);
+    expect(isUrgentSpeechRequest(call)).toBe(false);
+    const [entry] = buildSpeechRequestEntries([call], vehicles, [], []);
+    expect(entry.call).toBe(true);
+    expect(entry.urgent).toBe(false);
+    expect(speechRequestName(entry)).toBe('FuStW 3');
+    expect(isCallSpeechRequest(log(2, '4_RTW_B'))).toBe(false);
+  });
+
   it('erkennt Status-5-Varianten als Sprechwunsch', () => {
     expect(isSpeechRequest(log(1, '4_RTW_B', 'FMS5'))).toBe(true);
     expect(isSpeechRequest({ ...log(2, '4_RTW_B'), message: 'S1', long_message: 'Fahrzeug einsatzbereit' })).toBe(false);

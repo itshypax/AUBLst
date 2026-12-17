@@ -4,7 +4,7 @@
   import FaIcon from './FaIcon.svelte';
   import { CircleAlert, ClipboardList, Clock, KeyRound, LayoutGrid, Map as MapIcon, Moon, Play, RadioTower, RefreshCw, Settings, Sun, Volume2, VolumeX, Wifi, WifiOff } from '../lib/fontawesome-icons';
   import { acknowledgeLog, pollLogs, refreshState, switchSession } from '../lib/polling';
-  import { buildSpeechRequestEntries } from '../lib/speech-requests';
+  import { buildSpeechRequestEntries, speechRequestName } from '../lib/speech-requests';
   import { dismissible } from '../lib/dismissible-details';
   import { configureSounds, getDefaultSoundProfile, getSoundProfileOptions, loadSoundManifest, testSound } from '../lib/sounds';
   import { MAP_STYLE_KINDS, type MapStyleKind } from '../lib/map-style';
@@ -197,7 +197,7 @@
   </div>
 
   {#if nextSpeech}
-    {@const name = nextSpeech.vehicle?.name || nextSpeech.vehicle?.game_vehicle_id || nextSpeech.row.entity_id || ''}
+    {@const name = speechRequestName(nextSpeech)}
     <button
       class="speech-chip"
       class:waiting={waitingSpeech.length > 0}
