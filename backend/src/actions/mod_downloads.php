@@ -15,6 +15,8 @@ const MOD_LINK_SECONDS = 2 * 3600;
 const MOD_MAX_FILES = 50000;
 const MOD_MAX_FILE_BYTES = 4 * 1024 * 1024 * 1024;
 const MOD_MAX_CODES = 20;
+// Schutz für den Katalog, alle Hinweise eines Kanals passen sonst in jede Antwort.
+const MOD_HISTORY_LIMIT = 50;
 const MOD_UPLOAD_KEEP_SECONDS = 7 * 86400;
 // Frisch hochgeladene Dateien gehören erst mit dem Anlegen der Version zu ihr.
 const MOD_FILE_GRACE_SECONDS = 86400;
@@ -267,6 +269,27 @@ function mod_role_ids(array $roles): array {
     return array_values(array_unique(array_filter($roles, static fn($r): bool => is_string($r) && ctype_digit($r))));
 }
 
+// Hinweise zum Nachlesen im Hub, neueste zuerst: die Versionen des Kanals und dazu
+// die anderer Kanäle derselben Mod, die älter als seine aktuelle sind. So sieht Stabil
+// nach einem Sprung von 0.3.3 auf 0.5.5 auch die Testing-Versionen dazwischen, ohne
+// dass dafür etwas bei Discord landet. Neuere bleiben weg, sonst sähe man private
+// Testing-Stände vorab. `$of_mod` sind alle veröffentlichten der Mod, neueste zuerst.
+function mod_channel_history(string $channel, string $current, array $of_mod): array {
+    $seen = [];
+    foreach ($of_mod as $v) if ($v['channel'] === $channel) $seen[(string)$v['version']] = true;
+    $history = [];
+    foreach ($of_mod as $v) {
+        $number = (string)$v['version'];
+        if ($v['channel'] !== $channel) {
+            if (isset($seen[$number]) || version_compare($number, $current, '>=')) continue;
+            $seen[$number] = true;
+        }
+        $history[] = ['version' => $number, 'notes' => (string)$v['notes'], 'published_at' => (string)$v['published_at'], 'channel' => (string)$v['channel']];
+        if (count($history) === MOD_HISTORY_LIMIT) break;
+    }
+    return $history;
+}
+
 // Kanäle, die ein Hub sehen darf: alle öffentlichen und die privaten mit
 // passendem Code oder passender Discord-Rolle, jeweils mit der neuesten veröffentlichten Version. `versions`
 // listet alle veröffentlichten, damit der Hub zählen kann, wie viele er verpasst hat.
@@ -296,6 +319,10 @@ function mod_catalog(PDO $pdo, array $codes, array $roles = []): array {
     $latest = $pdo->prepare("SELECT version, folder, base_folder, base_label, notes, published_at, file_count, total_bytes, download_bytes
         FROM mod_versions WHERE channel_id = ? AND status = 'published'
         ORDER BY published_at DESC, id DESC");
+    $of_mod = $pdo->prepare("SELECT v.version, v.notes, v.published_at, c.name AS channel
+        FROM mod_versions v JOIN mod_channels c ON c.id = v.channel_id
+        WHERE v.mod_id = ? AND v.status = 'published'
+        ORDER BY v.published_at DESC, v.id DESC");
 
     $mods = [];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $channel) {
@@ -304,6 +331,7 @@ function mod_catalog(PDO $pdo, array $codes, array $roles = []): array {
         if (!$published) continue;
         $version = $published[0];
         $mod_id = (string)$channel['mod_id'];
+        $of_mod->execute([$mod_id]);
         $mods[$mod_id] ??= ['mod_id' => $mod_id, 'name' => (string)($channel['mod_name'] ?: $mod_id), 'channels' => []];
         $mods[$mod_id]['channels'][] = [
             'name' => (string)$channel['name'],
@@ -320,12 +348,7 @@ function mod_catalog(PDO $pdo, array $codes, array $roles = []): array {
                 'download_bytes' => (int)$version['download_bytes'],
             ],
             'versions' => array_map('strval', array_column($published, 'version')),
-            // Hinweise der letzten Versionen, der Hub zeigt sie zum Nachlesen.
-            'history' => array_map(static fn(array $v): array => [
-                'version' => (string)$v['version'],
-                'notes' => (string)$v['notes'],
-                'published_at' => (string)$v['published_at'],
-            ], array_slice($published, 0, 5)),
+            'history' => mod_channel_history((string)$channel['name'], (string)$version['version'], $of_mod->fetchAll(PDO::FETCH_ASSOC)),
         ];
     }
     $unknown = array_values(array_filter($codes, static fn(string $code): bool => !isset($matched[mod_code_hash($code)])));
