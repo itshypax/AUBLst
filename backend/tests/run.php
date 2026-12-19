@@ -1020,9 +1020,9 @@ test_case('Mod-Download: Katalog zeigt private Kanäle nur mit Code', static fun
     expect_same('AUBMP', $public['mods'][0]['channels'][0]['version']['base_folder']);
     expect_same(['1.1', '1.0'], $public['mods'][0]['channels'][0]['versions'], 'Alle veröffentlichten, neueste zuerst');
     expect_same([
-        ['version' => '1.1', 'notes' => 'neu', 'published_at' => '2026-11-20 10:00:00'],
-        ['version' => '1.0', 'notes' => 'alt', 'published_at' => '2026-11-01 10:00:00'],
-    ], $public['mods'][0]['channels'][0]['history'], 'Hinweise je Version, neueste zuerst');
+        ['version' => '1.1', 'notes' => 'neu', 'published_at' => '2026-11-20 10:00:00', 'channel' => 'Stabil'],
+        ['version' => '1.0', 'notes' => 'alt', 'published_at' => '2026-11-01 10:00:00', 'channel' => 'Stabil'],
+    ], $public['mods'][0]['channels'][0]['history'], 'Hinweise je Version, neueste zuerst, ohne die neuere aus Test');
 
     $with_code = mod_catalog($pdo, ['abcd efgh jklm', 'FALSCH']);
     expect_same(['Stabil', 'Test'], array_column($with_code['mods'][0]['channels'], 'name'));
@@ -1034,6 +1034,30 @@ test_case('Mod-Download: Katalog zeigt private Kanäle nur mit Code', static fun
     expect_same(null, mod_published_version($pdo, 'SUB', '1.3-test', []), 'privat ohne Code');
     expect_same(null, mod_published_version($pdo, 'SUB', '1.3-test', ['FALSCH']));
     expect_true(mod_published_version($pdo, 'SUB', '1.3-test', ['FALSCH', 'ABCD-EFGH-JKLM']) !== null);
+});
+
+test_case('Mod-Download: Verlauf nimmt ältere Versionen anderer Kanäle mit', static function (): void {
+    $pdo = mod_test_db();
+    $add = $pdo->prepare("INSERT INTO mod_versions (channel_id, mod_id, version, notes, mod_hashes, status, published_at) VALUES (?, 'SUB', ?, ?, '', ?, ?)");
+    $add->execute([2, '1.0.5', 'Testing dazwischen', 'published', '2026-11-10 10:00:00']);
+    $add->execute([2, '1.0.6', 'nur Entwurf', 'draft', null]);
+    $add->execute([2, '1.1', 'Kopie aus Test', 'published', '2026-11-19 10:00:00']);
+    $add->execute([3, '1.0.5', 'doppelt in Leer', 'published', '2026-11-09 10:00:00']);
+    $pdo->exec("INSERT INTO mod_versions (channel_id, mod_id, version, notes, mod_hashes, status, published_at) VALUES (9, 'ANDERE', '1.0.1', 'fremde Mod', '', 'published', '2026-11-05 10:00:00')");
+    $pdo->exec("INSERT INTO mod_channels (id, mod_id, name, is_public) VALUES (9, 'ANDERE', 'Stabil', 0)");
+
+    $history = mod_catalog($pdo, [])['mods'][0]['channels'][0]['history'];
+    expect_same([['1.1', 'Stabil', 'neu'], ['1.0.5', 'Test', 'Testing dazwischen'], ['1.0', 'Stabil', 'alt']],
+        array_map(static fn(array $h): array => [$h['version'], $h['channel'], $h['notes']], $history),
+        'Eigene Fassung vor der Kopie, keine neuere, kein Entwurf, keine fremde Mod, jede Nummer einmal');
+
+    $test = mod_catalog($pdo, ['ABCD-EFGH-JKLM'])['mods'][0]['channels'][1];
+    expect_same(['1.3-test', '1.1', '1.0.5', '1.0'], array_column($test['history'], 'version'), 'Test sieht die älteren aus Stabil');
+    expect_same('Stabil', $test['history'][3]['channel']);
+    expect_same(['1.3-test', '1.1', '1.0.5'], $test['versions'], 'Herunterladbar bleibt nur der eigene Kanal');
+
+    $many = array_map(static fn(int $n): array => ['version' => "0.$n", 'notes' => '', 'published_at' => '', 'channel' => 'Test'], range(1, 80));
+    expect_same(MOD_HISTORY_LIMIT, count(mod_channel_history('Stabil', '9.0', $many)));
 });
 
 test_case('Mod-Download: privater Kanal über die Rolle', static function (): void {
