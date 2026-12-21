@@ -3,7 +3,7 @@
   import { ArrowUpDown, Play, Search, Send, Siren, Undo2, X } from '../lib/fontawesome-icons';
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
-  import { alarmGroups, alarmVehicleCount, hasLoeschzug, hasMapPosition, isHiddenUnit, loeschzugFor, vehicleAlarmPriority, vehicleDisplayName, vehicleDisplayNameForIdentifier, type StationGroup } from '../lib/classify';
+  import { alarmGroups, alarmVehicleCount, hasLoeschzug, hasMapPosition, isHiddenUnit, loeschzugFor, ONE_ALARM_MODES, vehicleAlarmPriority, vehicleDisplayName, vehicleDisplayNameForIdentifier, type StationGroup } from '../lib/classify';
   import { focusTrap } from '../lib/focus';
   import { refreshState } from '../lib/polling';
   import { createRouteCalculator, formatDistance, roadLocationLabel, type RouteDistance } from '../lib/routing';
@@ -320,7 +320,7 @@
       for (const id of selected) {
         if (!chosenModes[id]) continue;
         const v = vehicles.find((x) => x.id === id);
-        if (v) lastModes[v.game_vehicle_id] = chosenModes[id];
+        if (v && !ONE_ALARM_MODES.has(chosenModes[id])) lastModes[v.game_vehicle_id] = chosenModes[id];
       }
       localStorage.setItem(LAST_MODES_KEY, JSON.stringify(lastModes));
       clearCurrentEvent();

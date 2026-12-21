@@ -532,7 +532,10 @@ function reconcile_event_leaders(PDO $pdo, $session_id, bool $record_feedback = 
             COALESCE(
                 MIN(CASE WHEN h.status = 4 AND h.created_at >= a.created_at THEN h.created_at END),
                 CASE WHEN v.status = 4 THEN a.created_at END
-            ) AS first_status_4_at
+            ) AS first_status_4_at,
+            (SELECT m.mode FROM alarm_history m
+                WHERE m.session_id = ? AND m.event_id = ? AND m.vehicle_id = v.id
+                ORDER BY m.id DESC LIMIT 1) AS alarm_mode
         FROM assignments a
         JOIN vehicles v ON v.session_id = a.session_id AND v.id = a.vehicle_id
         LEFT JOIN vehicle_status_history h ON h.session_id = a.session_id AND h.vehicle_id = a.vehicle_id
@@ -546,7 +549,7 @@ function reconcile_event_leaders(PDO $pdo, $session_id, bool $record_feedback = 
         VALUES (?, ?, ?, ?, 'automatic')");
 
     foreach ($events->fetchAll(PDO::FETCH_COLUMN) as $event_id) {
-        $vehicles->execute([$session_id, $event_id]);
+        $vehicles->execute([$session_id, $event_id, $session_id, $event_id]);
         $assignedVehicles = $vehicles->fetchAll();
         $candidates = [
             'fire' => select_fire_incident_leader($assignedVehicles),

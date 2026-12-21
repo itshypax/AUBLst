@@ -229,6 +229,20 @@ describe('Alarmierungsdialog', () => {
     expect(checkbox.closest('.veh')?.querySelector('.status-badge')).toBeNull();
   });
 
+  it('merkt sich den ITW ohne Notarzt nicht für die nächste Alarmierung', async () => {
+    const user = userEvent.setup();
+    localStorage.removeItem('lastModes');
+    app.vehicles = [{ ...vehicle, game_vehicle_id: '42_ITW_1', name: '42-ITW-1', type: 'ITW', modes: 'Mit Notarzt,Ohne Notarzt' }];
+
+    render(AssignModal);
+    await user.click(await screen.findByRole('checkbox', { name: /42-ITW-1/ }));
+    await user.selectOptions(screen.getByRole('combobox', { name: /Ausrückmodus für 42-ITW-1/ }), 'Ohne Notarzt');
+    await user.click(screen.getByRole('button', { name: /^Alarmieren/ }));
+
+    await waitFor(() => expect(localStorage.getItem('lastModes')).toBe('{}'));
+    expect(mocks.api).toHaveBeenCalledWith('events_assign', expect.objectContaining({ modes: { 1: 'Ohne Notarzt' } }));
+  });
+
   it('zeigt bei weiteren Einheiten die mit dem Modus gewählte Fahrzeuganzahl', async () => {
     const user = userEvent.setup();
     app.vehicles = [{

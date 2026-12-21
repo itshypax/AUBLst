@@ -26,6 +26,7 @@
     isActionUnit,
     isHiddenUnit,
     isHospitalTransportUnit,
+    ONE_ALARM_MODES,
     vehicleDisplayName,
     vehicleDisplayNameForIdentifier,
   } from '../lib/classify';
@@ -458,6 +459,7 @@
         stagedVehicles.map((vehicle) => vehicle.id),
       );
       setDispatchVehicleIds([]);
+      modes = Object.fromEntries(Object.entries(modes).filter(([, mode]) => !ONE_ALARM_MODES.has(mode)));
       await refreshState();
       showNotice(`${count} ${count === 1 ? 'Fahrzeug alarmiert' : 'Fahrzeuge alarmiert'}`);
     } catch (error) {

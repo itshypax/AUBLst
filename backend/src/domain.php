@@ -124,7 +124,14 @@ function is_rescue_incident_vehicle(array $vehicle): bool {
     return false;
 }
 
+// Der ITW kann ohne Notarzt ausrücken und zählt dann wie ein RTW.
+function itw_without_physician(array $vehicle): bool {
+    return vehicle_has_incident_type($vehicle, 'ITW')
+        && in_array($vehicle['alarm_mode'] ?? null, ['Ohne Notarzt', 'Without Doctor'], true);
+}
+
 function is_physician_staffed_incident_vehicle(array $vehicle): bool {
+    if (itw_without_physician($vehicle)) return false;
     foreach (['NEF', 'NAW', 'ITW', 'RTH', 'ITH', 'CHRISTOPH'] as $type) {
         if (vehicle_has_incident_type($vehicle, $type)) return true;
     }
@@ -138,10 +145,8 @@ function select_medical_incident_leader(array $vehicles): ?int {
             && in_array((int)($vehicle['status'] ?? -1), [3, 4], true)
             && !empty($vehicle['first_status_4_at'])) return (int)$vehicle['id'];
     }
-    $rtwCount = count(array_filter(
-        $vehicles,
-        static fn(array $vehicle): bool => vehicle_has_incident_type($vehicle, 'RTW')
-    ));
+    $isRtw = static fn(array $vehicle): bool => vehicle_has_incident_type($vehicle, 'RTW') || itw_without_physician($vehicle);
+    $rtwCount = count(array_filter($vehicles, $isRtw));
     $physicianCount = count(array_filter($vehicles, 'is_physician_staffed_incident_vehicle'));
     if ($rtwCount < 3 && $physicianCount < 2) return null;
 
@@ -158,7 +163,7 @@ function select_medical_incident_leader(array $vehicles): ?int {
         if (is_physician_staffed_incident_vehicle($vehicle)) return (int)$vehicle['id'];
     }
     foreach ($eligible as $vehicle) {
-        if (vehicle_has_incident_type($vehicle, 'RTW')) return (int)$vehicle['id'];
+        if ($isRtw($vehicle)) return (int)$vehicle['id'];
     }
     return null;
 }

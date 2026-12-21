@@ -61,6 +61,9 @@ export function isHiddenUnit(v: Pick<Vehicle, 'game_vehicle_id'>): boolean {
   return HIDDEN_IDS.has(idOf(v));
 }
 
+// Der ITW rückt sonst mit Notarzt aus, ohne gilt nur für die eine Alarmierung.
+export const ONE_ALARM_MODES = new Set(['Ohne Notarzt', 'Without Doctor']);
+
 export function alarmVehicleCount(v: Pick<Vehicle, 'game_vehicle_id' | 'modes'>, mode?: string): number {
   if (!isHiddenUnit(v)) return 1;
   const value = Number((mode || v.modes?.split(',')[0] || '').trim());

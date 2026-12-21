@@ -499,6 +499,22 @@ test_case('Notarzt- und Intensivtransportmittel gelten als notarztbesetzt', stat
     expect_true(!is_physician_staffed_incident_vehicle(['game_vehicle_id' => '4_RTW_A']));
 });
 
+test_case('Der ITW ohne Notarzt zählt wie ein RTW', static function (): void {
+    $vehicles = [
+        ['id' => 1, 'game_vehicle_id' => '42_ITW_1', 'status' => 4, 'first_status_4_at' => '2026-08-18 10:02:00', 'alarm_mode' => 'Ohne Notarzt'],
+        ['id' => 2, 'game_vehicle_id' => '42_NEF_1', 'status' => 4, 'first_status_4_at' => '2026-08-18 10:04:00', 'alarm_mode' => null],
+        ['id' => 3, 'game_vehicle_id' => '41_RTW_1', 'status' => 3, 'first_status_4_at' => null, 'alarm_mode' => null],
+        ['id' => 4, 'game_vehicle_id' => '41_RTW_2', 'status' => 3, 'first_status_4_at' => null, 'alarm_mode' => null],
+    ];
+    expect_same(null, select_medical_incident_leader(array_slice($vehicles, 0, 2)));
+    expect_same(2, select_medical_incident_leader($vehicles));
+    unset($vehicles[1]);
+    expect_same(1, select_medical_incident_leader($vehicles));
+    $vehicles[0]['alarm_mode'] = 'Mit Notarzt';
+    expect_true(is_physician_staffed_incident_vehicle($vehicles[0]));
+    expect_same(null, select_medical_incident_leader($vehicles));
+});
+
 test_case('Einsatzleiter FW folgt der Reihenfolge HLF, ELW und B-Dienst', static function (): void {
     $vehicles = [
         ['id' => 1, 'game_vehicle_id' => '2_HLF_1', 'type' => 'HLF', 'status' => 4, 'first_status_4_at' => '2026-08-18 10:02:00'],
