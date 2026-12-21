@@ -224,6 +224,27 @@ paths:
       responses:
         "200": { description: Gespeichert }
         "401": { $ref: "#/components/responses/Error" }
+  /v1/session/crash:
+    post:
+      summary: Spiel-Log nach einem Absturz
+      description: |
+        Das Ende der logfile.txt, höchstens die letzten 2 MB, als UTF-8. Der Hub nimmt
+        Benutzerpfade, IP-Adressen und Spielernamen vorher heraus. Je Sitzung nimmt der
+        Server 5 Logs an und hebt sie 14 Tage auf.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [log]
+              properties:
+                time: { type: string, format: date-time, description: Zeitpunkt des Absturzes }
+                log: { type: string, format: byte, description: "Mit gzip gepackt, in Base64" }
+      responses:
+        "200": { description: Gespeichert }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /v1/hub/login:
     post:
       summary: Einmal-Code der Discord-Anmeldung gegen ein Token tauschen
@@ -514,6 +535,27 @@ paths:
       responses:
         "200": { description: Neue Sitzung, Felder wie bei /v1/sessions }
         "400": { $ref: "#/components/responses/ErrorV2" }
+  /v2/session/crash:
+    post:
+      summary: Spiel-Log nach einem Absturz
+      description: |
+        Das Ende der logfile.txt, höchstens die letzten 2 MB, als UTF-8. Der Hub nimmt
+        Benutzerpfade, IP-Adressen und Spielernamen vorher heraus. Je Sitzung nimmt der
+        Server 5 Logs an und hebt sie 14 Tage auf.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [log]
+              properties:
+                time: { type: string, format: date-time, description: Zeitpunkt des Absturzes }
+                log: { type: string, format: byte, description: "Mit gzip gepackt, in Base64" }
+      responses:
+        "200": { description: Gespeichert }
+        "400": { $ref: "#/components/responses/ErrorV2" }
+        "401": { $ref: "#/components/responses/ErrorV2" }
+        "409": { $ref: "#/components/responses/ErrorV2" }
   /v2/session/tick:
     post:
       summary: Takt des Hubs
