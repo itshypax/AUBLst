@@ -1,0 +1,44 @@
+leitstelle.example.org {
+	# Hängen weitere Projekte im selben Docker-Netz, statt app die Containernamen eintragen,
+	# etwa emdispatch-app-1:80 und emdispatch-app-next-1:80.
+	reverse_proxy app:80 app-next:80 {
+		# app-next läuft nur beim Versionswechsel, sonst geht alles an app.
+		lb_policy first
+		lb_try_duration 8s
+		lb_try_interval 100ms
+		fail_duration 2s
+		flush_interval -1
+		# Den Namen eines gestoppten Containers löst Docker nur langsam auf, ohne Limit wartet
+		# Caddy je Versuch 3 Sekunden.
+		transport http {
+			dial_timeout 500ms
+		}
+	}
+
+	# Kommt nur, wenn kein Container antwortet. Der Hub hebt seine Daten bei retry=true auf,
+	# ohne den Hinweis verwirft er sie nach fünf Fehlern.
+	handle_errors 502 503 504 {
+		header Cache-Control no-store
+		header Retry-After 5
+
+		@adapter path /backend/adapter.php*
+		handle @adapter {
+			header Content-Type application/json
+			respond `{"error":{"code":"unavailable","message":"Server nicht erreichbar","retry":true}}` 503
+		}
+
+		@api path /backend/*
+		handle @api {
+			header Content-Type application/json
+			respond `{"error":"Server nicht erreichbar"}` 503
+		}
+
+		handle {
+			root * /srv/aublst
+			rewrite * /wartung.html
+			file_server {
+				status 503
+			}
+		}
+	}
+}

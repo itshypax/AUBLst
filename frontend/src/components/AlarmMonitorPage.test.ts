@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app, resetSessionData } from '../lib/state.svelte';
 import AlarmMonitorPage from './AlarmMonitorPage.svelte';
 
-const mocks = vi.hoisted(() => ({ switchSession: vi.fn() }));
+const mocks = vi.hoisted(() => ({ switchSession: vi.fn(), reloadUnattended: vi.fn() }));
 vi.mock('../lib/polling', () => ({ switchSession: mocks.switchSession }));
+vi.mock('../lib/new-build', () => ({ reloadUnattended: mocks.reloadUnattended }));
 
 beforeEach(() => {
   resetSessionData();
@@ -421,5 +422,29 @@ describe('Spieler-Alarmmonitor', () => {
     expect(firstEvent?.querySelector('.wall-group-label')?.textContent).toBe('Weitere alarmierte Kräfte');
     expect(firstEvent?.textContent).toContain('Florian Auenburg 2-DLK-1');
     expect(firstEvent?.querySelector('.status-3')?.textContent).toBe('3');
+  });
+
+  it('lädt für eine neue Version erst neu, wenn kein Alarm mehr steht', async () => {
+    mocks.reloadUnattended.mockReset();
+    history.replaceState(null, '', '/?view=monitor&wache=1');
+    app.sessionToken = '758c';
+    app.stateHealthy = true;
+    app.lastSuccessfulSync = Date.now();
+    app.vehicles = [
+      { id: 1, game_vehicle_id: '1_HLF_1', name: '1-HLF-1', type: 'HLF', modes: null, x: 0, y: 0, status: 4, assigned_player_id: null },
+    ];
+    app.events = [
+      { id: 10, game_event_id: '47', name: 'Wohnungsbrand', x: 0, y: 0, status: 'active', created_by: 'game', created_at: '2026-08-28 18:00:00' },
+    ];
+    app.assignments = [{ event_id: 10, vehicle_id: 1, alarm_modes: ['Sondersignal'] }];
+
+    render(AlarmMonitorPage, { newBuild: true });
+    await tick();
+    expect(mocks.reloadUnattended).not.toHaveBeenCalled();
+
+    app.assignments = [];
+    app.events = [];
+    await tick();
+    expect(mocks.reloadUnattended).toHaveBeenCalled();
   });
 });

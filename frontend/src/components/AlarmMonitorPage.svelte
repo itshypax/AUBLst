@@ -49,6 +49,7 @@
   } from '../lib/alarm-monitor-sound';
   import { eventCategory, type EventCategory, isHospitalTransportUnit, vehicleDisplayName, vehicleTypeLabel } from '../lib/classify';
   import type { HospitalReservation, Vehicle } from '../lib/types';
+  import { reloadUnattended } from '../lib/new-build';
   import { switchSession } from '../lib/polling';
   import { roadLocationLabel } from '../lib/routing';
   import {
@@ -63,6 +64,8 @@
   import { statusClass, statusCode, statusDisplay, statusLabel } from '../lib/status';
   import { userFacingError } from '../lib/user-facing-error';
   import { compareHospitalNames, hospitalCapacityLabel, type HospitalCapacityLevel } from '../lib/hospital-capacity';
+
+  let { newBuild = false }: { newBuild?: boolean } = $props();
 
   const params = new URLSearchParams(location.search);
   const appCommit = import.meta.env.VITE_APP_COMMIT || 'dev';
@@ -204,6 +207,11 @@
     }
     if (newEvent && (!firstPass || events.length > 1)) beginEventFocus(newEvent.id);
     else if (focusEventId !== null && !knownEventIds.has(focusEventId)) endEventFocus();
+  });
+
+  // Am Wandmonitor klickt niemand auf "Neu laden", deshalb von selbst, sobald kein Alarm steht.
+  $effect(() => {
+    if (newBuild && app.stateHealthy && !setupOpen && !stationEvents.length) reloadUnattended();
   });
 
   onMount(() => {
