@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS vehicles (
   name VARCHAR(255),
   type VARCHAR(255),
   modes VARCHAR(255),
+  mode VARCHAR(255) NULL,
   lanes CHAR(2) NULL,
   x DOUBLE,
   y DOUBLE,

@@ -226,10 +226,10 @@ function upsert_vehicles(PDO $pdo, $session_id, array $vehicles, ?bool &$leaders
     $savedByGameId = [];
     foreach ($lookup->fetchAll() as $row) $savedByGameId[(string)$row['game_vehicle_id']] = $row;
 
-    $upsert = $pdo->prepare('INSERT INTO vehicles (session_id, game_vehicle_id, name, type, modes, lanes, x, y, status, game_status, unavailable_override, alarm_from_status, cancel_requested_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    $upsert = $pdo->prepare('INSERT INTO vehicles (session_id, game_vehicle_id, name, type, modes, mode, lanes, x, y, status, game_status, unavailable_override, alarm_from_status, cancel_requested_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), name = VALUES(name), type = VALUES(type),
-            modes = VALUES(modes), lanes = VALUES(lanes), x = VALUES(x), y = VALUES(y), status = VALUES(status),
+            modes = VALUES(modes), mode = VALUES(mode), lanes = VALUES(lanes), x = VALUES(x), y = VALUES(y), status = VALUES(status),
             game_status = VALUES(game_status), unavailable_override = VALUES(unavailable_override),
             alarm_from_status = VALUES(alarm_from_status), cancel_requested_at = VALUES(cancel_requested_at),
             updated_at = CURRENT_TIMESTAMP');
@@ -253,6 +253,7 @@ function upsert_vehicles(PDO $pdo, $session_id, array $vehicles, ?bool &$leaders
             'name' => check_options('name', $saved, $vehicle, $gameId),
             'type' => check_options('type', $saved, $vehicle, 'None'),
             'modes' => check_options('modes', $saved, $vehicle, null),
+            'mode' => vehicle_mode($saved, $vehicle),
             'lanes' => valid_vehicle_lanes($vehicle['lanes'] ?? null) ? $vehicle['lanes'] : ($saved['lanes'] ?? null),
             'x' => check_options('x', $saved, $vehicle, 0),
             'y' => check_options('y', $saved, $vehicle, 0),
@@ -271,7 +272,7 @@ function upsert_vehicles(PDO $pdo, $session_id, array $vehicles, ?bool &$leaders
             $changes['data'] = ($changes['data'] ?? false) || $kinds['data'] || $cancelStep === 'expired';
         }
         $upsert->execute([
-            $session_id, $gameId, $row['name'], $row['type'], $row['modes'], $row['lanes'], $row['x'], $row['y'],
+            $session_id, $gameId, $row['name'], $row['type'], $row['modes'], $row['mode'], $row['lanes'], $row['x'], $row['y'],
             $row['status'], $row['game_status'], $row['unavailable_override'], $row['alarm_from_status'],
             $row['cancel_requested_at'],
         ]);
@@ -528,19 +529,16 @@ function reconcile_event_leaders(PDO $pdo, $session_id, bool $record_feedback = 
     $activeFilter = $event_ids === null ? '' : ' AND id IN (' . sql_placeholders($event_ids) . ')';
     $events = $pdo->prepare("SELECT id FROM events WHERE session_id = ? AND status = 'active'" . $activeFilter);
     $events->execute($event_ids === null ? [$session_id] : array_merge([$session_id], $event_ids));
-    $vehicles = $pdo->prepare('SELECT v.id, v.game_vehicle_id, v.name, v.type, v.status,
+    $vehicles = $pdo->prepare('SELECT v.id, v.game_vehicle_id, v.name, v.type, v.mode, v.status,
             COALESCE(
                 MIN(CASE WHEN h.status = 4 AND h.created_at >= a.created_at THEN h.created_at END),
                 CASE WHEN v.status = 4 THEN a.created_at END
-            ) AS first_status_4_at,
-            (SELECT m.mode FROM alarm_history m
-                WHERE m.session_id = ? AND m.event_id = ? AND m.vehicle_id = v.id
-                ORDER BY m.id DESC LIMIT 1) AS alarm_mode
+            ) AS first_status_4_at
         FROM assignments a
         JOIN vehicles v ON v.session_id = a.session_id AND v.id = a.vehicle_id
         LEFT JOIN vehicle_status_history h ON h.session_id = a.session_id AND h.vehicle_id = a.vehicle_id
         WHERE a.session_id = ? AND a.event_id = ?
-        GROUP BY v.id, v.game_vehicle_id, v.name, v.type, v.status, a.created_at');
+        GROUP BY v.id, v.game_vehicle_id, v.name, v.type, v.mode, v.status, a.created_at');
     $current = $pdo->prepare('SELECT vehicle_id, source FROM event_leaders
         WHERE session_id = ? AND event_id = ? AND role = ?');
     $clear = $pdo->prepare('DELETE FROM event_leaders
@@ -549,7 +547,7 @@ function reconcile_event_leaders(PDO $pdo, $session_id, bool $record_feedback = 
         VALUES (?, ?, ?, ?, 'automatic')");
 
     foreach ($events->fetchAll(PDO::FETCH_COLUMN) as $event_id) {
-        $vehicles->execute([$session_id, $event_id, $session_id, $event_id]);
+        $vehicles->execute([$session_id, $event_id]);
         $assignedVehicles = $vehicles->fetchAll();
         $candidates = [
             'fire' => select_fire_incident_leader($assignedVehicles),

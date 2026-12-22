@@ -399,6 +399,12 @@ function migration_definitions(): array {
         '2026122201_session_crashes' => static function (PDO $pdo): void {
             $pdo->exec(SESSION_CRASHES_TABLE);
         },
+        // Vom Spiel gemeldeter Ausrückmodus, siehe vehicle_mode().
+        '2026122202_vehicle_mode' => static function (PDO $pdo): void {
+            if (!database_column_exists($pdo, 'vehicles', 'mode')) {
+                $pdo->exec('ALTER TABLE vehicles ADD COLUMN mode VARCHAR(255) NULL AFTER modes');
+            }
+        },
     ];
 }
 

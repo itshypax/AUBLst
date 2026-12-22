@@ -24,6 +24,8 @@ export interface Vehicle {
   name: string | null;
   type: string | null;
   modes: string | null;
+  // Aktueller Zustand im Spiel, eine der Optionen aus modes (geladener AB, Besatzung des ITW)
+  mode?: string | null;
   // Nur die Aktions-Einheit "Autobahn": Spurstand der Schilderbrücken, siehe motorway-signs.ts
   lanes?: string | null;
   x: number;

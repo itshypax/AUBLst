@@ -23,10 +23,10 @@
   import {
     alarmVehicleCount,
     hasMapPosition,
+    defaultMode,
     isActionUnit,
     isHiddenUnit,
     isHospitalTransportUnit,
-    ONE_ALARM_MODES,
     vehicleDisplayName,
     vehicleDisplayNameForIdentifier,
   } from '../lib/classify';
@@ -128,7 +128,7 @@
     }),
   );
   const stagedVehicleCount = $derived(
-    stagedVehicles.reduce((count, vehicle) => count + alarmVehicleCount(vehicle, modes[vehicle.id]), 0),
+    stagedVehicles.reduce((count, vehicle) => count + alarmVehicleCount(vehicle, modeOf(vehicle)), 0),
   );
   const isAvailableInGame = $derived(
     !currentEvent ||
@@ -266,6 +266,10 @@
     return vehicleDisplayName(vehicle);
   }
 
+  function modeOf(vehicle: Vehicle): string {
+    return modes[vehicle.id] ?? defaultMode(vehicle);
+  }
+
   function modesAssignedTo(vehicleId: number): string[] {
     return assignedModes.get(vehicleId) ?? [];
   }
@@ -322,9 +326,6 @@
   function stageVehicles(vehicles: Vehicle[]): void {
     const additions = vehicles.filter((vehicle) => !app.dispatchVehicleIds.includes(vehicle.id));
     if (additions.length) setDispatchVehicleIds([...app.dispatchVehicleIds, ...additions.map((vehicle) => vehicle.id)]);
-    for (const vehicle of vehicles) {
-      if (vehicle.modes && !modes[vehicle.id]) modes = { ...modes, [vehicle.id]: vehicle.modes.split(',')[0] };
-    }
     vehicleSearch = '';
     showResults = false;
     activeIndex = -1;
@@ -443,7 +444,7 @@
 
       const chosenModes = Object.fromEntries(
         stagedVehicles
-          .map((vehicle) => [vehicle.id, modes[vehicle.id] || vehicle.modes?.split(',')[0]])
+          .map((vehicle) => [vehicle.id, modeOf(vehicle)])
           .filter((entry): entry is [number, string] => Boolean(entry[1])),
       );
       await api('events_assign', {
@@ -459,7 +460,8 @@
         stagedVehicles.map((vehicle) => vehicle.id),
       );
       setDispatchVehicleIds([]);
-      modes = Object.fromEntries(Object.entries(modes).filter(([, mode]) => !ONE_ALARM_MODES.has(mode)));
+      // Meldet das Spiel den Zustand, gilt beim nächsten Mal wieder der.
+      modes = Object.fromEntries(Object.entries(modes).filter(([id]) => !app.vehicles.find((vehicle) => vehicle.id === Number(id))?.mode));
       await refreshState();
       showNotice(`${count} ${count === 1 ? 'Fahrzeug alarmiert' : 'Fahrzeuge alarmiert'}`);
     } catch (error) {
@@ -767,7 +769,7 @@
                 <span>{displayName(vehicle)}</span>
                 {#if vehicle.modes}
                   <select
-                    value={modes[vehicle.id] || vehicle.modes.split(',')[0]}
+                    value={modeOf(vehicle)}
                     aria-label={`Ausrückmodus für ${displayName(vehicle)}`}
                     onchange={(event) => (modes = { ...modes, [vehicle.id]: event.currentTarget.value })}
                   >

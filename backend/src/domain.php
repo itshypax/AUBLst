@@ -14,6 +14,14 @@ function valid_vehicle_lanes($lanes): bool {
     return is_string($lanes) && preg_match('/^[0-3]{2}$/', $lanes) === 1;
 }
 
+// Der Modus, auf dem das Fahrzeug im Spiel steht (geladener AB, Besatzung des ITW).
+// Leer heißt ohne, etwa ein WLF ohne Container. Fehlt das Feld, gilt der letzte Stand.
+function vehicle_mode($saved, array $vehicle): ?string {
+    if (!is_string($vehicle['mode'] ?? null)) return $saved['mode'] ?? null;
+    $mode = mb_substr(trim($vehicle['mode']), 0, 255);
+    return $mode === '' ? null : $mode;
+}
+
 function normalized_vehicle_markers(array $vehicle): array {
     return array_map(
         static fn($value): string => strtoupper(trim((string)$value)),
@@ -127,7 +135,7 @@ function is_rescue_incident_vehicle(array $vehicle): bool {
 // Der ITW kann ohne Notarzt ausrücken und zählt dann wie ein RTW.
 function itw_without_physician(array $vehicle): bool {
     return vehicle_has_incident_type($vehicle, 'ITW')
-        && in_array($vehicle['alarm_mode'] ?? null, ['Ohne Notarzt', 'Without Doctor'], true);
+        && in_array($vehicle['mode'] ?? null, ['Ohne Notarzt', 'Without Doctor'], true);
 }
 
 function is_physician_staffed_incident_vehicle(array $vehicle): bool {
@@ -207,7 +215,7 @@ function vehicle_change_kinds($saved, array $row): array {
     if (!$saved) return ['positions' => true, 'data' => true];
     $positions = (float)$saved['x'] !== (float)$row['x'] || (float)$saved['y'] !== (float)$row['y'];
     $data = (int)$saved['status'] !== (int)$row['status'];
-    foreach (['name', 'type', 'modes', 'lanes'] as $field) {
+    foreach (['name', 'type', 'modes', 'mode', 'lanes'] as $field) {
         if ((string)($saved[$field] ?? '') !== (string)($row[$field] ?? '')) $data = true;
     }
     return ['positions' => $positions, 'data' => $data];

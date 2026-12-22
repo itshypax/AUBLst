@@ -3,7 +3,7 @@
   import { ArrowUpDown, Play, Search, Send, Siren, Undo2, X } from '../lib/fontawesome-icons';
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
-  import { alarmGroups, alarmVehicleCount, hasLoeschzug, hasMapPosition, isHiddenUnit, loeschzugFor, ONE_ALARM_MODES, vehicleAlarmPriority, vehicleDisplayName, vehicleDisplayNameForIdentifier, type StationGroup } from '../lib/classify';
+  import { alarmGroups, alarmVehicleCount, defaultMode, hasLoeschzug, hasMapPosition, isHiddenUnit, loeschzugFor, vehicleAlarmPriority, vehicleDisplayName, vehicleDisplayNameForIdentifier, type StationGroup } from '../lib/classify';
   import { focusTrap } from '../lib/focus';
   import { refreshState } from '../lib/polling';
   import { createRouteCalculator, formatDistance, roadLocationLabel, type RouteDistance } from '../lib/routing';
@@ -196,23 +196,17 @@
 
   const lastModes = loadLastModes();
 
-  // Muss vor dem ersten Render stehen, sonst setzt bind:value am Select
-  // die erste Option, bevor die gemerkten Modi greifen
-  function initialModes(): Record<number, string> {
-    const result: Record<number, string> = {};
-    for (const v of vehicles) {
-      if (!v.modes) continue;
-      const options = v.modes.split(',');
-      const remembered = lastModes[v.game_vehicle_id];
-      result[v.id] = remembered && options.includes(remembered) ? remembered : options[0];
-    }
-    return result;
+  // Nur was im Dialog umgestellt wurde, der Rest folgt weiter dem Spiel.
+  let modes = $state<Record<number, string>>({});
+
+  function modeOf(vehicle: Vehicle): string {
+    const current = app.vehicles.find((item) => item.id === vehicle.id) ?? vehicle;
+    return modes[vehicle.id] ?? defaultMode(current, lastModes[vehicle.game_vehicle_id]);
   }
 
-  let modes = $state<Record<number, string>>(initialModes());
   const selectedVehicleCount = $derived(selected.reduce((count, id) => {
     const vehicle = vehicles.find((item) => item.id === id);
-    return count + (vehicle ? alarmVehicleCount(vehicle, modes[id]) : 1);
+    return count + (vehicle ? alarmVehicleCount(vehicle, modeOf(vehicle)) : 1);
   }, 0));
 
   function distanceText(v: Vehicle): string {
@@ -309,7 +303,9 @@
 
       const chosenModes: Record<number, string> = {};
       for (const id of selected) {
-        if (modes[id]) chosenModes[id] = modes[id];
+        const vehicle = vehicles.find((item) => item.id === id);
+        const mode = vehicle && modeOf(vehicle);
+        if (mode) chosenModes[id] = mode;
       }
       await api('events_assign', {
         event_id: eventId,
@@ -320,7 +316,7 @@
       for (const id of selected) {
         if (!chosenModes[id]) continue;
         const v = vehicles.find((x) => x.id === id);
-        if (v && !ONE_ALARM_MODES.has(chosenModes[id])) lastModes[v.game_vehicle_id] = chosenModes[id];
+        if (v) lastModes[v.game_vehicle_id] = chosenModes[id];
       }
       localStorage.setItem(LAST_MODES_KEY, JSON.stringify(lastModes));
       clearCurrentEvent();
@@ -517,7 +513,7 @@
                   hideStatus={g.key === 'hidden'}
                   distance={distanceText(v)}
                   disabled={busy}
-                  mode={modes[v.id] ?? ''}
+                  mode={modeOf(v)}
                   onToggle={() => toggle(v)}
                   onModeChange={(mode) => (modes = { ...modes, [v.id]: mode })}
                 />

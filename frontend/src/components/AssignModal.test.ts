@@ -229,18 +229,26 @@ describe('Alarmierungsdialog', () => {
     expect(checkbox.closest('.veh')?.querySelector('.status-badge')).toBeNull();
   });
 
-  it('merkt sich den ITW ohne Notarzt nicht für die nächste Alarmierung', async () => {
+  it('geht vom Container aus, den das WLF im Spiel geladen hat', async () => {
     const user = userEvent.setup();
-    localStorage.removeItem('lastModes');
-    app.vehicles = [{ ...vehicle, game_vehicle_id: '42_ITW_1', name: '42-ITW-1', type: 'ITW', modes: 'Mit Notarzt,Ohne Notarzt' }];
+    localStorage.setItem('lastModes', JSON.stringify({ '3_WLF_1': 'AB-Pumpe [2]' }));
+    const wlf = { ...vehicle, game_vehicle_id: '3_WLF_1', name: '3-WLF-1', type: '7', modes: 'AB-Ruest [2],AB-Pumpe [2],AB-Mulde [3]' };
+    app.vehicles = [{ ...wlf, mode: 'AB-Mulde [3]' }];
 
     render(AssignModal);
-    await user.click(await screen.findByRole('checkbox', { name: /42-ITW-1/ }));
-    await user.selectOptions(screen.getByRole('combobox', { name: /Ausrückmodus für 42-ITW-1/ }), 'Ohne Notarzt');
-    await user.click(screen.getByRole('button', { name: /^Alarmieren/ }));
+    const mode = () => screen.getByRole<HTMLSelectElement>('combobox', { name: /Ausrückmodus für 3-WLF-1/ });
+    await user.click(await screen.findByRole('checkbox', { name: /3-WLF-1/ }));
+    expect(mode().value).toBe('AB-Mulde [3]');
+    // Im Spiel wechselt der AB bei offenem Dialog, ohne Container gilt der zuletzt alarmierte.
+    app.vehicles = [{ ...wlf, mode: 'AB-Ruest [2]' }];
+    await waitFor(() => expect(mode().value).toBe('AB-Ruest [2]'));
+    app.vehicles = [{ ...wlf, mode: null }];
+    await waitFor(() => expect(mode().value).toBe('AB-Pumpe [2]'));
 
-    await waitFor(() => expect(localStorage.getItem('lastModes')).toBe('{}'));
-    expect(mocks.api).toHaveBeenCalledWith('events_assign', expect.objectContaining({ modes: { 1: 'Ohne Notarzt' } }));
+    app.vehicles = [{ ...wlf, mode: 'AB-Mulde [3]' }];
+    await user.click(screen.getByRole('button', { name: /^Alarmieren/ }));
+    await waitFor(() => expect(mocks.api).toHaveBeenCalledWith('events_assign', expect.objectContaining({ modes: { 1: 'AB-Mulde [3]' } })));
+    localStorage.removeItem('lastModes');
   });
 
   it('zeigt bei weiteren Einheiten die mit dem Modus gewählte Fahrzeuganzahl', async () => {
