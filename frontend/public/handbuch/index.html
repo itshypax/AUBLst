@@ -6,32 +6,47 @@
 <title>Handbuch Auenburg+</title>
 <meta name="description" content="Handbuch zur EMERGENCY-4-Submod Auenburg+: Wachen, Fahrzeuge, Springer, OrgL, Hub und Web-Leitstelle.">
 <link rel="icon" href="bilder/logo.png">
+<script>
+// Vor dem ersten Zeichnen, sonst blitzt die helle Seite auf. Ohne eigene Wahl gilt die Einstellung des Geräts.
+let farbwahl = null; try { farbwahl = localStorage.getItem('handbuchFarbe'); } catch { /* gesperrter Speicher */ }
+document.documentElement.dataset.farbe = farbwahl ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dunkel' : 'hell');
+</script>
 <style>
 :root {
-  --rot: #d90000; --logo: #ff0000; --text: #1d1e20; --leise: #5b5d62; --linie: #d5d5d1; --flaeche: #f2f2f0; --rotflaeche: #fdeceb;
+  --rot: #d90000; --rotgrund: #d90000; --logo: #ff0000; --grund: #fff; --text: #1d1e20; --leise: #5b5d62; --linie: #d5d5d1; --rand: #8b8b86; --flaeche: #f2f2f0; --rotflaeche: #fdeceb;
   font-family: Aptos, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; font-size: 16px; line-height: 1.55; color: var(--text);
   scroll-padding-top: 88px;
 }
+@media screen {
+  :root[data-farbe=dunkel] {
+    color-scheme: dark;
+    --rot: #ff756c; --rotgrund: #b81414; --grund: #131417; --text: #e9eaec; --leise: #a5a8ae; --linie: #33363b; --rand: #6b6f77; --flaeche: #1f2125; --rotflaeche: #3d2021;
+  }
+}
 * { box-sizing: border-box; }
-body { margin: 0; background: #fff; }
+body { margin: 0; background: var(--grund); }
 a { color: var(--rot); }
 button { font: inherit; color: inherit; cursor: pointer; }
-:focus-visible { outline: 3px solid #1d1e20; outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 [hidden] { display: none !important; }
 
-.kopf { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 24px; height: 64px; background: #fff; border-bottom: 1px solid var(--linie); }
+.kopf { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 24px; height: 64px; background: var(--grund); border-bottom: 1px solid var(--linie); }
 .kopf::before { content: ""; width: 32px; height: 16px; background: var(--logo); flex: none; }
 .kopf > a { color: var(--text); text-decoration: none; margin-left: -8px; white-space: nowrap; }
 .kopf img { height: 64px; width: 64px; display: block; }
 .suche { position: relative; margin-left: auto; width: min(400px, 45vw); }
-.suche input { width: 100%; height: 40px; padding: 0 12px; font: inherit; border: 1px solid #8b8b86; border-radius: 4px; background: #fff; }
-.treffer { position: absolute; top: 44px; left: 0; right: 0; max-height: 60vh; overflow: auto; margin: 0; padding: 4px 0; list-style: none; background: #fff; border: 1px solid #8b8b86; border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.farbe { width: 40px; height: 40px; padding: 9px; background: none; border: 1px solid var(--rand); border-radius: 4px; flex: none; }
+.farbe:hover { background: var(--flaeche); }
+.farbe svg { display: block; } .farbe .mond, [data-farbe=dunkel] .farbe .sonne { display: none; } [data-farbe=dunkel] .farbe .mond { display: block; }
+.farbe svg, .marke svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.suche input { width: 100%; height: 40px; padding: 0 12px; font: inherit; border: 1px solid var(--rand); border-radius: 4px; background: var(--grund); }
+.treffer { position: absolute; top: 44px; left: 0; right: 0; max-height: 60vh; overflow: auto; margin: 0; padding: 4px 0; list-style: none; background: var(--grund); border: 1px solid var(--rand); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
 .treffer button { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: center; width: 100%; padding: 6px 12px; text-align: left; background: none; border: 0; }
 .treffer button:hover, .treffer button:focus-visible { background: var(--flaeche); outline-offset: -3px; }
 .treffer img { width: 72px; height: 40px; object-fit: contain; }
 .treffer b, .treffer span { display: block; line-height: 1.3; }
 .treffer span { font-size: 14px; color: var(--leise); }
-.treffer p { margin: 8px 12px; }
+.treffer p { margin: 8px 12px; color: var(--leise); font-size: 15px; }
 
 .rahmen { display: grid; grid-template-columns: 248px minmax(0, 1fr); max-width: 1320px; }
 .inhalt { position: sticky; top: 64px; align-self: start; max-height: calc(100vh - 64px); overflow: auto; padding: 32px 16px 32px 32px; }
@@ -44,15 +59,23 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .inhalt summary { display: none; }
 .inhalt .pdf { display: block; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--linie); font-size: 15px; }
 main { padding: 32px 32px 96px; min-width: 0; }
-section + section { margin-top: 72px; }
+section + section { margin-top: 56px; padding-top: 48px; border-top: 1px solid var(--linie); scroll-margin-top: -40px; }
 h1 { margin: 0 0 12px; font-size: 30px; line-height: 1.2; color: var(--rot); }
 h2 { margin: 36px 0 12px; font-size: 21px; line-height: 1.3; }
+.marke { display: inline-block; padding: 4px; margin-left: 4px; line-height: 0; vertical-align: middle; color: var(--leise); opacity: 0; }
+.marke svg { width: 18px; height: 18px; }
+:is(h1, h2, h3):hover > .marke, .marke:focus-visible { opacity: 1; } .marke:hover { color: var(--rot); }
+@media (hover: none) { .marke { opacity: .6; } }
+.ruf { color: inherit; text-decoration: none; } .ruf:hover { color: var(--rot); text-decoration: underline; text-underline-offset: 3px; }
+.meldung { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; padding: 10px 16px; color: var(--grund); background: var(--text); border-radius: 4px; }
 p { margin: 0 0 14px; max-width: 72ch; }
 
 .karte { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: 24px; margin-top: 20px; }
 .plan { position: sticky; top: 84px; align-self: start; }
+/* The picture has a white strip next to the tab at its top edge. */
+[data-farbe=dunkel] .plan img { clip-path: polygon(0 0, 23.4% 0, 23.4% 2.3%, 100% 2.3%, 100% 100%, 0 100%); }
 .plan > img { display: block; width: 100%; height: auto; }
-.plan button { position: absolute; transform: translate(-50%, -50%); min-width: 40px; height: 34px; padding: 0 8px; font-weight: 700; font-size: 18px; line-height: 1; color: #fff; background: var(--rot); border: 2px solid #fff; border-radius: 3px; }
+.plan button { position: absolute; transform: translate(-50%, -50%); min-width: 40px; height: 34px; padding: 0 8px; font-weight: 700; font-size: 18px; line-height: 1; color: #fff; background: var(--rotgrund); border: 2px solid #fff; border-radius: 3px; }
 .plan button:hover { background: #a80000; }
 .plan button[aria-pressed=true] { background: #1d1e20; }
 .wache > img { display: block; width: 100%; height: 190px; object-fit: contain; object-position: left center; }
@@ -60,14 +83,13 @@ p { margin: 0 0 14px; max-width: 72ch; }
 .wache > p { margin: 0 0 8px; color: var(--leise); }
 .wache ul { list-style: none; margin: 0 0 12px; padding: 0; }
 .wache li { display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--linie); line-height: 1.3; }
-.wache li.ziel { background: var(--rotflaeche); }
 .wache li img { width: 76px; height: 42px; object-fit: contain; }
 .wache li span { display: block; font-size: 14px; color: var(--leise); }
 
-.gebaeude { float: right; width: 34%; height: 270px; object-fit: contain; object-position: right top; margin: -40px 0 0 32px; }
+.gebaeude { float: right; width: 34%; height: 270px; object-fit: contain; object-position: right top; margin: -12px 0 0 32px; }
 section h2, section table { clear: right; }
 table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 2px; margin: 0 -2px 16px; }
-th { padding: 8px 12px; background: var(--rot); color: #fff; text-align: left; }
+th { padding: 8px 12px; background: var(--rotgrund); color: #fff; text-align: left; }
 th:nth-child(1) { width: 132px; } th:nth-child(2) { width: 172px; } th:nth-child(3) { width: 32%; }
 td { padding: 8px 12px; background: var(--flaeche); vertical-align: middle; }
 td:first-child { font-weight: 600; }
@@ -75,18 +97,20 @@ td:first-child b { white-space: nowrap; }
 .fz td span { display: block; } .fz.ab th:nth-child(3) { width: auto; }
 
 td img { display: block; width: 144px; height: 76px; object-fit: contain; }
-tr:target td, tr.ziel td { background: var(--rotflaeche); }
+tr { scroll-margin-top: 25vh; }
+tbody tr:hover td { background: color-mix(in srgb, var(--flaeche), var(--text) 4%); }
+tbody tr:target td { background: var(--rotflaeche); }
 
-.springer { border: 1px solid var(--linie); border-left: 8px solid var(--rot); padding: 16px 20px; margin: 20px 0; }
+.springer { border: 1px solid var(--linie); border-left: 8px solid var(--rotgrund); padding: 16px 20px; margin: 20px 0; }
 .springer h3 { margin: 0 0 4px; font-size: 17px; }
 .plaetze { display: flex; align-items: center; gap: 6px; margin: 12px 0; }
-.plaetze i { width: 28px; height: 28px; border: 2px solid var(--rot); border-radius: 3px; }
-.plaetze i.frei { background: var(--rot); }
+.plaetze i { width: 28px; height: 28px; border: 2px solid var(--rotgrund); border-radius: 3px; }
+.plaetze i.frei { background: var(--rotgrund); }
 .plaetze span { margin-left: 8px; }
 .wahl { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-.wahl button { min-height: 36px; padding: 0 12px; font-size: 15px; background: #fff; border: 1px solid #8b8b86; border-radius: 4px; }
+.wahl button { min-height: 36px; padding: 0 12px; font-size: 15px; background: var(--grund); border: 1px solid var(--rand); border-radius: 4px; }
 .wahl button:hover { background: var(--flaeche); }
-.wahl button[aria-pressed=true] { background: var(--rot); border-color: var(--rot); color: #fff; }
+.wahl button[aria-pressed=true] { background: var(--rotgrund); border-color: var(--rotgrund); color: #fff; }
 .funde { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px; margin: 0; padding: 0; list-style: none; }
 .funde a { display: block; height: 100%; padding: 10px 12px; background: var(--flaeche); color: var(--text); text-decoration: none; line-height: 1.35; }
 .funde a:hover { background: var(--rotflaeche); }
@@ -94,7 +118,7 @@ tr:target td, tr.ziel td { background: var(--rotflaeche); }
 .funde b, .funde span { display: block; } .funde span { font-size: 15px; }
 .lage { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 12px 0; }
 .lage label { display: grid; gap: 4px; }
-.lage input { width: 100%; height: 36px; padding: 0 10px; font: inherit; border: 1px solid #8b8b86; border-radius: 4px; }
+.lage input { width: 100%; height: 36px; padding: 0 10px; font: inherit; border: 1px solid var(--rand); border-radius: 4px; }
 .folge { margin: 0; padding: 0; list-style: none; }
 .folge li { display: grid; grid-template-columns: 220px 1fr; gap: 16px; padding: 8px 0; border-top: 1px solid var(--linie); }
 .folge li.ja b { color: var(--rot); }
@@ -105,22 +129,30 @@ tr:target td, tr.ziel td { background: var(--rotflaeche); }
 .symbole th:first-child { width: 96px; }
 main ul.punkte, main ol { margin: 0 0 14px; padding-left: 24px; max-width: 72ch; } .punkte li, ol li { margin-bottom: 6px; }
 code { font-family: Consolas, monospace; font-size: .94em; }
-.titelseite, .druckinhalt { display: none; }
+.druckinhalt { display: none; }
 .zeile { display: grid; grid-template-columns: 96px 120px 1fr auto; gap: 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--linie); }
 .zeile img { width: 96px; height: 50px; object-fit: contain; }
 .zeile button, .zeile select, .springer label { font-size: 15px; }
 .zeile select { height: 32px; margin-left: 6px; }
-.zeile button { min-width: 116px; height: 36px; border: 1px solid var(--rot); border-radius: 4px; background: #fff; color: var(--rot); font-weight: 600; }
-.zeile button[aria-pressed=true] { background: var(--rot); color: #fff; }
-.zeile button:disabled { border-color: #b9b9b4; color: var(--leise); cursor: not-allowed; }
+.zeile button { min-width: 116px; height: 36px; border: 1px solid var(--rot); border-radius: 4px; background: var(--grund); color: var(--rot); font-weight: 600; }
+.zeile button[aria-pressed=true] { background: var(--rotgrund); color: #fff; }
+.zeile button:disabled { border-color: var(--linie); color: var(--leise); cursor: not-allowed; }
 .nur-druck, .nur-druck-tabelle { display: none; }
 .druckliste { columns: 2; column-gap: 8mm; margin: 6mm 0 0; padding: 0; list-style: none; }
 .druckliste li { display: grid; grid-template-columns: 9mm 1fr; padding: 1mm 0; break-inside: avoid; }
 .druckliste b { color: var(--rot); }
 
+@media screen {
+  .titelseite { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.3fr); align-items: center; max-width: 1320px; padding: 24px 32px 0; }
+  .titelseite::after { content: ""; grid-column: 1 / 3; height: 10px; background: var(--logo); }
+  .titelseite .zeichen { display: none; } .titelseite .foto { width: 100%; height: 300px; object-fit: contain; object-position: right bottom; }
+  .titelseite h1 { margin: 0; font-size: 56px; line-height: 1.1; } .titelseite p { margin: 4px 0 0; font-size: 20px; } .titelseite .stand { font-size: 16px; color: var(--leise); }
+  .titelseite .pdf-link { display: inline-block; margin: 24px 0; padding: 9px 16px; font-size: 16px; font-weight: 600; color: #fff; background: var(--rotgrund); border-radius: 4px; text-decoration: none; }
+  .titelseite .pdf-link:hover { background: #a00000; }
+}
 @media (max-width: 1000px) {
   .rahmen { display: block; }
-  .inhalt { top: 64px; z-index: 9; padding: 0 16px; background: #fff; border-bottom: 1px solid var(--linie); }
+  .inhalt { top: 64px; z-index: 9; padding: 0 16px; background: var(--grund); border-bottom: 1px solid var(--linie); }
   .inhalt summary { display: block; padding: 10px 0; font-weight: 600; cursor: pointer; } .inhalt summary::before { content: "+"; display: inline-block; width: 20px; color: var(--rot); } details[open] > summary::before { content: "\2212"; }
   .inhalt details[open] { padding-bottom: 16px; } :root { scroll-padding-top: 124px; }
   .karte { grid-template-columns: minmax(0, 1fr); } .plan { position: relative; top: 0; }
@@ -130,12 +162,14 @@ code { font-family: Consolas, monospace; font-size: .94em; }
 }
 @media screen and (max-width: 760px) {
   .liste { table-layout: auto; } .liste th, .liste td { padding: 8px; } .liste th:nth-child(n), .liste.pool th:nth-child(n) { width: auto; } .pool td:first-child { white-space: nowrap; }
-  .kopf { gap: 12px; } .kopf::before { width: 12px; } .kopf > a { margin: 0; } .kopf > a span { display: none; } .kopf img { width: 48px; height: 48px; margin-right: 8px; }
+  .titelseite { grid-template-columns: minmax(0, 1fr); padding: 24px 16px 0; } .titelseite::after { grid-column: 1; } .titelseite h1 { font-size: 42px; } .titelseite .foto { height: 200px; object-position: left bottom; } .titelseite .pdf-link { margin: 16px 0; }
+  .kopf > img { display: none; } .farbe { margin-right: 16px; }
+  .kopf { gap: 12px; } .kopf::before { width: 12px; } .kopf > a { margin: 0; } .kopf > a span { display: none; }
   main { padding: 24px 16px 64px; } h1 { font-size: 25px; } .gebaeude { float: none; display: block; width: 100%; height: 240px; margin: 0 0 16px; object-position: left; }
   .plan button { min-width: 28px; height: 26px; padding: 0 5px; font-size: 14px; }
   .fz thead { display: none; } .fz, .fz tbody { display: block; }
   .fz tr { display: grid; grid-template-columns: 112px 1fr; margin-bottom: 2px; background: var(--flaeche); padding: 8px; column-gap: 12px; }
-  .fz tr:target, .fz tr.ziel { background: var(--rotflaeche); }
+  .fz tr:target { background: var(--rotflaeche); }
   .fz td { padding: 0; background: none !important; }
   .fz td:nth-child(2) { grid-column: 1; grid-row: 1 / 4; align-self: center; } .fz td img { width: 112px; height: 60px; }
   .fz td:not(:nth-child(2)) { grid-column: 2; } .fz td:nth-child(3) { padding-bottom: 6px; }
@@ -154,12 +188,12 @@ code { font-family: Consolas, monospace; font-size: .94em; }
 @media print {
   :root { font-size: 10.5pt; line-height: 1.4; }
   * { print-color-adjust: exact; }
-  .kopf, .inhalt, .nur-web, .wache { display: none !important; }
+  .kopf, .inhalt, .nur-web, .wache, .marke, .meldung { display: none !important; }
   .nur-druck { display: block; } .nur-druck-tabelle { display: table; }
   .rahmen, .karte { display: block; } main { padding: 0; }
-  section { margin: 0 !important; break-before: page; } section.kurz { break-before: auto; break-inside: avoid; margin-top: 12mm !important; } a { color: inherit; text-decoration: none; }
+  section { margin: 0 !important; padding: 0 !important; border: 0 !important; break-before: page; } section.kurz { break-before: auto; break-inside: avoid; margin-top: 12mm !important; } a { color: inherit; text-decoration: none; }
   h1 { font-size: 16pt; } h2 { font-size: 12.5pt; margin: 14pt 0 6pt; break-after: avoid; } p { max-width: none; margin-bottom: 7pt; }
-  .plan { position: relative; top: 0; width: 146mm; margin: 0 auto; } .plan button { min-width: 8mm; height: 6.5mm; font-size: 10pt; border-width: 1pt; padding: 0 1mm; background: var(--rot) !important; }
+  .plan { position: relative; top: 0; width: 146mm; margin: 0 auto; } .plan button { min-width: 8mm; height: 6.5mm; font-size: 10pt; border-width: 1pt; padding: 0 1mm; background: var(--rotgrund) !important; }
   .gebaeude { float: right; width: 58mm; height: 44mm; margin: -8mm 0 0 6mm; }
   tr { break-inside: avoid; } th, td { padding: 3pt 6pt; } td img { height: 13mm; width: 28mm; } th:nth-child(1) { width: 32mm; } th:nth-child(2) { width: 34mm; } th:nth-child(3) { width: 46mm; }
  .springer { border: 0; padding: 0; margin: 0; }
@@ -168,7 +202,7 @@ code { font-family: Consolas, monospace; font-size: .94em; }
   .titelseite h1 { font-size: 40pt; margin: 12mm 0 2mm; } .titelseite p { font-size: 15pt; margin: 0; } .titelseite .stand { font-size: 11pt; margin-top: 8mm; color: var(--leise); }
   .titelseite .foto { position: absolute; right: 14mm; bottom: 34mm; width: 138mm; } .titelseite::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 22mm; background: var(--logo); }
   .druckinhalt { display: block; } .druckinhalt ul { list-style: none; margin: 0; padding: 0; } .druckinhalt ul ul { padding-left: 8mm; }
-  .druckinhalt a { display: flex; gap: 3mm; padding: 1.3mm 0; } .druckinhalt a::before { content: ""; order: 1; flex: 1; border-bottom: 1px dotted #8b8b86; margin-bottom: 1.4mm; } .druckinhalt i { order: 2; font-style: normal; }
+  .druckinhalt a { display: flex; gap: 3mm; padding: 1.3mm 0; } .druckinhalt a:has(i:not(:empty))::before { content: ""; order: 1; flex: 1; border-bottom: 1px dotted #8b8b86; margin-bottom: 1.4mm; } .druckinhalt i { order: 2; font-style: normal; }
   main ul.punkte, main ol { max-width: none; } .fz .extra span { display: inline; } .fz .extra span:not(:last-child)::after { content: ", "; }
   h2, h1 { break-after: avoid; } .paar { break-inside: avoid; }
 }
@@ -181,20 +215,27 @@ code { font-family: Consolas, monospace; font-size: .94em; }
     <input id="suche" type="search" placeholder="Fahrzeug, Ausrüstung oder Thema suchen" aria-label="Fahrzeug, Ausrüstung oder Thema suchen" autocomplete="off">
     <ul class="treffer" id="treffer" hidden></ul>
   </div>
+  <button class="farbe" id="farbe" type="button" aria-label="Dunkle Ansicht" title="Helle oder dunkle Ansicht">
+    <svg class="sonne" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    <svg class="mond" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+  </button>
   <img src="bilder/logo.png" alt="">
 </header>
 
 <div class="titelseite">
   <img class="zeichen" src="bilder/logo.png" alt="">
-  <h1>Handbuch</h1>
-  <p><b>AUENBURG+ SUBMOD</b> für Emergency 4</p>
-  <p class="stand" id="stand"></p>
+  <div>
+    <h1>Handbuch</h1>
+    <p><b>AUENBURG+ SUBMOD</b> für Emergency 4</p>
+    <p class="stand" id="stand"></p>
+    <a class="pdf-link nur-web" href="Handbuch-Auenburg-Plus.pdf">Als PDF herunterladen</a>
+  </div>
   <img class="foto" src="bilder/Wache-4-Neustadt.webp" alt="">
 </div>
 <div class="druckinhalt"><h1>Inhalt</h1><ul id="druckinhalt"></ul></div>
 
 <div class="rahmen">
-  <nav class="inhalt" aria-label="Inhalt"><details id="klappe" open><summary>Inhalt</summary><ul id="inhalt"></ul><a class="pdf" href="Handbuch-Auenburg-Plus.pdf">Als PDF herunterladen</a></details></nav>
+  <nav class="inhalt" aria-label="Inhalt"><details id="klappe" open><summary>Inhalt</summary><ul id="inhalt"></ul><a class="pdf pdf-link" href="Handbuch-Auenburg-Plus.pdf">Als PDF herunterladen</a></details></nav>
   <main>
     <section id="vorwort">
       <h1>Vorwort</h1>
@@ -240,7 +281,7 @@ code { font-family: Consolas, monospace; font-size: .94em; }
       <p>Gibt es eine neue Version, steht im Tab „Submod“ statt „Installieren“ der Knopf „Aktualisieren“. Geladen wird nur, was sich geändert hat. Stimmt etwas mit den Dateien nicht, stellt „Reparieren“ den veröffentlichten Stand wieder her. Den Ordner <code>Mods\AUBPlus</code> sollte man deshalb nicht von Hand ändern. Sich selbst aktualisiert der Hub beim Start.</p>
     </section>
 
-    <section id="standorte">
+    <section id="standorte" data-kurz="Standorte">
       <h1>Standorte der Wachen und Kliniken</h1>
       <p>Auf der Karte liegen vier Wachen der Berufsfeuerwehr, die Rettungswache 41 des ASB, die Notarztwachen 21 und 42 an den beiden Kliniken und die Werkfeuerwehr der Vereinigten Auenburger Werke im Hafen. <span class="nur-web">Ein Klick auf eine Nummer zeigt die Fahrzeuge der Wache.</span></p>
       <p>Von außerhalb kommen die Freiwilligen Feuerwehren 11 und 31, die Rettungswachen 6 und 7 und Christoph 112. Patienten können auch in die Kliniken Berg und Lichtenau gebracht werden.</p>
@@ -410,23 +451,25 @@ code { font-family: Consolas, monospace; font-size: .94em; }
     </section>
   </main>
 </div>
-<script src="daten.js?v=0.5.6"></script>
+<div class="meldung" id="meldung" role="status" hidden></div>
+<script src="daten.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-const anker = (ruf) => ruf.replace(/\W+/g, '-');
+const ascii = (s) => s.replace(/[äöüßÄÖÜ]/g, (c) => ({ ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue' })[c]);
+const anker = (s) => ascii(s).replace(/\W+/g, '-');
 const bild = (n, alt = '') => `<img src="bilder/${n}.webp" alt="${alt}">`;
 const fest = (s) => s.replace(/CSA Form /g, 'CSA\u00a0Form\u00a0').replace(/(\d) (l )?/g, (_, z, l) => z + '\u00a0' + (l ? 'l\u00a0' : ''));
 const komma = (s) => s.split(', ').map((x) => `<span>${fest(x)}</span>`).join('');
 const name = (ruf) => (ruf.includes(' ') ? ruf : `<b>${ruf}</b>`);
 const knoepfe = (namen, an) => namen.map((n, i) => `<button data-i="${i}" aria-pressed="${i === an}">${n}</button>`).join('');
 
-const zeile = ([ruf, b, crew, extra], ab) => `<tr id="${anker(ruf)}"><td>${name(ruf)}</td><td>${bild(b)}</td>${ab ? '' : `<td>${komma(crew)}</td>`}<td class="extra">${komma(extra)}</td></tr>`;
+const zeile = ([ruf, b, crew, extra], ab) => `<tr id="${anker(ruf)}"><td><a class="ruf" href="#${anker(ruf)}" title="Link kopieren">${name(ruf)}</a></td><td>${bild(b)}</td>${ab ? '' : `<td>${komma(crew)}</td>`}<td class="extra">${komma(extra)}</td></tr>`;
 const tabelle = (fz, ab) => `<table class="fz${ab ? ' ab' : ''}"><thead><tr><th>Einheit</th><th>Bild</th>${ab ? '' : '<th>Personal</th>'}<th>Besonderheit</th></tr></thead><tbody>${fz.map((f) => zeile(f, ab)).join('')}</tbody></table>`;
 const auf = (s) => s.map((p) => `<p>${p}</p>`).join('');
 
 $('ausruestung').insertAdjacentHTML('beforebegin', WACHEN.map((w) => {
   const pool = w.fz.filter((f) => w.springer?.includes(f[0])), stamm = w.fz.filter((f) => !pool.includes(f));
-  return `<section id="${w.anker}"${['42', 'WF'].includes(w.id) ? ' class="kurz"' : ''}><h1>${w.name}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}</h1>${w.bild ? `<img class="gebaeude" src="bilder/${w.bild}.webp" alt="${w.name}">` : ''}${auf(w.text)}
+  return `<section id="${w.anker}" class="station${['42', 'WF'].includes(w.id) ? ' kurz' : ''}" data-kurz="${w.name.replace('Feuer- und Rettungswache', 'Wache')}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}"><h1>${w.name}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}</h1>${w.bild ? `<img class="gebaeude" src="bilder/${w.bild}.webp" alt="${w.name}">` : ''}${auf(w.text)}
     ${pool.length ? '<h2>Fest besetzte Fahrzeuge</h2>' : w.poolText ? `<p>${w.poolText}</p>` : ''}${tabelle(stamm)}
     ${pool.length ? `<div class="paar"><h2>Fahrzeuge mit Springern</h2><p>${w.poolText} <a class="nur-web" href="#springer" data-pool="${w.id}">Im Springer-Rechner ausprobieren</a></p>${tabelle(pool)}</div>` : ''}
     ${w.ab ? `<div class="paar"><h2>Abrollbehälter</h2>${tabelle(w.ab, true)}</div>` : ''}</section>`;
@@ -435,12 +478,39 @@ $('ausruestung').insertAdjacentHTML('beforebegin', WACHEN.map((w) => {
 $('stand').textContent = `Version ${VERSION}, Stand ${DATUM}`;
 $('versionstext').textContent = `Beschrieben ist Version ${VERSION} vom ${DATUM}.`;
 
-// The PDF is printed twice: ?s=3,4,... fills in the page numbers found in the first run.
-const seiten = (new URLSearchParams(location.search).get('s') ?? '').split(',');
-let nr = 0;
-const punkte = (k, druck) => k.map(([t, ziel, unter]) => `<li><a href="${ziel}">${t}${druck ? `<i>${seiten[nr++] ?? ''}</i>` : ''}</a>${unter ? `<ul>${punkte(unter, druck)}</ul>` : ''}</li>`).join('');
-$('inhalt').innerHTML = punkte(KAPITEL);
-$('druckinhalt').innerHTML = punkte(KAPITEL, true);
+// Every heading gets an id and a link, so new chapters need no extra work. Repeated titles carry their section's id.
+const markiert = [...document.querySelectorAll('main > section > h1, main h2, main h3')].filter((h) => !h.closest('.wache'));
+for (const h of markiert) {
+  const s = h.closest('section'), eigen = anker(h.textContent).toLowerCase();
+  const id = h.tagName === 'H1' ? s.id : (h.id ||= s.classList.contains('station') || $(eigen) ? `${s.id}-${eigen}` : eigen);
+  h.insertAdjacentHTML('beforeend', `<a class="marke" href="#${id}" title="Link kopieren" aria-label="Link zu ${h.textContent}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.5a4.5 4.5 0 0 0 6.6.4l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.5 1.5M14 10.5a4.5 4.5 0 0 0-6.6-.4l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.5-1.5"/></svg></a>`);
+}
+let meldezeit;
+function melde(text) { $('meldung').textContent = text; $('meldung').hidden = false; clearTimeout(meldezeit); meldezeit = setTimeout(() => { $('meldung').hidden = true; }, 1800); }
+addEventListener('click', (e) => {
+  const a = e.target.closest('.marke, .ruf');
+  if (a) navigator.clipboard?.writeText(a.href).then(() => melde('Link kopiert'), () => {});
+});
+
+$('farbe').onclick = () => {
+  const farbe = document.documentElement.dataset.farbe === 'dunkel' ? 'hell' : 'dunkel';
+  document.documentElement.dataset.farbe = farbe;
+  $('farbe').setAttribute('aria-pressed', farbe === 'dunkel');
+  try { localStorage.setItem('handbuchFarbe', farbe); } catch { /* gesperrter Speicher */ }
+};
+$('farbe').setAttribute('aria-pressed', document.documentElement.dataset.farbe === 'dunkel');
+
+// The release script writes the PDF. Builds without a browser lack it, there the print dialog makes the same one.
+const pdfLinks = document.querySelectorAll('.pdf-link');
+fetch(pdfLinks[0].href, { method: 'HEAD' }).then((a) => a.ok && a.headers.get('content-type')?.includes('pdf'), () => true).then((da) => {
+  if (!da) pdfLinks.forEach((a) => { a.textContent = 'Drucken oder als PDF speichern'; a.onclick = (e) => { e.preventDefault(); print(); }; });
+});
+
+// handbuch-pdf.mjs fills the empty <i> with page numbers.
+const abschnitte = [...document.querySelectorAll('main > section')], stationen = abschnitte.filter((s) => s.classList.contains('station'));
+const eintrag = (s, t, unter = '') => `<li><a href="#${s.id}">${t ?? s.dataset.kurz ?? s.querySelector('h1').textContent}<i></i></a>${unter}</li>`;
+$('inhalt').innerHTML = $('druckinhalt').innerHTML = abschnitte.map((s) => (s === stationen[0]
+  ? eintrag(s, 'Wachen und Fahrzeuge', `<ul>${stationen.map((x) => eintrag(x)).join('')}</ul>`) : stationen.includes(s) ? '' : eintrag(s))).join('');
 const schmal = matchMedia('(max-width: 1000px)');
 const richteKlappe = () => { $('klappe').open = !schmal.matches; };
 schmal.onchange = richteKlappe; richteKlappe();
@@ -464,46 +534,77 @@ $('plan').insertAdjacentHTML('beforeend', aufKarte.map((w) =>
 $('plan').onclick = (e) => { const b = e.target.closest('button'); if (b) zeigeWache(b.dataset.id); };
 zeigeWache('4');
 
-function zeigeFahrzeug(ruf) {
-  document.querySelectorAll('tr.ziel').forEach((t) => t.classList.remove('ziel'));
-  const z = $(anker(ruf)); z.classList.add('ziel'); z.scrollIntoView({ block: 'center' });
+function springe(id) {
+  if (location.hash === '#' + id) $(id).scrollIntoView(); else location.hash = id;
 }
-const alle = WACHEN.flatMap((w) => [...w.fz, ...(w.ab ?? [])].map((f) => ({ w, f, text: [...f, w.name, w.ort].join(' ').toLowerCase() })));
-const themen = [...document.querySelectorAll('main h2')].filter((h) => !h.closest('.wache') && !/^(Fest besetzte|Fahrzeuge mit|Abrollbeh)/.test(h.textContent))
-  .map((h) => { let t = h.textContent; for (let n = h.nextElementSibling; n && n.tagName !== 'H2'; n = n.nextElementSibling) t += ' ' + n.textContent; return { h, text: t.toLowerCase() }; });
+const norm = (s) => ascii(s.toLowerCase()).split(/\s+/).map((w) => w.replace(/[^a-z0-9]/g, '')).filter(Boolean);
+const alle = WACHEN.flatMap((w) => [...w.fz, ...(w.ab ?? [])].map((f) => ({ w, f, titel: norm(f[0]), worte: norm([...f, w.name, w.ort].join(' ')) })));
+const themen = markiert.filter((h) => h.tagName === 'H1' || (h.tagName === 'H2' && !h.closest('.station')))
+  .map((h) => { let t = h.textContent; for (let n = h.nextElementSibling; n && n.tagName !== 'H2' && !h.closest('.station'); n = n.nextElementSibling) t += ' ' + n.textContent; return { h, titel: norm(h.textContent), worte: norm(t) }; });
+
+// Fewest typos that turn `wort` into some part of `text`; two swapped letters count as one.
+function abstand(wort, text) {
+  let davor, vor = Array(text.length + 1).fill(0);
+  for (let i = 1; i <= wort.length; i++) {
+    const jetzt = [i];
+    for (let j = 1; j <= text.length; j++) {
+      jetzt[j] = Math.min(vor[j] + 1, jetzt[j - 1] + 1, vor[j - 1] + (wort[i - 1] !== text[j - 1]));
+      if (i > 1 && j > 1 && wort[i - 1] === text[j - 2] && wort[i - 2] === text[j - 1]) jetzt[j] = Math.min(jetzt[j], davor[j - 2] + 1);
+    }
+    davor = vor; vor = jetzt;
+  }
+  return Math.min(...vor);
+}
+// RTW, RTH and RW are one letter apart, so short words may only have letters swapped.
+const gedreht = (w) => [...w.slice(1)].map((_, i) => w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2));
+function fehler(wort, worte) {
+  if (worte.some((x) => x.includes(wort))) return 0;
+  if (wort.length < 3) return Infinity;
+  if (wort.length < 5) return worte.some((x) => gedreht(wort).some((g) => x.includes(g))) ? 1 : Infinity;
+  const n = Math.min(...worte.filter((x) => x.length >= wort.length - 1).map((x) => abstand(wort, x)));
+  return n <= (wort.length < 8 ? 1 : 2) ? n : Infinity;
+}
+const fehlerIn = (gesucht, worte) => gesucht.reduce((s, w) => s + fehler(w, worte), 0);
+function beste(gesucht) {
+  const liste = [...themen, ...alle].map((a) => ({ a, n: fehlerIn(gesucht, a.worte) }));
+  const n = Math.min(...liste.map((x) => x.n));
+  return { n, treffer: n < Infinity ? liste.filter((x) => x.n === n).map((x) => x.a).sort((a, b) => (fehlerIn(gesucht, b.titel) === n) - (fehlerIn(gesucht, a.titel) === n)) : [] };
+}
 $('suche').oninput = () => {
-  const worte = $('suche').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  const passt = (a) => worte.length && worte.every((x) => a.text.includes(x));
-  const html = themen.map((t, i) => (passt(t) ? `<li><button data-t="${i}"><i></i><div><b>${t.h.textContent}</b><span>${t.h.closest('section').querySelector('h1').textContent}</span></div></button></li>` : '')).join('')
-    + alle.filter(passt).map(({ w, f }) => `<li><button data-r="${f[0]}">${bild(f[1])}<div><b>${f[0]}</b><span>${[w.name, f[3]].filter(Boolean).join('. ')}</span></div></button></li>`).join('');
-  $('treffer').hidden = !worte.length;
-  $('treffer').innerHTML = html || '<li><p>Nichts gefunden.</p></li>';
+  const gesucht = norm($('suche').value);
+  $('treffer').hidden = !gesucht.length;
+  if (!gesucht.length) return;
+  const { n, treffer } = beste(gesucht);
+  $('treffer').innerHTML = (!treffer.length ? '<li><p>Nichts gefunden.</p></li>' : n ? '<li><p>Kein genauer Treffer. Ähnlich geschrieben:</p></li>' : '')
+    + treffer.map(({ h, w, f }) => (h ? `<li><button data-ziel="${h.id || h.closest('section').id}"><i></i><div><b>${h.textContent}</b><span>${h.tagName === 'H1' ? 'Kapitel' : h.closest('section').querySelector('h1').textContent}</span></div></button></li>`
+      : `<li><button data-ziel="${anker(f[0])}">${bild(f[1])}<div><b>${f[0]}</b><span>${[w.name, f[3]].filter(Boolean).join('. ')}</span></div></button></li>`)).join('');
 };
 $('treffer').onclick = (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  $('treffer').hidden = true;
-  if (b.dataset.t) themen[b.dataset.t].h.scrollIntoView(); else zeigeFahrzeug(b.dataset.r);
+  $('treffer').hidden = true; springe(b.dataset.ziel);
 };
 addEventListener('keydown', (e) => { if (e.key === 'Escape') $('treffer').hidden = true; });
 addEventListener('click', (e) => { if (!e.target.closest('.suche')) $('treffer').hidden = true; });
 
-const MATERIAL = ['Atemschutzgeräte', 'CSA Form II', 'CSA Form III', 'l Wasser', 'l Schaummittel', 'Sack Bindemittel', 'Sprungpolster', 'Tierrettungsbox', 'Rettungsplattform', 'Unterbaumaterial', 'Eingleiswerkzeug', 'Kaminkehrerwerkzeug', 'Zelt', 'Spineboards', 'Kran', 'Wasser aus offenem Gewässer', 'Gewässer-Ölsperre', 'Infektionstransport'].map((m) => {
+const MATERIALIEN = MATERIAL.map((m) => {
   const funde = alle.flatMap(({ f }) => f[3].split(', ').filter((e) => e === m || e.endsWith(' ' + m)).map((e) => ({ f, e, n: parseInt(e) || 0 })));
   return { m: m.replace(/^l /, '').replace('Sack ', ''), funde: funde.sort((a, b) => b.n - a.n) };
 });
-$('materialtabelle').innerHTML = `<thead><tr><th>Material</th><th>Fahrzeuge</th></tr></thead><tbody>${MATERIAL.map(({ m, funde }) =>
+$('materialtabelle').innerHTML = `<thead><tr><th>Material</th><th>Fahrzeuge</th></tr></thead><tbody>${MATERIALIEN.map(({ m, funde }) =>
   `<tr><td>${m}</td><td>${funde.map(({ f, e, n }) => f[0].replace(/-/g, '\u2011') + (n ? `\u00a0(${fest(e.replace(/ (Atem|CSA|Sack|Sätze|Spine|Wasser|Schaum).*/, ''))})` : '')).join(', ')}</td></tr>`).join('')}</tbody>`;
 function zeigeMaterial(i) {
-  $('material').innerHTML = knoepfe(MATERIAL.map((x) => x.m), i);
-  $('funde').innerHTML = MATERIAL[i].funde.map(({ f, e }) => `<li><a href="#${anker(f[0])}" data-r="${f[0]}">${bild(f[1])}<b>${f[0]}</b><span>${e}</span></a></li>`).join('');
+  $('material').innerHTML = knoepfe(MATERIALIEN.map((x) => x.m), i);
+  $('funde').innerHTML = MATERIALIEN[i].funde.map(({ f, e }) => `<li><a href="#${anker(f[0])}">${bild(f[1])}<b>${f[0]}</b><span>${e}</span></a></li>`).join('');
 }
 $('material').onclick = (e) => { const i = e.target.dataset.i; if (i) { zeigeMaterial(Number(i)); $('material').children[i].focus(); } };
-$('funde').onclick = (e) => { const a = e.target.closest('a'); if (a) { e.preventDefault(); zeigeFahrzeug(a.dataset.r); } };
 zeigeMaterial(0);
 
 const kreuz = (farbe) => `<svg viewBox="0 0 36 36" aria-hidden="true"><path fill="${farbe}" d="M13 3h10v10h10v10H23v10H13V23H3V13h10z"/></svg>`;
 $('kreuze').innerHTML = [['#d90000', 'Rot: schwer verletzt. Auch Patienten der Kategorien Blau und Schwarz zählen als rot.'], ['#d9a400', 'Gelb: mittelschwer verletzt'], ['#2e8b34', 'Grün: leicht verletzt'], ['#8b8b86', 'Grau: niemand an Bord']]
   .map(([f, t]) => `<tr><td>${kreuz(f)}</td><td>${t}</td></tr>`).join('');
+
+// An id that only exists since the lines above: the browser looked for it too early.
+if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
 
 // Same rule as W2Free/W4Free and TakeSpringer in FOXBFE.script.
 const POOLS = WACHEN.filter((w) => w.frei);

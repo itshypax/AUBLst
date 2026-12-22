@@ -1,4 +1,4 @@
-// Stand Auenburg+ V0.5.6. Karte, Tabellen, Suche und Ausrüstungsliste lesen alle hier.
+// Karte, Tabellen, Suche, Ausrüstungsliste und PDF lesen alle hier. VERSION und DATUM bei jedem Release der Submod anpassen.
 // Fahrzeug: [Rufname, Bild, Besatzung, Besonderheiten]. ", " trennt Einträge, Mengen stehen vorn ("4 Atemschutzgeräte").
 const VERSION = '0.5.6', DATUM = '21. Dezember 2026';
 const RTW = '2 Notfallsanitäter', NEF = '1 Notarzt, 1 Notfallsanitäter', RTH = '1 Pilot, 1 Notarzt, 1 Notfallsanitäter';
@@ -121,9 +121,6 @@ const WACHEN = [
     ['Bauhof-Kran', 'Stadtwerke-Kranwagen', '1 Techniker', 'Kran, 10 Plätze für Holzkisten']] },
 ];
 
-const KAPITEL = [
-  ['Vorwort', '#vorwort'], ['Installation mit dem Hub', '#installation'], ['Standorte', '#standorte'],
-  ['Wachen und Fahrzeuge', '#wache-1', WACHEN.map((w) => [w.name.replace('Feuer- und Rettungswache', 'Wache') + (w.id > 0 && w.id < 5 ? ' ' + w.ort : ''), '#' + w.anker])],
-  ['Ausrüstung finden', '#ausruestung'], ['Springer und Alarmstufe', '#springer'], ['Rettungsdienst und OrgL', '#rettungsdienst'],
-  ['Weitere Spielfunktionen', '#funktionen'], ['Web-Leitstelle', '#leitstelle'], ['Technische Hinweise', '#technik'], ['Mitwirkende', '#mitwirkende'],
-];
+// Knöpfe unter "Ausrüstung finden", so geschrieben wie bei den Besonderheiten, ohne die Zahl davor.
+const MATERIAL = ['Atemschutzgeräte', 'CSA Form II', 'CSA Form III', 'l Wasser', 'l Schaummittel', 'Sack Bindemittel', 'Sprungpolster', 'Tierrettungsbox', 'Rettungsplattform',
+  'Unterbaumaterial', 'Eingleiswerkzeug', 'Kaminkehrerwerkzeug', 'Zelt', 'Spineboards', 'Kran', 'Wasser aus offenem Gewässer', 'Gewässer-Ölsperre', 'Infektionstransport'];

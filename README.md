@@ -380,6 +380,7 @@ npm run format   # Dateien mit Prettier formatieren
 npm test         # Komponenten- und Zustandsprüfungen (Vitest)
 npm run test:e2e # Browser-Smoke-Tests (Playwright)
 npm run build    # Produktions-Build
+npm run handbuch:pdf # Handbuch-PDF aus dem Build erzeugen
 ```
 
 Die Backend-Regeln für Fahrzeugstatus, Alarmierbarkeit, Klinikvormerkungen
@@ -407,6 +408,18 @@ Details zu Backup, Plesk, SSE und den lokalen anonymen Tagesaggregaten stehen
 in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Die Bewertung der elf Ausbaupunkte
 und die verbleibenden Schritte stehen in
 [docs/TECHNICAL-ROADMAP.md](docs/TECHNICAL-ROADMAP.md).
+
+### Handbuch
+
+Das Handbuch zu Auenburg+ liegt unter `frontend/public/handbuch/` und läuft
+unter `/handbuch/`. Texte stehen in `index.html`, Wachen, Fahrzeuge, Material
+und die Versionsnummer in `daten.js`. Inhaltsverzeichnis, Suche, Links an den
+Überschriften und das PDF entstehen daraus von selbst.
+
+Das PDF schreibt `npm run handbuch:pdf` nach dem Build in den `dist`-Ordner,
+das Release-Skript ruft das mit auf. Gebraucht wird Edge oder das Chromium von
+Playwright. Im Docker-Build fehlt beides, dort öffnet der PDF-Link den
+Druckdialog.
 
 ### Manuelles Plesk-Release
 
