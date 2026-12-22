@@ -167,14 +167,15 @@ code { font-family: Consolas, monospace; font-size: .94em; }
   body { font-size: 15px; background: var(--seite); }
   [data-weg] { display: none !important; }
   .rahmen { border-top: 8px solid var(--logo); }
-  .titelseite { display: flex; justify-content: space-between; gap: 48px; padding: 4px 24px 0; color: #fff; background: var(--rahmen); }
-  .titelseite > div:first-of-type { flex: none; }
+  .titelseite { position: relative; padding: 4px 24px 16px; color: #fff; background: var(--rahmen); }
+  .titelseite > div:first-of-type { position: relative; z-index: 1; width: fit-content; }
   .titelseite .zeichen, .titelseite .foto { display: none; }
-  /* The vehicles stand on the red line. Those that do not fit wrap into the hidden second row. */
-  .zug { display: flex; flex-flow: row-reverse wrap; align-items: flex-end; gap: 0 20px; height: 150px; margin-top: auto; overflow: hidden; } .zug img { width: auto; height: 118px; margin-top: 32px; }
+  /* The stripes of the fire engines. They start right of the text at every width. */
+  .welle { position: absolute; inset: 0 0 0 400px; overflow: hidden; } .welle svg { display: block; width: 100%; height: 100%; } .welle path { fill: none; vector-effect: non-scaling-stroke; }
+  .welle .lack { fill: var(--rotgrund); } .welle .weiss { stroke: #fff; stroke-width: 20px; } .welle .blau { stroke: #2f5da8; stroke-width: 7px; } .welle img { position: absolute; right: 7%; top: 50%; width: auto; height: 86%; transform: translateY(-50%); }
   .titelseite h1 { margin: 0; font-size: 38px; line-height: 1.1; color: inherit; } .titelseite p { margin: 4px 0 0; font-size: 17px; } .titelseite .stand { font-size: 15px; color: #c3c6cc; }
-  .titelseite .pdf-link { display: inline-flex; align-items: center; gap: 10px; margin: 14px 0 18px; padding: 7px 14px; font-weight: 600; color: #fff; background: var(--rotgrund); border-radius: 4px; text-decoration: none; }
-  .titelseite .pdf-link:hover { background: #a00000; }
+  .titelseite .pdf-link { display: inline-flex; align-items: center; gap: 10px; margin: 14px 0 18px; padding: 7px 14px; font-weight: 600; color: #b30000; background: #fff; border-radius: 4px; text-decoration: none; }
+  .titelseite .pdf-link:hover { background: #e4e5e8; }
 
   /* The title is the tab of the city map's frame. It hangs above the panel, so jumps have to leave room for it. */
   main > section { position: relative; margin-top: 68px; padding: 14px 20px 8px; background: var(--grund); border: 1px solid var(--linie); border-top: 6px solid var(--rahmen); border-radius: 0 4px 4px 4px; scroll-margin-top: 44px; }
@@ -227,7 +228,7 @@ code { font-family: Consolas, monospace; font-size: .94em; }
 }
 @media screen and (max-width: 760px) {
   .liste { table-layout: auto; } .liste th, .liste td { padding: 8px; } .liste th:nth-child(n), .liste.pool th:nth-child(n) { width: auto; } .pool td:first-child { white-space: nowrap; }
-  .titelseite { padding: 12px 16px 0; } .titelseite > div:first-of-type { flex: 1; } .titelseite h1 { font-size: 32px; } .zug { display: none; }
+  .titelseite { padding: 12px 16px 0; } .titelseite h1 { font-size: 32px; } .welle { inset: auto 0 0 236px; height: 70px; } .welle .weiss { stroke-width: 12px; } .welle .blau { stroke-width: 4px; } .welle img { right: 12px; height: 58px; }
   .kopf > img { display: none; } .farbe { margin-right: 16px; }
   .kopf { gap: 12px; } .kopf::before { width: 12px; } .kopf > a { margin: 0; } .kopf > a span { display: none; }
   main { padding: 16px 8px 64px; } main > section { padding: 12px 12px 4px; } main > section > h1 { padding-left: 12px; font-size: 17px; } .gebaeude { float: none; display: block; width: 100%; height: 200px; margin: 0 0 12px; object-position: center; }
@@ -296,7 +297,10 @@ code { font-family: Consolas, monospace; font-size: .94em; }
     <a class="pdf-link nur-web" href="Handbuch-Auenburg-Plus.pdf"><svg class="fa" viewBox="0 0 576 512" aria-hidden="true"><path d="M96 0C60.7 0 32 28.7 32 64l0 384c0 35.3 28.7 64 64 64l80 0 0-112c0-35.3 28.7-64 64-64l176 0 0-165.5c0-17-6.7-33.3-18.7-45.3L290.7 18.7C278.7 6.7 262.5 0 245.5 0L96 0zM357.5 176L264 176c-13.3 0-24-10.7-24-24L240 58.5 357.5 176zM240 380c-11 0-20 9-20 20l0 128c0 11 9 20 20 20s20-9 20-20l0-28 12 0c33.1 0 60-26.9 60-60s-26.9-60-60-60l-32 0zm32 80l-12 0 0-40 12 0c11 0 20 9 20 20s-9 20-20 20zm96-80c-11 0-20 9-20 20l0 128c0 11 9 20 20 20l32 0c28.7 0 52-23.3 52-52l0-64c0-28.7-23.3-52-52-52l-32 0zm20 128l0-88 12 0c6.6 0 12 5.4 12 12l0 64c0 6.6-5.4 12-12 12l-12 0zm88-108l0 128c0 11 9 20 20 20s20-9 20-20l0-44 28 0c11 0 20-9 20-20s-9-20-20-20l-28 0 0-24 28 0c11 0 20-9 20-20s-9-20-20-20l-48 0c-11 0-20 9-20 20z"/></svg><span>Als PDF herunterladen</span></a>
   </div>
   <img class="foto" src="bilder/Wache-4-Neustadt.webp" alt="" loading="lazy">
-  <div class="zug nur-web" aria-hidden="true"><img src="bilder/4-ELW-1.webp" width="531" height="367" alt=""><img src="bilder/1-HLF-1.webp" width="787" height="445" alt=""><img src="bilder/1-DLK-1.webp" width="887" height="446" alt=""><img src="bilder/41-RTW-1.webp" width="621" height="436" alt=""><img src="bilder/42-NEF-1.webp" width="477" height="309" alt=""><img src="bilder/4-VLF-1.webp" width="619" height="373" alt=""><img src="bilder/2-RW-1.webp" width="847" height="467" alt=""><img src="bilder/3-TMF-1.webp" width="928" height="494" alt=""></div>
+  <div class="welle nur-web" aria-hidden="true">
+    <svg viewBox="0 0 1400 230" preserveAspectRatio="none"><path class="lack" d="M-60 262C240 210 380 62 660 62S1100 130 1410 84V240H-60Z"/><path class="weiss" d="M-60 262C240 210 380 62 660 62S1100 130 1410 84"/><path class="blau" d="M-60 262C240 210 380 62 660 62S1100 130 1410 84"/></svg>
+    <img src="bilder/wappen.webp" width="482" height="600" alt="">
+  </div>
 </div>
 <div class="druckinhalt"><h1>Inhalt</h1><ul id="druckinhalt"></ul></div>
 
