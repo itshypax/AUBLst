@@ -50,7 +50,39 @@ test('Handbuch merkt sich die dunkle Ansicht', async ({ page }) => {
   const hintergrund = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   const hell = await hintergrund();
   await page.locator('#farbe').click();
-  expect(await hintergrund()).not.toBe(hell);
+  await expect.poll(hintergrund).not.toBe(hell);
   await page.reload();
-  expect(await hintergrund()).not.toBe(hell);
+  await expect.poll(hintergrund).not.toBe(hell);
+});
+
+test('Handbuch zählt Kräfte, Material und Springer eines Einsatzes', async ({ page }) => {
+  const waehle = async (wache: string, ...fahrzeuge: string[]) => {
+    await page.locator('#einsatzwache').getByRole('button', { name: wache }).click();
+    for (const f of fahrzeuge) await page.locator(`#einsatzwahl [data-r="${f}"]`).click();
+  };
+  const ergebnis = page.locator('#einsatz');
+  await waehle('Wache 4 Neustadt', '4-HLF-1', '4-VLF-1');
+  await expect(ergebnis.locator('h3')).toHaveText('2 Einheiten, 8 bis 10 Einsatzkräfte');
+  await expect(ergebnis).toContainText('2750 l Wasser');
+  await expect(ergebnis).toContainText('8 Atemschutzgeräte');
+  await waehle('Wache 4 Neustadt', '4-GW-RH-1');
+  await expect(ergebnis.locator('h3')).toHaveText('3 Einheiten, 10 Einsatzkräfte');
+  await waehle('Wache 1 Innenstadt', '1-GW-AS-1', '1-GW-SAN-1');
+  await expect(ergebnis.locator('.hinweis')).toContainText('Wache 1 hat nur 2 Springer');
+  await ergebnis.getByRole('button', { name: 'Alle entfernen' }).click();
+  await expect(ergebnis).toHaveText('Noch kein Fahrzeug ausgewählt.');
+});
+
+test('Handbuch zeigt Bilder groß an', async ({ page }) => {
+  await page.goto('/handbuch/index.html#4-VLF-1');
+  const gross = page.locator('#gross');
+  await page.locator('.fz [data-gross="4-VLF-1"]').click();
+  await expect(gross.locator('h2')).toHaveText('4-VLF-1');
+  await expect(gross).toContainText('Tierrettungsbox');
+  await page.keyboard.press('ArrowRight');
+  await expect(gross.locator('h2')).toHaveText('4-GW-RH-1');
+  await gross.getByRole('button', { name: 'Schließen' }).click();
+  await expect(gross).toBeHidden();
+  const fehlend = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-gross]')].map((b) => b.dataset.gross ?? '').filter((id) => !document.getElementById(id)));
+  expect(fehlend).toEqual([]);
 });

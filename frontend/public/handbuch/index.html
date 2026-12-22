@@ -38,7 +38,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .farbe { width: 40px; height: 40px; padding: 9px; background: none; border: 1px solid var(--rand); border-radius: 4px; flex: none; }
 .farbe:hover { background: var(--flaeche); }
 .farbe svg { display: block; } .farbe .mond, [data-farbe=dunkel] .farbe .sonne { display: none; } [data-farbe=dunkel] .farbe .mond { display: block; }
-.farbe svg, .marke svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.farbe svg, .marke svg, .gross svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .suche input { width: 100%; height: 40px; padding: 0 12px; font: inherit; border: 1px solid var(--rand); border-radius: 4px; background: var(--grund); }
 .treffer { position: absolute; top: 44px; left: 0; right: 0; max-height: 60vh; overflow: auto; margin: 0; padding: 4px 0; list-style: none; background: var(--grund); border: 1px solid var(--rand); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
 .treffer button { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: center; width: 100%; padding: 6px 12px; text-align: left; background: none; border: 0; }
@@ -56,6 +56,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .inhalt li > a { color: var(--text); text-decoration: none; }
 .inhalt li > a:hover { text-decoration: underline; text-decoration-color: var(--rot); text-underline-offset: 4px; }
 .inhalt li > a[aria-current] { color: var(--rot); font-weight: 600; }
+.inhalt .werkzeuge { margin: 20px 0 4px; padding-top: 16px; border-top: 1px solid var(--linie); font-size: 15px; font-weight: 600; }
 .inhalt summary { display: none; }
 .inhalt .pdf { display: block; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--linie); font-size: 15px; }
 main { padding: 32px 32px 96px; min-width: 0; }
@@ -70,10 +71,20 @@ h2 { margin: 36px 0 12px; font-size: 21px; line-height: 1.3; }
 .meldung { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; padding: 10px 16px; color: var(--grund); background: var(--text); border-radius: 4px; }
 p { margin: 0 0 14px; max-width: 72ch; }
 
+.gross { width: min(1180px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; overflow: auto; overscroll-behavior: contain; color: var(--text); background: var(--grund); border: 1px solid var(--linie); border-top: 8px solid var(--logo); border-radius: 4px; }
+.gross::backdrop { background: rgba(0, 0, 0, .7); }
+.gross-bild { display: grid; place-items: center; height: min(62vh, 620px); padding: 24px; background: var(--flaeche); }
+.gross-bild img { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
+.gross-bild.karte-gross { cursor: zoom-in; } .gross-bild.karte-gross img { width: auto; max-width: 100%; } .gross-bild.voll { display: block; padding: 0; overflow: auto; cursor: zoom-out; } .gross-bild.voll img { height: auto; max-width: none; }
+.gross-text { padding: 20px 24px 24px; } .gross-text h2 { margin: 0; } .gross-text > p { margin: 0 0 12px; color: var(--leise); }
+.gross-text dl { display: grid; grid-template-columns: 120px 1fr; gap: 4px 16px; margin: 0 0 16px; } .gross-text dt { font-weight: 600; } .gross-text dd { margin: 0; }
+.gross-knoepfe { position: absolute; top: 12px; right: 12px; display: flex; gap: 8px; }
+.gross-knoepfe button { width: 40px; height: 40px; padding: 8px; background: var(--grund); border: 1px solid var(--rand); border-radius: 4px; } .gross-knoepfe button:hover { background: var(--flaeche); } .gross-knoepfe svg { display: block; }
+[data-gross] { cursor: zoom-in; }
 .karte { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: 24px; margin-top: 20px; }
 .plan { position: sticky; top: 84px; align-self: start; }
 /* The picture has a white strip next to the tab at its top edge. */
-[data-farbe=dunkel] .plan img { clip-path: polygon(0 0, 23.4% 0, 23.4% 2.3%, 100% 2.3%, 100% 100%, 0 100%); }
+.karte-gross img, [data-farbe=dunkel] .plan img { clip-path: polygon(0 0, 23.4% 0, 23.4% 2.3%, 100% 2.3%, 100% 100%, 0 100%); }
 .plan > img { display: block; width: 100%; height: auto; }
 .plan button { position: absolute; transform: translate(-50%, -50%); min-width: 40px; height: 34px; padding: 0 8px; font-weight: 700; font-size: 18px; line-height: 1; color: #fff; background: var(--rotgrund); border: 2px solid #fff; border-radius: 3px; }
 .plan button:hover { background: #a80000; }
@@ -112,8 +123,12 @@ tbody tr:target td { background: var(--rotflaeche); }
 .wahl button:hover { background: var(--flaeche); }
 .wahl button[aria-pressed=true] { background: var(--rotgrund); border-color: var(--rotgrund); color: #fff; }
 .funde { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px; margin: 0; padding: 0; list-style: none; }
-.funde a { display: block; height: 100%; padding: 10px 12px; background: var(--flaeche); color: var(--text); text-decoration: none; line-height: 1.35; }
-.funde a:hover { background: var(--rotflaeche); }
+.funde :is(a, button) { display: block; width: 100%; height: 100%; padding: 10px 12px; text-align: left; background: var(--flaeche); border: 0; color: var(--text); text-decoration: none; line-height: 1.35; }
+.funde :is(a, button):hover { background: var(--rotflaeche); }
+.funde button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--rotgrund); }
+.bilanz { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 12px 0; padding: 0; list-style: none; } .bilanz b { font-variant-numeric: tabular-nums; }
+.hinweis { margin: 0 0 8px; padding-left: 12px; border-left: 3px solid var(--rotgrund); }
+.check { margin: 0 0 14px; padding: 0; list-style: none; } .check label { display: block; padding: 4px 0 4px 28px; } .check input { float: left; width: 18px; height: 18px; margin: 3px 0 0 -28px; accent-color: var(--rotgrund); }
 .funde img { display: block; width: 100%; height: 84px; object-fit: contain; margin-bottom: 8px; }
 .funde b, .funde span { display: block; } .funde span { font-size: 15px; }
 .lage { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 12px 0; }
@@ -150,12 +165,31 @@ code { font-family: Consolas, monospace; font-size: .94em; }
   .titelseite .pdf-link { display: inline-block; margin: 24px 0; padding: 9px 16px; font-size: 16px; font-weight: 600; color: #fff; background: var(--rotgrund); border-radius: 4px; text-decoration: none; }
   .titelseite .pdf-link:hover { background: #a00000; }
 }
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root { --raus: cubic-bezier(.23, 1, .32, 1); --hin: cubic-bezier(.77, 0, .175, 1); }
+  /* Set after the first jump, a shared link should open at its target instead of travelling there. */
+  :root.bereit { scroll-behavior: smooth; }
+  button, .pdf-link { transition: transform 160ms var(--raus), background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
+  button:active, .titelseite .pdf-link:active { transform: scale(.97); }
+  .plan button:active { transform: translate(-50%, -50%) scale(.94); }
+  .marke { transition: opacity 150ms ease, color 150ms ease; } .inhalt li > a, .ruf { transition: color 150ms ease; }
+  td, .funde a, .plaetze i { transition: background-color 200ms ease; }
+  .treffer, .meldung { transition: opacity 180ms var(--raus), transform 180ms var(--raus), display 180ms allow-discrete; }
+  .treffer { transform-origin: top; } .treffer[hidden] { opacity: 0; transform: scale(.98); } .meldung[hidden] { opacity: 0; transform: translate(-50%, 8px); }
+  .wache > *, .funde li { transition: opacity 200ms var(--raus), transform 200ms var(--raus); }
+  @starting-style { .treffer { opacity: 0; transform: scale(.98); } .meldung { opacity: 0; transform: translate(-50%, 8px); } .wache > *, .funde li { opacity: 0; transform: translateY(6px); } }
+  :root.farbwechsel::view-transition-old(root) { animation: none; }
+  :root.farbwechsel::view-transition-new(root) { animation: kreis 450ms var(--hin); mix-blend-mode: normal; }
+  ::view-transition-group(root), ::view-transition-group(grossbild) { animation-duration: 280ms; animation-timing-function: var(--raus); }
+  :root:active-view-transition * { transition: none; }
+}
+@keyframes kreis { from { clip-path: circle(0 at var(--x) var(--y)); } to { clip-path: circle(var(--r) at var(--x) var(--y)); } }
 @media (max-width: 1000px) {
   .rahmen { display: block; }
   .inhalt { top: 64px; z-index: 9; padding: 0 16px; background: var(--grund); border-bottom: 1px solid var(--linie); }
   .inhalt summary { display: block; padding: 10px 0; font-weight: 600; cursor: pointer; } .inhalt summary::before { content: "+"; display: inline-block; width: 20px; color: var(--rot); } details[open] > summary::before { content: "\2212"; }
   .inhalt details[open] { padding-bottom: 16px; } :root { scroll-padding-top: 124px; }
-  .karte { grid-template-columns: minmax(0, 1fr); } .plan { position: relative; top: 0; }
+  .gross-bild { height: 46vh; padding: 64px 12px 12px; } .karte { grid-template-columns: minmax(0, 1fr); } .plan { position: relative; top: 0; }
 }
 @media screen and (max-width: 1180px) {
   .fz td { font-size: 15px; } .fz th:nth-child(2) { width: 132px; } .fz td img { width: 108px; }
@@ -188,7 +222,7 @@ code { font-family: Consolas, monospace; font-size: .94em; }
 @media print {
   :root { font-size: 10.5pt; line-height: 1.4; }
   * { print-color-adjust: exact; }
-  .kopf, .inhalt, .nur-web, .wache, .marke, .meldung { display: none !important; }
+  .kopf, .inhalt, .nur-web, .wache, .marke, .meldung { display: none !important; } .check input { width: 11pt; height: 11pt; margin-top: 3pt; } .check label { padding: 1pt 0 1pt 28px; }
   .nur-druck { display: block; } .nur-druck-tabelle { display: table; }
   .rahmen, .karte { display: block; } main { padding: 0; }
   section { margin: 0 !important; padding: 0 !important; border: 0 !important; break-before: page; } section.kurz { break-before: auto; break-inside: avoid; margin-top: 12mm !important; } a { color: inherit; text-decoration: none; }
@@ -235,7 +269,8 @@ code { font-family: Consolas, monospace; font-size: .94em; }
 <div class="druckinhalt"><h1>Inhalt</h1><ul id="druckinhalt"></ul></div>
 
 <div class="rahmen">
-  <nav class="inhalt" aria-label="Inhalt"><details id="klappe" open><summary>Inhalt</summary><ul id="inhalt"></ul><a class="pdf pdf-link" href="Handbuch-Auenburg-Plus.pdf">Als PDF herunterladen</a></details></nav>
+  <nav class="inhalt" aria-label="Inhalt"><details id="klappe" open><summary>Inhalt</summary><ul id="inhalt"></ul><p class="werkzeuge">Werkzeuge</p><ul>
+    <li><a href="#ausruestung">Ausrüstung finden</a></li><li><a href="#einsatz-zusammenstellen">Einsatz zusammenstellen</a></li><li><a href="#wer-kann-noch-ausruecken-">Springer-Rechner</a></li><li><a href="#was-laesst-sich-gerade-ausloesen-">Alarmstufe prüfen</a></li><li><a href="#vor-der-runde">Checkliste vor der Runde</a></li></ul><a class="pdf pdf-link" href="Handbuch-Auenburg-Plus.pdf">Als PDF herunterladen</a></details></nav>
   <main>
     <section id="vorwort">
       <h1>Vorwort</h1>
@@ -267,6 +302,16 @@ code { font-family: Consolas, monospace; font-size: .94em; }
         <li>Das Spiel über „Spiel starten“ öffnen. Der Hub lädt die Mod dabei gleich mit.</li>
       </ol>
       <p>Für den Mehrspieler müssen alle Mitspieler dieselbe Version haben.</p>
+      <h2>Vor der Runde</h2>
+      <p>Zum Abhaken für den Host:</p>
+      <ul class="check">
+        <li><label><input type="checkbox"> Alle Mitspieler haben dieselbe Version, zu sehen im Tab „Submod“.</label></li>
+        <li><label><input type="checkbox"> Speicher-Patch und GUI sind eingerichtet, zu sehen im Tab „Spiel“.</label></li>
+        <li><label><input type="checkbox"> Die Ports in Router und Firewall sind offen (siehe <a href="#mehrspieler">Mehrspieler</a>).</label></li>
+        <li><label><input type="checkbox"> Im Tab „Leitstelle“ ist ein Code angefordert, auf Wunsch mit PIN.</label></li>
+        <li><label><input type="checkbox"> Disponent und Mitspieler haben den Code oder den Link.</label></li>
+        <li><label><input type="checkbox"> Das Spiel ist über den Hub gestartet, und der Hub bleibt offen.</label></li>
+      </ul>
       <h2>Die Tabs im Hub</h2>
       <table class="liste">
         <thead><tr><th>Tab</th><th>Was dort geht</th></tr></thead>
@@ -286,7 +331,7 @@ code { font-family: Consolas, monospace; font-size: .94em; }
       <p>Auf der Karte liegen vier Wachen der Berufsfeuerwehr, die Rettungswache 41 des ASB, die Notarztwachen 21 und 42 an den beiden Kliniken und die Werkfeuerwehr der Vereinigten Auenburger Werke im Hafen. <span class="nur-web">Ein Klick auf eine Nummer zeigt die Fahrzeuge der Wache.</span></p>
       <p>Von außerhalb kommen die Freiwilligen Feuerwehren 11 und 31, die Rettungswachen 6 und 7 und Christoph 112. Patienten können auch in die Kliniken Berg und Lichtenau gebracht werden.</p>
       <div class="karte">
-        <div class="plan" id="plan"><img src="bilder/karte.webp" width="1600" height="1636" alt="Stadtplan von Auenburg"></div>
+        <div class="plan" id="plan"><img src="bilder/karte.webp" width="1600" height="1636" alt="Stadtplan von Auenburg" title="Groß anzeigen" role="button" tabindex="0" data-gross="standorte"></div>
         <div class="wache" id="wache" aria-live="polite"></div>
       </div>
       <ul class="nur-druck druckliste" id="druckliste"></ul>
@@ -296,6 +341,13 @@ code { font-family: Consolas, monospace; font-size: .94em; }
       <h1>Ausrüstung finden</h1>
       <p>Wo liegt was? <span class="nur-web">Material anklicken, dann erscheinen die Fahrzeuge, die es dabeihaben. Ein Klick auf ein Fahrzeug führt zu seiner Wache.</span> Aufgeführt ist die Beladung, die Auenburg+ zählt oder an bestimmte Fahrzeuge bindet. Atemschutzgeräte, CSA und Bindemittel werden bei jeder Entnahme weniger und auf der Wache wieder aufgefüllt.</p>
       <div class="nur-web"><div class="wahl" id="material"></div><ul class="funde" id="funde" aria-live="polite"></ul></div>
+      <div class="nur-web">
+        <h2>Einsatz zusammenstellen</h2>
+        <p>Fahrzeuge antippen, auch von mehreren Wachen. Darunter steht, wie viele Kräfte und welches Material zusammenkommen und ob die Springer reichen.</p>
+        <div class="wahl" id="einsatzwache"></div>
+        <ul class="funde" id="einsatzwahl"></ul>
+        <div class="springer" id="einsatz" aria-live="polite"></div>
+      </div>
       <table class="liste nur-druck-tabelle" id="materialtabelle"></table>
     </section>
 
@@ -451,25 +503,36 @@ code { font-family: Consolas, monospace; font-size: .94em; }
     </section>
   </main>
 </div>
+<dialog class="gross" id="gross" aria-labelledby="gross-titel">
+  <div class="gross-bild"><img id="gross-img" alt=""></div>
+  <div class="gross-text"><h2 id="gross-titel"></h2><p id="gross-ort"></p><div id="gross-daten"></div><a id="gross-ziel">Im Handbuch zeigen</a></div>
+  <div class="gross-knoepfe">
+    <button type="button" data-schritt="-1" aria-label="Vorheriges Bild" title="Vorheriges Bild (Pfeil links)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button type="button" data-schritt="1" aria-label="Nächstes Bild" title="Nächstes Bild (Pfeil rechts)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button type="button" data-zu aria-label="Schließen" title="Schließen (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+</dialog>
 <div class="meldung" id="meldung" role="status" hidden></div>
 <script src="daten.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const ascii = (s) => s.replace(/[äöüßÄÖÜ]/g, (c) => ({ ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue' })[c]);
 const anker = (s) => ascii(s).replace(/\W+/g, '-');
-const bild = (n, alt = '') => `<img src="bilder/${n}.webp" alt="${alt}">`;
+const bild = (n, alt = '') => `<img src="bilder/${n}.webp" alt="${alt}" loading="lazy">`;
+// `ziel` is the id the large view opens with, see GALERIE.
+const grossbild = (n, titel, ziel, klasse = '') => `<img src="bilder/${n}.webp" alt="${titel}" title="Groß anzeigen" role="button" tabindex="0" class="${klasse}" data-gross="${ziel}" loading="lazy">`;
 const fest = (s) => s.replace(/CSA Form /g, 'CSA\u00a0Form\u00a0').replace(/(\d) (l )?/g, (_, z, l) => z + '\u00a0' + (l ? 'l\u00a0' : ''));
 const komma = (s) => s.split(', ').map((x) => `<span>${fest(x)}</span>`).join('');
 const name = (ruf) => (ruf.includes(' ') ? ruf : `<b>${ruf}</b>`);
 const knoepfe = (namen, an) => namen.map((n, i) => `<button data-i="${i}" aria-pressed="${i === an}">${n}</button>`).join('');
 
-const zeile = ([ruf, b, crew, extra], ab) => `<tr id="${anker(ruf)}"><td><a class="ruf" href="#${anker(ruf)}" title="Link kopieren">${name(ruf)}</a></td><td>${bild(b)}</td>${ab ? '' : `<td>${komma(crew)}</td>`}<td class="extra">${komma(extra)}</td></tr>`;
+const zeile = ([ruf, b, crew, extra], ab) => `<tr id="${anker(ruf)}"><td><a class="ruf" href="#${anker(ruf)}" title="Link kopieren">${name(ruf)}</a></td><td>${grossbild(b, ruf, anker(ruf))}</td>${ab ? '' : `<td>${komma(crew)}</td>`}<td class="extra">${komma(extra)}</td></tr>`;
 const tabelle = (fz, ab) => `<table class="fz${ab ? ' ab' : ''}"><thead><tr><th>Einheit</th><th>Bild</th>${ab ? '' : '<th>Personal</th>'}<th>Besonderheit</th></tr></thead><tbody>${fz.map((f) => zeile(f, ab)).join('')}</tbody></table>`;
 const auf = (s) => s.map((p) => `<p>${p}</p>`).join('');
 
 $('ausruestung').insertAdjacentHTML('beforebegin', WACHEN.map((w) => {
   const pool = w.fz.filter((f) => w.springer?.includes(f[0])), stamm = w.fz.filter((f) => !pool.includes(f));
-  return `<section id="${w.anker}" class="station${['42', 'WF'].includes(w.id) ? ' kurz' : ''}" data-kurz="${w.name.replace('Feuer- und Rettungswache', 'Wache')}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}"><h1>${w.name}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}</h1>${w.bild ? `<img class="gebaeude" src="bilder/${w.bild}.webp" alt="${w.name}">` : ''}${auf(w.text)}
+  return `<section id="${w.anker}" class="station${['42', 'WF'].includes(w.id) ? ' kurz' : ''}" data-kurz="${w.name.replace('Feuer- und Rettungswache', 'Wache')}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}"><h1>${w.name}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}</h1>${w.bild ? grossbild(w.bild, w.name, w.anker, 'gebaeude') : ''}${auf(w.text)}
     ${pool.length ? '<h2>Fest besetzte Fahrzeuge</h2>' : w.poolText ? `<p>${w.poolText}</p>` : ''}${tabelle(stamm)}
     ${pool.length ? `<div class="paar"><h2>Fahrzeuge mit Springern</h2><p>${w.poolText} <a class="nur-web" href="#springer" data-pool="${w.id}">Im Springer-Rechner ausprobieren</a></p>${tabelle(pool)}</div>` : ''}
     ${w.ab ? `<div class="paar"><h2>Abrollbehälter</h2>${tabelle(w.ab, true)}</div>` : ''}</section>`;
@@ -493,10 +556,14 @@ addEventListener('click', (e) => {
 });
 
 $('farbe').onclick = () => {
-  const farbe = document.documentElement.dataset.farbe === 'dunkel' ? 'hell' : 'dunkel';
-  document.documentElement.dataset.farbe = farbe;
-  $('farbe').setAttribute('aria-pressed', farbe === 'dunkel');
+  const wurzel = document.documentElement, farbe = wurzel.dataset.farbe === 'dunkel' ? 'hell' : 'dunkel';
+  const setze = () => { wurzel.dataset.farbe = farbe; $('farbe').setAttribute('aria-pressed', farbe === 'dunkel'); };
   try { localStorage.setItem('handbuchFarbe', farbe); } catch { /* gesperrter Speicher */ }
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return setze();
+  const k = $('farbe').getBoundingClientRect(), x = k.x + k.width / 2, y = k.y + k.height / 2;
+  for (const [n, v] of [['--x', x], ['--y', y], ['--r', Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))]]) wurzel.style.setProperty(n, v + 'px');
+  wurzel.classList.add('farbwechsel');
+  document.startViewTransition(setze).finished.finally(() => wurzel.classList.remove('farbwechsel'));
 };
 $('farbe').setAttribute('aria-pressed', document.documentElement.dataset.farbe === 'dunkel');
 
@@ -514,7 +581,7 @@ $('inhalt').innerHTML = $('druckinhalt').innerHTML = abschnitte.map((s) => (s ==
 const schmal = matchMedia('(max-width: 1000px)');
 const richteKlappe = () => { $('klappe').open = !schmal.matches; };
 schmal.onchange = richteKlappe; richteKlappe();
-$('inhalt').onclick = (e) => { if (schmal.matches && e.target.closest('a')) $('klappe').open = false; };
+$('klappe').onclick = (e) => { if (schmal.matches && e.target.closest('a')) $('klappe').open = false; };
 const beobachter = new IntersectionObserver((es) => {
   const e = es.find((x) => x.isIntersecting); if (!e) return;
   $('inhalt').querySelectorAll('a').forEach((a) => (a.hash === '#' + e.target.id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
@@ -525,14 +592,52 @@ const aufKarte = WACHEN.filter((w) => w.id);
 $('druckliste').innerHTML = aufKarte.map((w) => `<li><b>${w.id}</b><span>${w.name}, ${w.ort}</span></li>`).join('');
 function zeigeWache(id) {
   const w = aufKarte.find((x) => x.id === id);
-  $('wache').innerHTML = `${bild(w.bild, w.name)}<h2>${w.name}</h2><p>${w.ort}</p><ul>${w.fz.map(([r, b, c]) =>
-    `<li>${bild(b)}<div><b>${r}</b><span>${c}</span></div></li>`).join('')}</ul><a href="#${w.anker}">Zur Seite der Wache</a>`;
+  $('wache').innerHTML = `${grossbild(w.bild, w.name, w.anker)}<h2>${w.name}</h2><p>${w.ort}</p><ul>${w.fz.map(([r, b, c]) =>
+    `<li>${grossbild(b, r, anker(r))}<div><b>${r}</b><span>${c}</span></div></li>`).join('')}</ul><a href="#${w.anker}">Zur Seite der Wache</a>`;
   for (const b of $('plan').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.id === id);
 }
 $('plan').insertAdjacentHTML('beforeend', aufKarte.map((w) =>
   `<button data-id="${w.id}" style="left:${w.x}%;top:${w.y}%" title="${w.name}" aria-label="${w.name}">${w.id}</button>`).join(''));
 $('plan').onclick = (e) => { const b = e.target.closest('button'); if (b) zeigeWache(b.dataset.id); };
 zeigeWache('4');
+
+// Large view. Order is the order of the arrows: map, then every station with its vehicles.
+const GALERIE = [{ id: 'standorte', src: 'karte', titel: 'Stadtplan von Auenburg', ort: 'Anklicken zeigt die Karte in voller Größe' },
+  ...WACHEN.flatMap((w) => [...(w.bild ? [{ id: w.anker, src: w.bild, titel: w.name, ort: w.ort }] : []),
+    ...[...w.fz, ...(w.ab ?? [])].map(([ruf, src, crew, extra]) => ({ id: anker(ruf), src, titel: ruf, ort: w.name, crew, extra }))])];
+let offen = 0, ausgang;
+function fuelle(n) {
+  offen = (n + GALERIE.length) % GALERIE.length;
+  const g = GALERIE[offen], img = $('gross-img');
+  img.src = `bilder/${g.src}.webp`; img.alt = g.titel;
+  img.parentElement.className = 'gross-bild' + (g.src === 'karte' ? ' karte-gross' : '');
+  $('gross-titel').textContent = g.titel; $('gross-ort').textContent = g.ort;
+  $('gross-daten').innerHTML = g.crew || g.extra ? `<dl>${[['Personal', g.crew], ['Besonderheit', g.extra]].filter((x) => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${fest(v)}</dd>`).join('')}</dl>` : '';
+  $('gross-ziel').href = '#' + g.id;
+  return img.decode().catch(() => {});
+}
+// The clicked picture grows into the large one and shrinks back into its place.
+function verwandle(von, zu, tun) {
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return tun();
+  if (von) von.style.viewTransitionName = 'grossbild';
+  document.startViewTransition(async () => { await tun(); if (von) von.style.viewTransitionName = ''; if (zu) zu.style.viewTransitionName = 'grossbild'; })
+    .finished.finally(() => { if (zu) zu.style.viewTransitionName = ''; });
+}
+const oeffne = (img) => { ausgang = img; verwandle(img, $('gross-img'), async () => { await fuelle(GALERIE.findIndex((g) => g.id === img.dataset.gross)); $('gross').showModal(); }); };
+const schliesse = () => verwandle($('gross-img'), ausgang.dataset.gross === GALERIE[offen].id ? ausgang : null, () => $('gross').close());
+addEventListener('click', (e) => { const img = e.target.closest('[data-gross]'); if (img) oeffne(img); });
+addEventListener('keydown', (e) => { if (['Enter', ' '].includes(e.key) && e.target.matches('[data-gross]')) { e.preventDefault(); oeffne(e.target); } });
+$('gross').onkeydown = (e) => { const s = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (s) { e.preventDefault(); fuelle(offen + s); } };
+$('gross').onclick = (e) => {
+  const schritt = e.target.closest('[data-schritt]');
+  if (schritt) fuelle(offen + Number(schritt.dataset.schritt));
+  else if (e.target === $('gross') || e.target.closest('[data-zu]')) schliesse();
+  else if (e.target.closest('#gross-ziel')) $('gross').close();
+  else if (e.target.closest('.karte-gross')) {
+    const rahmen = $('gross-img').parentElement, x = e.offsetX / $('gross-img').width, y = e.offsetY / $('gross-img').height;
+    if (rahmen.classList.toggle('voll')) rahmen.scrollTo({ left: x * $('gross-img').width - rahmen.clientWidth / 2, top: y * $('gross-img').height - rahmen.clientHeight / 2, behavior: 'instant' });
+  }
+};
 
 function springe(id) {
   if (location.hash === '#' + id) $(id).scrollIntoView(); else location.hash = id;
@@ -588,7 +693,7 @@ addEventListener('click', (e) => { if (!e.target.closest('.suche')) $('treffer')
 
 const MATERIALIEN = MATERIAL.map((m) => {
   const funde = alle.flatMap(({ f }) => f[3].split(', ').filter((e) => e === m || e.endsWith(' ' + m)).map((e) => ({ f, e, n: parseInt(e) || 0 })));
-  return { m: m.replace(/^l /, '').replace('Sack ', ''), funde: funde.sort((a, b) => b.n - a.n) };
+  return { roh: m, m: m.replace(/^l /, '').replace('Sack ', ''), funde: funde.sort((a, b) => b.n - a.n) };
 });
 $('materialtabelle').innerHTML = `<thead><tr><th>Material</th><th>Fahrzeuge</th></tr></thead><tbody>${MATERIALIEN.map(({ m, funde }) =>
   `<tr><td>${m}</td><td>${funde.map(({ f, e, n }) => f[0].replace(/-/g, '\u2011') + (n ? `\u00a0(${fest(e.replace(/ (Atem|CSA|Sack|Sätze|Spine|Wasser|Schaum).*/, ''))})` : '')).join(', ')}</td></tr>`).join('')}</tbody>`;
@@ -605,17 +710,59 @@ $('kreuze').innerHTML = [['#d90000', 'Rot: schwer verletzt. Auch Patienten der K
 
 // An id that only exists since the lines above: the browser looked for it too early.
 if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+addEventListener('load', () => setTimeout(() => document.documentElement.classList.add('bereit'), 100));
 
 // Same rule as W2Free/W4Free and TakeSpringer in FOXBFE.script.
 const POOLS = WACHEN.filter((w) => w.frei);
 $('pooltabelle').innerHTML = `<thead><tr><th>Wache</th><th>Springer</th><th>Fahrzeuge</th></tr></thead><tbody>${POOLS.map((w) => `<tr><td>Wache ${w.id}</td><td>${w.frei}</td><td>${w.fz.filter((f) => w.springer.includes(f[0])).map((f) => f[0].replace(/-/g, '\u2011') + (f[2] === WAHL ? '\u00a0(4 oder\u00a02)' : '\u00a0(2)')).join(', ')}</td></tr>`).join('')}</tbody>`;
+
+// [fewest, most] people on board. The boats are crewed by people already counted on other vehicles.
+function kraefte(crew) {
+  if (crew.startsWith('Mit')) return [2, 4];
+  const spanne = crew.match(/^(\d+) bis (\d+)/);
+  if (spanne) return [Number(spanne[1]), Number(spanne[2])];
+  const n = /^höchstens/.test(crew) ? 0 : crew.split(', ').filter((x) => !x.endsWith('hunde')).reduce((s, x) => s + (parseInt(x) || 0), 0);
+  return [n, n];
+}
+const dabei = new Set();
+function einsatz() {
+  const fz = alle.filter(({ f }) => dabei.has(f[0])).map(({ f }) => f), hinweise = [];
+  let min = 0, max = 0;
+  for (const f of fz) { const [a, b] = kraefte(f[2]); min += a; max += b; }
+  for (const w of POOLS) {
+    const s = fz.filter((f) => w.springer.includes(f[0])), voll = s.reduce((n, f) => n + kraefte(f[2])[1], 0);
+    if (s.length * 2 > w.frei) hinweise.push(`Wache ${w.id} hat nur ${w.frei} Springer. Von ${s.map((f) => f[0]).join(', ')} ${w.frei === 2 ? 'rückt eins' : `rücken ${w.frei / 2}`} aus, alle zusammen erst bei erhöhter Alarmstufe.`);
+    else max -= Math.max(0, voll - w.frei);
+  }
+  const reserve = fz.filter((f) => f[3].includes('nur bei erhöhter Alarmstufe')).map((f) => f[0]);
+  if (reserve.length) hinweise.push(`Nur bei erhöhter Alarmstufe besetzt: ${reserve.join(', ')}.`);
+  if (fz.some((f) => f[0].startsWith('AB-')) && !fz.some((f) => f[0].includes('-WLF'))) hinweise.push('Für Abrollbehälter fehlt noch ein Wechsellader.');
+  const material = MATERIALIEN.map(({ roh, funde }) => ({ roh, da: funde.filter((x) => dabei.has(x.f[0])) })).filter((x) => x.da.length)
+    .map(({ roh, da }) => { const n = da.reduce((s, x) => s + x.n, 0); return `<li>${n ? `<b>${n}</b> ` : ''}${roh}</li>`; }).join('');
+  $('einsatz').innerHTML = !fz.length ? '<p style="margin:0">Noch kein Fahrzeug ausgewählt.</p>'
+    : `<h3>${fz.length} ${fz.length === 1 ? 'Einheit' : 'Einheiten'}, ${min === max ? min : `${min} bis ${max}`} ${max === 1 ? 'Einsatzkraft' : 'Einsatzkräfte'}</h3><div class="wahl">${fz.map((f) => `<button data-r="${f[0]}" title="Entfernen" aria-label="${f[0]} entfernen">${f[0]} &times;</button>`).join('')}<button data-leer>Alle entfernen</button></div>
+      <ul class="bilanz">${material}</ul>${hinweise.map((h) => `<p class="hinweis">${h}</p>`).join('')}`;
+  $('einsatzwahl').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', dabei.has(b.dataset.r)));
+}
+function zeigeEinsatzwache(w) {
+  $('einsatzwache').innerHTML = knoepfe(stationen.map((s) => s.dataset.kurz), WACHEN.indexOf(w));
+  $('einsatzwahl').innerHTML = [...w.fz, ...(w.ab ?? [])].map((f) => `<li><button data-r="${f[0]}">${bild(f[1])}<b>${f[0]}</b></button></li>`).join('');
+  einsatz();
+}
+$('einsatzwache').onclick = (e) => { const i = e.target.dataset.i; if (i) { zeigeEinsatzwache(WACHEN[i]); $('einsatzwache').children[i].focus(); } };
+$('einsatzwahl').onclick = (e) => { const r = e.target.closest('button')?.dataset.r; if (r) { if (!dabei.delete(r)) dabei.add(r); einsatz(); } };
+$('einsatz').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.r) dabei.delete(b.dataset.r); else dabei.clear(); einsatz(); $('einsatzwache').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); };
+zeigeEinsatzwache(WACHEN[0]);
+
 let pool = POOLS[2], draussen = {}, besatzung = 4;
 const freie = () => pool.frei - Object.values(draussen).reduce((a, b) => a + b, 0);
 function planer() {
   const frei = freie(), stufe = $('stufe').checked;
   $('poolwahl').innerHTML = knoepfe(POOLS.map((w) => 'Wache ' + w.id), POOLS.indexOf(pool));
-  $('plaetze').innerHTML = stufe ? '<span style="margin:0">Alle Fahrzeuge können ausrücken.</span>'
-    : Array.from({ length: pool.frei }, (_, i) => `<i class="${i < frei ? 'frei' : ''}"></i>`).join('') + `<span>${frei} von ${pool.frei} Springern frei</span>`;
+  if (!stufe && $('plaetze').querySelectorAll('i').length === pool.frei) $('plaetze').lastElementChild.textContent = `${frei} von ${pool.frei} Springern frei`;
+  else $('plaetze').innerHTML = stufe ? '<span style="margin:0">Alle Fahrzeuge können ausrücken.</span>'
+    : Array.from({ length: pool.frei }, () => '<i></i>').join('') + `<span>${frei} von ${pool.frei} Springern frei</span>`;
+  $('plaetze').querySelectorAll('i').forEach((i, n) => i.classList.toggle('frei', n < frei));
   $('planer').innerHTML = pool.fz.filter((f) => pool.springer.includes(f[0])).map(([ruf, b, crew]) => {
     const weg = draussen[ruf], geht = stufe || frei >= 2, waehlbar = crew === WAHL && (stufe || frei >= 4);
     const text = weg ? `Ausgerückt mit ${weg}` : !geht ? 'Kein Personal frei' : waehlbar

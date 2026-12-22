@@ -34,6 +34,7 @@ try {
     for (const img of document.querySelectorAll('img[src$=".webp"]')) {
       const { width, height } = img.getBoundingClientRect();
       if (!width) continue;
+      img.loading = 'eager';
       await img.decode();
       const mass = Math.min(1, (Math.min(width / img.naturalWidth, height / img.naturalHeight) * 220) / 96);
       const flaeche = Object.assign(document.createElement('canvas'), { width: img.naturalWidth * mass, height: img.naturalHeight * mass });
