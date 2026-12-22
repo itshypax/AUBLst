@@ -14,7 +14,7 @@ export const MAP_STYLE_KINDS: Array<{ id: MapStyleKind; label: string }> = [
   { id: 'einsatzplan', label: 'Einsatzplan' },
 ];
 
-export const DEFAULT_MAP_STYLE: MapStyle = { kind: 'stadtplan', mode: 'dark' };
+export const DEFAULT_MAP_STYLE: MapStyle = { kind: 'normal', mode: 'light' };
 
 // Abdunkeln des normalen Kartenbilds; Marker liegen darüber und bleiben hell.
 export const NORMAL_DARK_FILTER = 'brightness(0.55) saturate(0.85)';

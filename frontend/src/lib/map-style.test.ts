@@ -5,12 +5,12 @@ const BASE = 'https://lst.example/api.php?action=map_asset&mod_id=AUBPlus&v=abc'
 const AUB_STYLES = ['stadtplan-light', 'stadtplan-dark', 'einsatzplan-light', 'einsatzplan-dark'];
 
 describe('Kartenstil', () => {
-  it('liest gespeicherte Werte und fällt sonst auf Stadtplan dunkel zurück', () => {
+  it('liest gespeicherte Werte und fällt sonst auf die normale Karte zurück', () => {
     expect(parseMapStyle('einsatzplan-light')).toEqual({ kind: 'einsatzplan', mode: 'light' });
     expect(parseMapStyle('normal-dark')).toEqual({ kind: 'normal', mode: 'dark' });
     expect(parseMapStyle(null)).toEqual(DEFAULT_MAP_STYLE);
     expect(parseMapStyle('kontrast-dark')).toEqual(DEFAULT_MAP_STYLE);
-    expect(DEFAULT_MAP_STYLE).toEqual({ kind: 'stadtplan', mode: 'dark' });
+    expect(DEFAULT_MAP_STYLE).toEqual({ kind: 'normal', mode: 'light' });
   });
 
   it('holt Stadtplan und Einsatzplan als eigenes Bild', () => {
