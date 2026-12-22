@@ -56,6 +56,7 @@ test('Handbuch merkt sich die dunkle Ansicht', async ({ page }) => {
 });
 
 test('Handbuch zählt Kräfte, Material und Springer eines Einsatzes', async ({ page }) => {
+  await page.goto('/handbuch/index.html#einsatz-zusammenstellen');
   const waehle = async (wache: string, ...fahrzeuge: string[]) => {
     await page.locator('#einsatzwache').getByRole('button', { name: wache }).click();
     for (const f of fahrzeuge) await page.locator(`#einsatzwahl [data-r="${f}"]`).click();
@@ -96,4 +97,27 @@ test('Handbuch markiert das Kapitel in der Navigation', async ({ page }) => {
   await page.locator('#klappe').getByRole('link', { name: 'Notarztwache 42' }).click();
   await expect(aktiv).toHaveText('Notarztwache 42');
   await expect(page.locator('#wache-42 h1')).toBeInViewport();
+});
+
+test('Handbuch zeigt Wachen und Werkzeuge als eigene Seiten', async ({ page }) => {
+  await page.locator('#standorte').scrollIntoViewIfNeeded();
+  const wache = page.locator('#wache a');
+  await wache.scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => history.state?.y === scrollY && scrollY > 0);
+  const vorher = await page.evaluate(() => scrollY);
+  await wache.click();
+  await expect(page.locator('main > section:visible')).toHaveCount(1);
+  await expect(page.locator('#wache-4 h1')).toBeInViewport();
+  await expect(page).toHaveTitle('Feuerwache 4 Neustadt | Handbuch Auenburg+');
+  await page.goBack();
+  await expect(page.locator('#vorwort')).toBeVisible();
+  await expect(page.locator('#wache-4')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(vorher);
+});
+
+test('Springer-Rechner lässt die Besatzung des VLF wählen', async ({ page }) => {
+  await page.goto('/handbuch/index.html#springer-rechner');
+  await page.getByRole('group', { name: 'Besatzung' }).getByRole('button', { name: '2' }).click();
+  await page.locator('#planer [data-r="4-VLF-1"]').click();
+  await expect(page.locator('#plaetze')).toHaveText('2 von 4 Springern frei');
 });

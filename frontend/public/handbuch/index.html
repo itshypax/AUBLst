@@ -52,7 +52,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .treffer span { font-size: 14px; color: var(--leise); }
 .treffer p { margin: 8px 12px; color: var(--leise); font-size: 15px; }
 
-.rahmen { display: grid; grid-template-columns: 264px minmax(0, 1fr); max-width: 1560px; }
+.rahmen { display: grid; grid-template-columns: 264px minmax(0, 1fr); }
 .inhalt { position: sticky; top: 64px; align-self: start; max-height: calc(100vh - 64px); overflow: auto; scrollbar-width: thin; padding: 20px 8px 24px 24px; font-size: 14px; }
 .inhalt ul { list-style: none; margin: 0; padding: 0; }
 .inhalt p { margin: 14px 0 2px; padding: 0 10px; font-weight: 600; color: var(--leise); } .inhalt summary + p { margin-top: 0; }
@@ -85,7 +85,7 @@ p { margin: 0 0 14px; max-width: 72ch; }
 .gross-knoepfe { position: absolute; top: 12px; right: 12px; display: flex; gap: 8px; }
 .gross-knoepfe button { width: 40px; height: 40px; padding: 8px; background: var(--grund); border: 1px solid var(--rand); border-radius: 4px; } .gross-knoepfe button:hover { background: var(--flaeche); } .gross-knoepfe svg { display: block; }
 [data-gross] { cursor: zoom-in; }
-.karte { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: 24px; margin-top: 20px; }
+.karte { display: grid; grid-template-columns: minmax(0, 760px) minmax(300px, 1fr); gap: 32px; margin-top: 20px; }
 .plan { position: sticky; top: 84px; align-self: start; }
 /* The picture has a white strip next to the tab at its top edge. */
 .karte-gross img, [data-farbe=dunkel] .plan img { clip-path: polygon(0 0, 23.4% 0, 23.4% 2.3%, 100% 2.3%, 100% 100%, 0 100%); }
@@ -96,7 +96,7 @@ p { margin: 0 0 14px; max-width: 72ch; }
 .wache > img { display: block; width: 100%; height: 190px; object-fit: contain; object-position: left center; }
 .wache h2 { margin: 12px 0 0; }
 .wache > p { margin: 0 0 8px; color: var(--leise); }
-.wache ul { list-style: none; margin: 0 0 12px; padding: 0; }
+.wache ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); column-gap: 32px; list-style: none; margin: 0 0 12px; padding: 0; }
 .wache li { display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--linie); line-height: 1.3; }
 .wache li img { width: 76px; height: 42px; object-fit: contain; }
 .wache li span { display: block; font-size: 14px; color: var(--leise); }
@@ -137,10 +137,10 @@ tbody tr:target td { background: var(--rotflaeche); }
 .funde b, .funde span { display: block; } .funde span { font-size: 15px; }
 .lage { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 12px 0; }
 .lage label { display: grid; gap: 4px; }
-.lage input { width: 100%; height: 36px; padding: 0 10px; font: inherit; border: 1px solid var(--rand); border-radius: 4px; }
+.lage input { width: 100%; height: 36px; padding: 0 10px; font: inherit; color: inherit; background: var(--grund); border: 1px solid var(--rand); border-radius: 4px; }
 .folge { margin: 0; padding: 0; list-style: none; }
 .folge li { display: grid; grid-template-columns: 220px 1fr; gap: 16px; padding: 8px 0; border-top: 1px solid var(--linie); }
-.folge li.ja b { color: var(--rot); }
+.folge li:first-child { border-top: 0; } .folge li.ja b { color: var(--rot); }
 .liste th:nth-child(n), .liste td:nth-child(n) { width: auto; } .liste th:first-child { width: 34%; }
 .liste.pool th:nth-child(1) { width: 24%; } .liste.pool th:nth-child(2) { width: 18%; }
 .liste td { vertical-align: top; }
@@ -151,11 +151,13 @@ code { font-family: Consolas, monospace; font-size: .94em; }
 .druckinhalt { display: none; }
 .zeile { display: grid; grid-template-columns: 96px 120px 1fr auto; gap: 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--linie); }
 .zeile img { width: 96px; height: 50px; object-fit: contain; }
-.zeile button, .zeile select, .springer label { font-size: 15px; }
-.zeile select { height: 32px; margin-left: 6px; }
-.zeile button { min-width: 116px; height: 36px; border: 1px solid var(--rot); border-radius: 4px; background: var(--grund); color: var(--rot); font-weight: 600; }
-.zeile button[aria-pressed=true] { background: var(--rotgrund); color: #fff; }
-.zeile button:disabled { border-color: var(--linie); color: var(--leise); cursor: not-allowed; }
+.stufen { display: flex; align-items: center; } .stufen button { width: 40px; height: 34px; background: none; border: 1px solid var(--rand); } .stufen button:first-of-type { margin-left: 10px; border-radius: 4px 0 0 4px; } .stufen button:last-of-type { margin-left: -1px; border-radius: 0 4px 4px 0; }
+.stufen button:hover { background: var(--flaeche); } .stufen button[aria-pressed=true] { position: relative; color: #fff; background: var(--rotgrund); border-color: var(--rotgrund); }
+.stufe { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
+:where(input[type=checkbox]) { width: 18px; height: 18px; margin: 0; accent-color: var(--rotgrund); }
+.zeile > button { min-width: 116px; height: 36px; border: 1px solid var(--rot); border-radius: 4px; background: var(--grund); color: var(--rot); font-weight: 600; }
+.zeile > button[aria-pressed=true] { background: var(--rotgrund); color: #fff; }
+.zeile > button:disabled { border-color: var(--linie); color: var(--leise); cursor: not-allowed; }
 .nur-druck, .nur-druck-tabelle { display: none; }
 .druckliste { columns: 2; column-gap: 8mm; margin: 6mm 0 0; padding: 0; list-style: none; }
 .druckliste li { display: grid; grid-template-columns: 9mm 1fr; padding: 1mm 0; break-inside: avoid; }
@@ -163,18 +165,23 @@ code { font-family: Consolas, monospace; font-size: .94em; }
 
 @media screen {
   body { font-size: 15px; background: var(--seite); }
-  .titelseite { padding: 0 max(24px, calc((100vw - 1560px) / 2 + 24px)) 0 24px; min-height: 184px; color: #fff; background: var(--rahmen); border-bottom: 8px solid var(--logo); }
-  .titelseite { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
-  .titelseite .zeichen { display: none; } .titelseite .foto { width: 300px; height: 184px; margin-bottom: -28px; object-fit: contain; object-position: right bottom; }
+  [data-weg] { display: none !important; }
+  .rahmen { border-top: 8px solid var(--logo); }
+  .titelseite { display: flex; justify-content: space-between; gap: 48px; padding: 4px 24px 0; color: #fff; background: var(--rahmen); }
+  .titelseite > div:first-of-type { flex: none; }
+  .titelseite .zeichen, .titelseite .foto { display: none; }
+  /* The vehicles stand on the red line. Those that do not fit wrap into the hidden second row. */
+  .zug { display: flex; flex-flow: row-reverse wrap; align-items: flex-end; gap: 0 20px; height: 150px; margin-top: auto; overflow: hidden; } .zug img { width: auto; height: 118px; margin-top: 32px; }
   .titelseite h1 { margin: 0; font-size: 38px; line-height: 1.1; color: inherit; } .titelseite p { margin: 4px 0 0; font-size: 17px; } .titelseite .stand { font-size: 15px; color: #c3c6cc; }
   .titelseite .pdf-link { display: inline-flex; align-items: center; gap: 10px; margin: 14px 0 18px; padding: 7px 14px; font-weight: 600; color: #fff; background: var(--rotgrund); border-radius: 4px; text-decoration: none; }
   .titelseite .pdf-link:hover { background: #a00000; }
 
   /* The title is the tab of the city map's frame. It hangs above the panel, so jumps have to leave room for it. */
   main > section { position: relative; margin-top: 68px; padding: 14px 20px 8px; background: var(--grund); border: 1px solid var(--linie); border-top: 6px solid var(--rahmen); border-radius: 0 4px 4px 4px; scroll-margin-top: 44px; }
-  main > section:first-child { margin-top: 40px; }
+  main > section:is(:first-child, .station, .werkzeug) { margin-top: 40px; } main > :is(.station, .werkzeug) { scroll-margin-top: 200px; }
   main > section > h1 { position: absolute; left: -1px; bottom: 100%; max-width: calc(100% + 2px); margin: 0; padding: 8px 8px 4px 20px; font-size: 20px; color: #fff; background: var(--rahmen); border-radius: 5px 5px 0 0; }
   main > section > h1 .marke, main > section > h1 .marke:hover { padding: 2px 4px; color: #fff; }
+  .bloecke { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); gap: 24px 48px; } .block > :first-child, .paar:first-child > h2, .links > h2:first-child { margin-top: 0; }
   main h2 { margin: 24px 0 8px; font-size: 18px; } main p { margin-bottom: 10px; max-width: 84ch; }
   .gebaeude { width: 260px; height: 160px; margin: 0 0 8px 24px; }
   main table { margin: 0 0 14px; border-spacing: 0; }
@@ -182,6 +189,14 @@ code { font-family: Consolas, monospace; font-size: .94em; }
   main td { padding: 4px 10px; background: none; border-bottom: 1px solid var(--linie); }
   .fz th:nth-child(1) { width: 124px; } .fz th:nth-child(2) { width: 112px; } .fz td img { width: 92px; height: 46px; }
   .fz .extra span { display: inline; } .fz .extra span:not(:last-child)::after { content: ", "; }
+  .werkzeug .springer { margin-top: 12px; } .springer > h2 { margin-top: 0; }
+}
+@media screen and (min-width: 1100px) {
+  .zwei { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(340px, 1fr); gap: 32px; align-items: start; } .zwei > .springer { position: sticky; top: 80px; }
+}
+@media screen and (min-width: 1720px) {
+  .station:has(.gebaeude) { display: grid; grid-template: auto 1fr / 1fr 1fr; gap: 16px 40px; } .station > .links { grid-area: 1 / 1 / 3 / 2; }
+  .station > .gebaeude { grid-area: 1 / 2; width: 100%; height: 300px; margin: 0; object-position: center; } .station > .rechts { grid-area: 2 / 2; }
 }
 @media screen and (prefers-reduced-motion: no-preference) {
   :root { --raus: cubic-bezier(.23, 1, .32, 1); --hin: cubic-bezier(.77, 0, .175, 1); }
@@ -195,7 +210,8 @@ code { font-family: Consolas, monospace; font-size: .94em; }
   .treffer, .meldung { transition: opacity 180ms var(--raus), transform 180ms var(--raus), display 180ms allow-discrete; }
   .treffer { transform-origin: top; } .treffer[hidden] { opacity: 0; transform: scale(.98); } .meldung[hidden] { opacity: 0; transform: translate(-50%, 8px); }
   .wache > *, .funde li { transition: opacity 200ms var(--raus), transform 200ms var(--raus); }
-  @starting-style { .treffer { opacity: 0; transform: scale(.98); } .meldung { opacity: 0; transform: translate(-50%, 8px); } .wache > *, .funde li { opacity: 0; transform: translateY(6px); } }
+  main > :is(.station, .werkzeug) { transition: opacity 200ms var(--raus); }
+  @starting-style { main > :is(.station, .werkzeug) { opacity: 0; } .treffer { opacity: 0; transform: scale(.98); } .meldung { opacity: 0; transform: translate(-50%, 8px); } .wache > *, .funde li { opacity: 0; transform: translateY(6px); } }
   :root.farbwechsel::view-transition-old(root) { animation: none; }
   :root.farbwechsel::view-transition-new(root) { animation: kreis 450ms var(--hin); mix-blend-mode: normal; }
   ::view-transition-group(root), ::view-transition-group(grossbild) { animation-duration: 280ms; animation-timing-function: var(--raus); }
@@ -211,7 +227,7 @@ code { font-family: Consolas, monospace; font-size: .94em; }
 }
 @media screen and (max-width: 760px) {
   .liste { table-layout: auto; } .liste th, .liste td { padding: 8px; } .liste th:nth-child(n), .liste.pool th:nth-child(n) { width: auto; } .pool td:first-child { white-space: nowrap; }
-  .titelseite { min-height: 0; padding: 12px 16px 0; } .titelseite h1 { font-size: 32px; } .titelseite .foto { display: none; }
+  .titelseite { padding: 12px 16px 0; } .titelseite > div:first-of-type { flex: 1; } .titelseite h1 { font-size: 32px; } .zug { display: none; }
   .kopf > img { display: none; } .farbe { margin-right: 16px; }
   .kopf { gap: 12px; } .kopf::before { width: 12px; } .kopf > a { margin: 0; } .kopf > a span { display: none; }
   main { padding: 16px 8px 64px; } main > section { padding: 12px 12px 4px; } main > section > h1 { padding-left: 12px; font-size: 17px; } .gebaeude { float: none; display: block; width: 100%; height: 200px; margin: 0 0 12px; object-position: center; }
@@ -223,7 +239,7 @@ code { font-family: Consolas, monospace; font-size: .94em; }
   .fz td:nth-child(2) { grid-column: 1; grid-row: 1 / 4; align-self: center; } .fz td img { width: 112px; height: 60px; }
   .fz td:not(:nth-child(2)) { grid-column: 2; } .fz td:nth-child(3) { padding-bottom: 6px; }
   .folge li { grid-template-columns: 1fr; gap: 0; } .funde { grid-template-columns: 1fr 1fr; }
-  .zeile { grid-template-columns: 72px 1fr auto; gap: 10px; } .zeile img { width: 72px; grid-row: 1 / 3; } .zeile > span { grid-column: 2 / 4; grid-row: 2; } .zeile button { min-width: 100px; }
+  .zeile { grid-template-columns: 72px 1fr auto; gap: 10px; } .zeile img { width: 72px; grid-row: 1 / 3; } .zeile > span { grid-column: 2 / 4; grid-row: 2; } .zeile > button { min-width: 100px; }
 }
 
 @page {
@@ -271,7 +287,7 @@ code { font-family: Consolas, monospace; font-size: .94em; }
   <img src="bilder/logo.png" alt="">
 </header>
 
-<div class="titelseite">
+<div class="titelseite" id="titelseite">
   <img class="zeichen" src="bilder/logo.png" alt="">
   <div>
     <h1>Handbuch</h1>
@@ -279,7 +295,8 @@ code { font-family: Consolas, monospace; font-size: .94em; }
     <p class="stand" id="stand"></p>
     <a class="pdf-link nur-web" href="Handbuch-Auenburg-Plus.pdf"><svg class="fa" viewBox="0 0 576 512" aria-hidden="true"><path d="M96 0C60.7 0 32 28.7 32 64l0 384c0 35.3 28.7 64 64 64l80 0 0-112c0-35.3 28.7-64 64-64l176 0 0-165.5c0-17-6.7-33.3-18.7-45.3L290.7 18.7C278.7 6.7 262.5 0 245.5 0L96 0zM357.5 176L264 176c-13.3 0-24-10.7-24-24L240 58.5 357.5 176zM240 380c-11 0-20 9-20 20l0 128c0 11 9 20 20 20s20-9 20-20l0-28 12 0c33.1 0 60-26.9 60-60s-26.9-60-60-60l-32 0zm32 80l-12 0 0-40 12 0c11 0 20 9 20 20s-9 20-20 20zm96-80c-11 0-20 9-20 20l0 128c0 11 9 20 20 20l32 0c28.7 0 52-23.3 52-52l0-64c0-28.7-23.3-52-52-52l-32 0zm20 128l0-88 12 0c6.6 0 12 5.4 12 12l0 64c0 6.6-5.4 12-12 12l-12 0zm88-108l0 128c0 11 9 20 20 20s20-9 20-20l0-44 28 0c11 0 20-9 20-20s-9-20-20-20l-28 0 0-24 28 0c11 0 20-9 20-20s-9-20-20-20l-48 0c-11 0-20 9-20 20z"/></svg><span>Als PDF herunterladen</span></a>
   </div>
-  <img class="foto" src="bilder/Wache-4-Neustadt.webp" alt="">
+  <img class="foto" src="bilder/Wache-4-Neustadt.webp" alt="" loading="lazy">
+  <div class="zug nur-web" aria-hidden="true"><img src="bilder/4-ELW-1.webp" width="531" height="367" alt=""><img src="bilder/1-HLF-1.webp" width="787" height="445" alt=""><img src="bilder/1-DLK-1.webp" width="887" height="446" alt=""><img src="bilder/41-RTW-1.webp" width="621" height="436" alt=""><img src="bilder/42-NEF-1.webp" width="477" height="309" alt=""><img src="bilder/4-VLF-1.webp" width="619" height="373" alt=""><img src="bilder/2-RW-1.webp" width="847" height="467" alt=""><img src="bilder/3-TMF-1.webp" width="928" height="494" alt=""></div>
 </div>
 <div class="druckinhalt"><h1>Inhalt</h1><ul id="druckinhalt"></ul></div>
 
@@ -289,12 +306,12 @@ code { font-family: Consolas, monospace; font-size: .94em; }
     <p>Werkzeuge</p><ul>
       <li><a href="#ausruestung"><svg class="fa" viewBox="0 0 512 512" aria-hidden="true"><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376C296.3 401.1 253.9 416 208 416 93.1 416 0 322.9 0 208S93.1 0 208 0 416 93.1 416 208zM208 352a144 144 0 1 0 0-288 144 144 0 1 0 0 288z"/></svg>Ausrüstung finden</a></li>
       <li><a href="#einsatz-zusammenstellen"><svg class="fa" viewBox="0 0 576 512" aria-hidden="true"><path d="M0 96C0 60.7 28.7 32 64 32l288 0c35.3 0 64 28.7 64 64l0 32 50.7 0c17 0 33.3 6.7 45.3 18.7L557.3 192c12 12 18.7 28.3 18.7 45.3L576 384c0 35.3-28.7 64-64 64l-3.3 0c-10.4 36.9-44.4 64-84.7 64s-74.2-27.1-84.7-64l-102.6 0c-10.4 36.9-44.4 64-84.7 64s-74.2-27.1-84.7-64L64 448c-35.3 0-64-28.7-64-64L0 96zM512 288l0-50.7-45.3-45.3-50.7 0 0 96 96 0zM192 424a40 40 0 1 0 -80 0 40 40 0 1 0 80 0zm232 40a40 40 0 1 0 0-80 40 40 0 1 0 0 80z"/></svg>Einsatz zusammenstellen</a></li>
-      <li><a href="#wer-kann-noch-ausruecken-"><svg class="fa" viewBox="0 0 640 512" aria-hidden="true"><path d="M320 16a104 104 0 1 1 0 208 104 104 0 1 1 0-208zM96 88a72 72 0 1 1 0 144 72 72 0 1 1 0-144zM0 416c0-70.7 57.3-128 128-128 12.8 0 25.2 1.9 36.9 5.4-32.9 36.8-52.9 85.4-52.9 138.6l0 16c0 11.4 2.4 22.2 6.7 32L32 480c-17.7 0-32-14.3-32-32l0-32zm521.3 64c4.3-9.8 6.7-20.6 6.7-32l0-16c0-53.2-20-101.8-52.9-138.6 11.7-3.5 24.1-5.4 36.9-5.4 70.7 0 128 57.3 128 128l0 32c0 17.7-14.3 32-32 32l-86.7 0zM472 160a72 72 0 1 1 144 0 72 72 0 1 1 -144 0zM160 432c0-88.4 71.6-160 160-160s160 71.6 160 160l0 16c0 17.7-14.3 32-32 32l-256 0c-17.7 0-32-14.3-32-32l0-16z"/></svg>Springer-Rechner</a></li>
-      <li><a href="#was-laesst-sich-gerade-ausloesen-"><svg class="fa" viewBox="0 0 448 512" aria-hidden="true"><path d="M224 0c-17.7 0-32 14.3-32 32l0 3.2C119 50 64 114.6 64 192l0 21.7c0 48.1-16.4 94.8-46.4 132.4L7.8 358.3C2.7 364.6 0 372.4 0 380.5 0 400.1 15.9 416 35.5 416l376.9 0c19.6 0 35.5-15.9 35.5-35.5 0-8.1-2.7-15.9-7.8-22.2l-9.8-12.2C400.4 308.5 384 261.8 384 213.7l0-21.7c0-77.4-55-142-128-156.8l0-3.2c0-17.7-14.3-32-32-32zM162 464c7.1 27.6 32.2 48 62 48s54.9-20.4 62-48l-124 0z"/></svg>Alarmstufe prüfen</a></li>
+      <li><a href="#springer-rechner"><svg class="fa" viewBox="0 0 640 512" aria-hidden="true"><path d="M320 16a104 104 0 1 1 0 208 104 104 0 1 1 0-208zM96 88a72 72 0 1 1 0 144 72 72 0 1 1 0-144zM0 416c0-70.7 57.3-128 128-128 12.8 0 25.2 1.9 36.9 5.4-32.9 36.8-52.9 85.4-52.9 138.6l0 16c0 11.4 2.4 22.2 6.7 32L32 480c-17.7 0-32-14.3-32-32l0-32zm521.3 64c4.3-9.8 6.7-20.6 6.7-32l0-16c0-53.2-20-101.8-52.9-138.6 11.7-3.5 24.1-5.4 36.9-5.4 70.7 0 128 57.3 128 128l0 32c0 17.7-14.3 32-32 32l-86.7 0zM472 160a72 72 0 1 1 144 0 72 72 0 1 1 -144 0zM160 432c0-88.4 71.6-160 160-160s160 71.6 160 160l0 16c0 17.7-14.3 32-32 32l-256 0c-17.7 0-32-14.3-32-32l0-16z"/></svg>Springer-Rechner</a></li>
+      <li><a href="#alarmstufe-pruefen"><svg class="fa" viewBox="0 0 448 512" aria-hidden="true"><path d="M224 0c-17.7 0-32 14.3-32 32l0 3.2C119 50 64 114.6 64 192l0 21.7c0 48.1-16.4 94.8-46.4 132.4L7.8 358.3C2.7 364.6 0 372.4 0 380.5 0 400.1 15.9 416 35.5 416l376.9 0c19.6 0 35.5-15.9 35.5-35.5 0-8.1-2.7-15.9-7.8-22.2l-9.8-12.2C400.4 308.5 384 261.8 384 213.7l0-21.7c0-77.4-55-142-128-156.8l0-3.2c0-17.7-14.3-32-32-32zM162 464c7.1 27.6 32.2 48 62 48s54.9-20.4 62-48l-124 0z"/></svg>Alarmstufe prüfen</a></li>
       <li><a href="#vor-der-runde"><svg class="fa" viewBox="0 0 512 512" aria-hidden="true"><path d="M133.8 36.3c10.9 7.6 13.5 22.6 5.9 33.4l-56 80c-4.1 5.8-10.5 9.5-17.6 10.1S52 158 47 153L7 113C-2.3 103.6-2.3 88.4 7 79S31.6 69.7 41 79l19.8 19.8 39.6-56.6c7.6-10.9 22.6-13.5 33.4-5.9zm0 160c10.9 7.6 13.5 22.6 5.9 33.4l-56 80c-4.1 5.8-10.5 9.5-17.6 10.1S52 318 47 313L7 273c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l19.8 19.8 39.6-56.6c7.6-10.9 22.6-13.5 33.4-5.9zM224 96c0-17.7 14.3-32 32-32l224 0c17.7 0 32 14.3 32 32s-14.3 32-32 32l-224 0c-17.7 0-32-14.3-32-32zm0 160c0-17.7 14.3-32 32-32l224 0c17.7 0 32 14.3 32 32s-14.3 32-32 32l-224 0c-17.7 0-32-14.3-32-32zM160 416c0-17.7 14.3-32 32-32l288 0c17.7 0 32 14.3 32 32s-14.3 32-32 32l-288 0c-17.7 0-32-14.3-32-32zM64 376a40 40 0 1 1 0 80 40 40 0 1 1 0-80z"/></svg>Checkliste vor der Runde</a></li>
     </ul><div id="inhalt"></div><a class="pdf pdf-link" href="Handbuch-Auenburg-Plus.pdf"><svg class="fa" viewBox="0 0 576 512" aria-hidden="true"><path d="M96 0C60.7 0 32 28.7 32 64l0 384c0 35.3 28.7 64 64 64l80 0 0-112c0-35.3 28.7-64 64-64l176 0 0-165.5c0-17-6.7-33.3-18.7-45.3L290.7 18.7C278.7 6.7 262.5 0 245.5 0L96 0zM357.5 176L264 176c-13.3 0-24-10.7-24-24L240 58.5 357.5 176zM240 380c-11 0-20 9-20 20l0 128c0 11 9 20 20 20s20-9 20-20l0-28 12 0c33.1 0 60-26.9 60-60s-26.9-60-60-60l-32 0zm32 80l-12 0 0-40 12 0c11 0 20 9 20 20s-9 20-20 20zm96-80c-11 0-20 9-20 20l0 128c0 11 9 20 20 20l32 0c28.7 0 52-23.3 52-52l0-64c0-28.7-23.3-52-52-52l-32 0zm20 128l0-88 12 0c6.6 0 12 5.4 12 12l0 64c0 6.6-5.4 12-12 12l-12 0zm88-108l0 128c0 11 9 20 20 20s20-9 20-20l0-44 28 0c11 0 20-9 20-20s-9-20-20-20l-28 0 0-24 28 0c11 0 20-9 20-20s-9-20-20-20l-48 0c-11 0-20 9-20 20z"/></svg><span>Als PDF herunterladen</span></a></details></nav>
   <main>
-    <section id="vorwort" data-gruppe="Einstieg">
+    <section id="vorwort">
       <h1>Vorwort</h1>
       <p>Auenburg+ ist eine Submod für die Auenburg-Modifikation (AUBMP V1.1) von OG Experience und läuft nur zusammen mit ihr. Sie bringt eine eigene Web-Leitstelle mit Alarmmonitor mit, dazu neue Wachen und Fahrzeuge, einen organisatorischen Leiter Rettungsdienst und den Hub, der alles installiert und aktuell hält.</p>
       <p>Dieses Handbuch beschreibt nur, was neu oder anders ist. Alles Übrige steht im Handbuch der Auenburg-Modifikation und gilt weiter. Auch die Alarmierung funktioniert wie gewohnt: ohne Leitstelle über die Gruppen 1 bis 6, mit Leitstelle alarmiert der Disponent und jeder Spieler sieht seine Einsätze in Gruppe 6.</p>
@@ -324,16 +341,6 @@ code { font-family: Consolas, monospace; font-size: .94em; }
         <li>Das Spiel über „Spiel starten“ öffnen. Der Hub lädt die Mod dabei gleich mit.</li>
       </ol>
       <p>Für den Mehrspieler müssen alle Mitspieler dieselbe Version haben.</p>
-      <h2>Vor der Runde</h2>
-      <p>Zum Abhaken für den Host:</p>
-      <ul class="check">
-        <li><label><input type="checkbox"> Alle Mitspieler haben dieselbe Version, zu sehen im Tab „Submod“.</label></li>
-        <li><label><input type="checkbox"> Speicher-Patch und GUI sind eingerichtet, zu sehen im Tab „Spiel“.</label></li>
-        <li><label><input type="checkbox"> Die Ports in Router und Firewall sind offen (siehe <a href="#mehrspieler">Mehrspieler</a>).</label></li>
-        <li><label><input type="checkbox"> Im Tab „Leitstelle“ ist ein Code angefordert, auf Wunsch mit PIN.</label></li>
-        <li><label><input type="checkbox"> Disponent und Mitspieler haben den Code oder den Link.</label></li>
-        <li><label><input type="checkbox"> Das Spiel ist über den Hub gestartet, und der Hub bleibt offen.</label></li>
-      </ul>
       <h2>Die Tabs im Hub</h2>
       <table class="liste">
         <thead><tr><th>Tab</th><th>Was dort geht</th></tr></thead>
@@ -348,6 +355,19 @@ code { font-family: Consolas, monospace; font-size: .94em; }
       <p>Gibt es eine neue Version, steht im Tab „Submod“ statt „Installieren“ der Knopf „Aktualisieren“. Geladen wird nur, was sich geändert hat. Stimmt etwas mit den Dateien nicht, stellt „Reparieren“ den veröffentlichten Stand wieder her. Den Ordner <code>Mods\AUBPlus</code> sollte man deshalb nicht von Hand ändern. Sich selbst aktualisiert der Hub beim Start.</p>
     </section>
 
+    <section id="vor-der-runde" class="werkzeug kurz">
+      <h1>Checkliste vor der Runde</h1>
+      <p>Zum Abhaken für den Host:</p>
+      <ul class="check">
+        <li><label><input type="checkbox"> Alle Mitspieler haben dieselbe Version, zu sehen im Tab „Submod“.</label></li>
+        <li><label><input type="checkbox"> Speicher-Patch und GUI sind eingerichtet, zu sehen im Tab „Spiel“.</label></li>
+        <li><label><input type="checkbox"> Die Ports in Router und Firewall sind offen (siehe <a href="#mehrspieler">Mehrspieler</a>).</label></li>
+        <li><label><input type="checkbox"> Im Tab „Leitstelle“ ist ein Code angefordert, auf Wunsch mit PIN.</label></li>
+        <li><label><input type="checkbox"> Disponent und Mitspieler haben den Code oder den Link.</label></li>
+        <li><label><input type="checkbox"> Das Spiel ist über den Hub gestartet, und der Hub bleibt offen.</label></li>
+      </ul>
+    </section>
+
     <section id="standorte" data-kurz="Standorte">
       <h1>Standorte der Wachen und Kliniken</h1>
       <p>Auf der Karte liegen vier Wachen der Berufsfeuerwehr, die Rettungswache 41 des ASB, die Notarztwachen 21 und 42 an den beiden Kliniken und die Werkfeuerwehr der Vereinigten Auenburger Werke im Hafen. <span class="nur-web">Ein Klick auf eine Nummer zeigt die Fahrzeuge der Wache.</span></p>
@@ -359,31 +379,55 @@ code { font-family: Consolas, monospace; font-size: .94em; }
       <ul class="nur-druck druckliste" id="druckliste"></ul>
     </section>
 
-    <section id="ausruestung">
+    <section id="ausruestung" class="werkzeug">
       <h1>Ausrüstung finden</h1>
       <p>Wo liegt was? <span class="nur-web">Material anklicken, dann erscheinen die Fahrzeuge, die es dabeihaben. Ein Klick auf ein Fahrzeug führt zu seiner Wache.</span> Aufgeführt ist die Beladung, die Auenburg+ zählt oder an bestimmte Fahrzeuge bindet. Atemschutzgeräte, CSA und Bindemittel werden bei jeder Entnahme weniger und auf der Wache wieder aufgefüllt.</p>
       <div class="nur-web"><div class="wahl" id="material"></div><ul class="funde" id="funde" aria-live="polite"></ul></div>
-      <div class="nur-web">
-        <h2>Einsatz zusammenstellen</h2>
-        <p>Fahrzeuge antippen, auch von mehreren Wachen. Darunter steht, wie viele Kräfte und welches Material zusammenkommen und ob die Springer reichen.</p>
-        <div class="wahl" id="einsatzwache"></div>
-        <ul class="funde" id="einsatzwahl"></ul>
-        <div class="springer" id="einsatz" aria-live="polite"></div>
-      </div>
       <table class="liste nur-druck-tabelle" id="materialtabelle"></table>
     </section>
 
-    <section id="springer" data-gruppe="Im Spiel">
+    <section id="einsatz-zusammenstellen" class="werkzeug nur-web">
+      <h1>Einsatz zusammenstellen</h1>
+      <p>Fahrzeuge antippen, auch von mehreren Wachen. Das Ergebnis zeigt, wie viele Kräfte und welches Material zusammenkommen und ob die Springer reichen.</p>
+      <div class="zwei">
+        <div><div class="wahl" id="einsatzwache"></div><ul class="funde" id="einsatzwahl"></ul></div>
+        <div class="springer" id="einsatz" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section id="springer-rechner" class="werkzeug nur-web">
+      <h1>Springer-Rechner</h1>
+      <p>Fahrzeuge alarmieren und einrücken lassen. So sieht man, wer mit den übrigen Springern noch ausrücken kann.</p>
+      <div class="zwei">
+        <div>
+          <div class="wahl" id="poolwahl"></div>
+          <div class="plaetze" id="plaetze" role="status"></div>
+          <div id="planer"></div>
+          <label class="stufe"><input type="checkbox" id="stufe"> Alarmstufe erhöht</label>
+        </div>
+        <div class="springer"><h2 id="pooltitel"></h2><p id="pooltext"></p><a href="#springer">Springer und Alarmstufe nachlesen</a></div>
+      </div>
+    </section>
+
+    <section id="alarmstufe-pruefen" class="werkzeug nur-web">
+      <h1>Alarmstufe prüfen</h1>
+      <p>Zahlen aus dem laufenden Einsatz eintragen. Das Ergebnis zeigt, was sich damit auslösen lässt.</p>
+      <div class="zwei">
+        <div class="lage" id="lage">
+          <label>Verletzte insgesamt <input type="number" min="0" value="7" id="l-verletzt"></label>
+          <label>davon Einsatzkräfte <input type="number" min="0" value="0" id="l-kraft"></label>
+          <label>brennende Gebäude <input type="number" min="0" value="0" id="l-haus"></label>
+          <label>kontaminierte Personen <input type="number" min="0" value="0" id="l-konta"></label>
+        </div>
+        <div class="springer"><ul class="folge" id="folge" aria-live="polite"></ul></div>
+      </div>
+    </section>
+
+    <section id="springer">
       <h1>Springer und Alarmstufe</h1>
       <p>Nicht jedes Fahrzeug hat eine eigene Besatzung. An den Wachen 1, 2 und 4 teilen sich mehrere Fahrzeuge die Springer. Wer zuerst alarmiert wird, bekommt das Personal; kommt ein Fahrzeug zurück, sind seine Springer wieder frei. Ein Fahrzeug kann ausrücken, solange mindestens zwei Springer da sind.</p>
       <table class="liste pool" id="pooltabelle"></table>
-      <div class="springer nur-web">
-        <h3>Wer kann noch ausrücken?</h3>
-        <div class="wahl" id="poolwahl"></div>
-        <div class="plaetze" id="plaetze" role="status"></div>
-        <div id="planer"></div>
-        <label><input type="checkbox" id="stufe"> Alarmstufe erhöht</label>
-      </div>
+      <p class="nur-web"><a href="#springer-rechner">Im Springer-Rechner ausprobieren</a></p>
       <h2>Alarmstufe erhöhen</h2>
       <p>Bei erhöhter Alarmstufe kommt Personal aus der Reserve in die Wachen. Die Springer sind dann nicht mehr begrenzt, und 2-ITW-9 und 41-RTW-9 werden besetzt. Auslösen lässt sie sich am KdoW oder an einem aufgebauten ELW, solange jemand darin sitzt und mindestens eine dieser Bedingungen zutrifft:</p>
       <ul class="punkte">
@@ -395,16 +439,7 @@ code { font-family: Consolas, monospace; font-size: .94em; }
       <p>Trifft davon nichts mehr zu, endet die Alarmstufe, sobald ein ELW oder der KdoW wieder auf der Wache ist.</p>
       <h2>Zwei Stufen für den Rettungsdienst</h2>
       <p>Ab dem neunten Verletzten kann ein aufgebauter ELW oder der OrgL in seinem Fahrzeug die Rettungsmittelknappheit ausrufen. Alle RTW fahren dann mit Sondersignal ins Krankenhaus und stehen dort kürzer. Ab dem elften Verletzten lässt sich zusätzlich die Notarztbegleitung reduzieren: Ein Notarzt muss nur noch bei intensivpflichtigen Patienten mitfahren. Beides endet, wenn die Zahl der Verletzten wieder gesunken und das Führungsfahrzeug eingerückt ist.</p>
-      <div class="springer nur-web">
-        <h3>Was lässt sich gerade auslösen?</h3>
-        <div class="lage" id="lage">
-          <label>Verletzte insgesamt <input type="number" min="0" value="7" id="l-verletzt"></label>
-          <label>davon Einsatzkräfte <input type="number" min="0" value="0" id="l-kraft"></label>
-          <label>brennende Gebäude <input type="number" min="0" value="0" id="l-haus"></label>
-          <label>kontaminierte Personen <input type="number" min="0" value="0" id="l-konta"></label>
-        </div>
-        <ul class="folge" id="folge" aria-live="polite"></ul>
-      </div>
+      <p class="nur-web"><a href="#alarmstufe-pruefen">Mit eigenen Zahlen prüfen</a></p>
     </section>
 
     <section id="rettungsdienst">
@@ -487,7 +522,7 @@ code { font-family: Consolas, monospace; font-size: .94em; }
       </table>
     </section>
 
-    <section id="technik" data-gruppe="Hilfe">
+    <section id="technik">
       <h1>Technische Hinweise</h1>
       <h2>Speicher-Patch und GUI</h2>
       <p>Ohne Patch nutzt Emergency 4 höchstens 2 GB Arbeitsspeicher. Für Auenburg+ sollte der 4-GB-Patch eingerichtet sein, sonst kann das Spiel abstürzen. Ob er fehlt, zeigt der Hub im Tab „Spiel“ und verlinkt das Programm dafür. Dort steht auch, ob die Oberfläche aus dem Ordner <code>2_GUI</code> installiert ist (<code>gui_installer_11.exe</code>).</p>
@@ -513,12 +548,13 @@ code { font-family: Consolas, monospace; font-size: .94em; }
           <tr><td>Skins der Wache 3 mit ihren Abrollbehältern und des KLB</td><td>@realmuffin und @mrsylt</td></tr>
           <tr><td>Minimap</td><td>Antonym</td></tr>
           <tr><td>Busbahnhof am Hauptbahnhof und Tankstelle</td><td>Mirco (@nobrainmirco)</td></tr>
+          <tr><td>Überarbeitung der Sirenen</td><td>@mooo2323</td></tr>
           <tr><td>VLF, WLF-K, OrgL, NEF, mehrere RTW, Streifenwagen 1 und 6, Uniklinikum</td><td>Modelle aus der Fuchsburg-Modifikation (FUBMP), Lichter vieler Fahrzeuge überarbeitet von GreenCookie</td></tr>
           <tr><td>PKW der Werkfeuerwehr und Bauhof-Kran</td><td>BFEMP-Team</td></tr>
           <tr><td>KLF der Werkfeuerwehr</td><td>BFERF-Team</td></tr>
           <tr><td>41-RTW-1, 41-RTW-2</td><td>Teile aus der AUBMP Luki Edition (OG Experience, Gaming Gruppe, hypax, sQuetch), Autor des WAS-Modells unbekannt</td></tr>
           <tr><td>Hub</td><td>Fork des EMLstAdapter von Floko122, Symbole von Phosphor Icons</td></tr>
-          <tr><td>Handbuch</td><td>@realmuffin, @mrsylt und hypax</td></tr>
+          <tr><td>Handbuch</td><td>hypax, @mrsylt und @realmuffin</td></tr>
         </tbody>
       </table>
       <p>Die Fahrzeuge aus der Fuchsburg-Modifikation werden nach deren Lizenz genutzt: Namensnennung, nur für Emergency 4, nicht kommerziell, Weitergabe unter gleichen Bedingungen. Alle Autoren der einzelnen Modelle stehen in <code>1_README\Credits.txt</code> im Mod-Ordner.</p>
@@ -554,16 +590,26 @@ const auf = (s) => s.map((p) => `<p>${p}</p>`).join('');
 
 $('ausruestung').insertAdjacentHTML('beforebegin', WACHEN.map((w) => {
   const pool = w.fz.filter((f) => w.springer?.includes(f[0])), stamm = w.fz.filter((f) => !pool.includes(f));
-  return `<section id="${w.anker}" class="station${['42', 'WF'].includes(w.id) ? ' kurz' : ''}"${w.id ? ` data-nr="${w.id}"` : ''}${w === WACHEN[0] ? ' data-gruppe="Wachen und Fahrzeuge"' : ''} data-kurz="${w.name.replace('Feuer- und Rettungswache', 'Wache')}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}"><h1>${w.name}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}</h1>${w.bild ? grossbild(w.bild, w.name, w.anker, 'gebaeude') : ''}${auf(w.text)}
-    ${pool.length ? '<h2>Fest besetzte Fahrzeuge</h2>' : w.poolText ? `<p>${w.poolText}</p>` : ''}${tabelle(stamm)}
-    ${pool.length ? `<div class="paar"><h2>Fahrzeuge mit Springern</h2><p>${w.poolText} <a class="nur-web" href="#springer" data-pool="${w.id}">Im Springer-Rechner ausprobieren</a></p>${tabelle(pool)}</div>` : ''}
-    ${w.ab ? `<div class="paar"><h2>Abrollbehälter</h2>${tabelle(w.ab, true)}</div>` : ''}</section>`;
+  return `<section id="${w.anker}" class="station${['42', 'WF'].includes(w.id) ? ' kurz' : ''}"${w.id ? ` data-nr="${w.id}"` : ''} data-kurz="${w.name.replace('Feuer- und Rettungswache', 'Wache')}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}"><h1>${w.name}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}</h1>${w.bild ? grossbild(w.bild, w.name, w.anker, 'gebaeude') : ''}<div class="links">${auf(w.text)}
+    ${pool.length ? '<h2>Fest besetzte Fahrzeuge</h2>' : w.poolText ? `<p>${w.poolText}</p>` : ''}${tabelle(stamm)}</div>
+    ${pool.length || w.ab ? '<div class="rechts">' : ''}${pool.length ? `<div class="paar"><h2>Fahrzeuge mit Springern</h2><p>${w.poolText} <a class="nur-web" href="#springer-rechner" data-pool="${w.id}">Im Springer-Rechner ausprobieren</a></p>${tabelle(pool)}</div>` : ''}
+    ${w.ab ? `<div class="paar"><h2>Abrollbehälter</h2>${tabelle(w.ab, true)}</div>` : ''}${pool.length || w.ab ? '</div>' : ''}</section>`;
 }).join(''));
 
 $('stand').textContent = `Version ${VERSION}, Stand ${DATUM}`;
 $('versionstext').textContent = `Beschrieben ist Version ${VERSION} vom ${DATUM}.`;
 
 // Every heading gets an id and a link, so new chapters need no extra work. Repeated titles carry their section's id.
+// Every topic becomes a block, wide screens put the blocks side by side.
+for (const s of document.querySelectorAll('main > section:not(.station, .werkzeug)')) {
+  if (!s.querySelector(':scope > :is(h2, .paar)')) continue;
+  s.classList.add('bloecke');
+  let block;
+  for (const n of [...s.children].slice(1)) {
+    if (!block || n.matches('h2, .paar')) s.append(block = Object.assign(document.createElement('div'), { className: 'block' }));
+    block.append(n);
+  }
+}
 const markiert = [...document.querySelectorAll('main > section > h1, main h2, main h3')].filter((h) => !h.closest('.wache'));
 for (const h of markiert) {
   const s = h.closest('section'), eigen = anker(h.textContent).toLowerCase();
@@ -598,24 +644,26 @@ fetch(pdfLinks[0].href, { method: 'HEAD' }).then((a) => a.ok && a.headers.get('c
 // handbuch-pdf.mjs fills the empty <i> with page numbers.
 const abschnitte = [...document.querySelectorAll('main > section')], stationen = abschnitte.filter((s) => s.classList.contains('station'));
 const eintrag = (s, t, unter = '') => `<li><a href="#${s.id}">${t ?? s.dataset.kurz ?? s.querySelector('h1').textContent}<i></i></a>${unter}</li>`;
-$('druckinhalt').innerHTML = abschnitte.map((s) => (s === stationen[0]
+$('druckinhalt').innerHTML = abschnitte.filter((s) => !s.matches('.nur-web')).map((s) => (s === stationen[0]
   ? eintrag(s, 'Wachen und Fahrzeuge', `<ul>${stationen.map((x) => eintrag(x)).join('')}</ul>`) : stationen.includes(s) ? '' : eintrag(s))).join('');
-// On screen `data-gruppe` starts a new group. The equipment chapter already stands under the tools.
-$('inhalt').innerHTML = abschnitte.filter((s) => s.id !== 'ausruestung').map((s) =>
-  `${s.dataset.gruppe ? `${s === abschnitte[0] ? '' : '</ul>'}<p>${s.dataset.gruppe}</p><ul>` : ''}<li><a href="#${s.id}"${s.dataset.nr ? ` data-nr="${s.dataset.nr}"` : ''}>${s.dataset.kurz ?? s.querySelector('h1').textContent}</a></li>`).join('') + '</ul>';
+const eigeneSeite = (s) => s?.matches('.station, .werkzeug');
+const gruppe = (titel, liste) => `<p>${titel}</p><ul>${liste.map((s) => `<li><a href="#${s.id}"${s.dataset.nr ? ` data-nr="${s.dataset.nr}"` : ''}>${s.dataset.kurz ?? s.querySelector('h1').textContent}</a></li>`).join('')}</ul>`;
+$('inhalt').innerHTML = gruppe('Handbuch', abschnitte.filter((s) => !eigeneSeite(s))) + gruppe('Wachen und Fahrzeuge', stationen);
 const schmal = matchMedia('(max-width: 1000px)');
 const richteKlappe = () => { $('klappe').open = !schmal.matches; };
 schmal.onchange = richteKlappe; richteKlappe();
 $('klappe').onclick = (e) => { if (schmal.matches && e.target.closest('a')) $('klappe').open = false; };
-const beobachter = new IntersectionObserver((es) => {
-  const e = es.find((x) => x.isIntersecting); if (!e) return;
+function markiere(id) {
   for (const a of $('klappe').querySelectorAll('a')) {
-    if (a.hash !== '#' + (e.target.id || 'vorwort')) { a.removeAttribute('aria-current'); continue; }
+    if (a.hash !== '#' + id) { a.removeAttribute('aria-current'); continue; }
     a.setAttribute('aria-current', 'true');
     // scrollIntoView would also move the page and stop its smooth scrolling.
     const leiste = $('klappe').parentElement, k = a.getBoundingClientRect(), l = leiste.getBoundingClientRect();
     if (k.top < l.top || k.bottom > l.bottom) leiste.scrollTop += k.top - l.top - l.height / 2;
   }
+}
+const beobachter = new IntersectionObserver((es) => {
+  const e = es.find((x) => x.isIntersecting); if (e) markiere(e.target.matches('.titelseite') ? 'vorwort' : e.target.id);
 }, { rootMargin: '-20% 0px -75%' });
 document.querySelectorAll('.titelseite, main > section').forEach((s) => beobachter.observe(s));
 
@@ -676,7 +724,7 @@ function springe(id) {
 const norm = (s) => ascii(s.toLowerCase()).split(/\s+/).map((w) => w.replace(/[^a-z0-9]/g, '')).filter(Boolean);
 const alle = WACHEN.flatMap((w) => [...w.fz, ...(w.ab ?? [])].map((f) => ({ w, f, titel: norm(f[0]), worte: norm([...f, w.name, w.ort].join(' ')) })));
 const themen = markiert.filter((h) => h.tagName === 'H1' || (h.tagName === 'H2' && !h.closest('.station')))
-  .map((h) => { let t = h.textContent; for (let n = h.nextElementSibling; n && n.tagName !== 'H2' && !h.closest('.station'); n = n.nextElementSibling) t += ' ' + n.textContent; return { h, titel: norm(h.textContent), worte: norm(t) }; });
+  .map((h) => { let t = h.textContent; for (let n = h.nextElementSibling; n && n.tagName !== 'H2' && !n.querySelector('h2') && !h.closest('.station'); n = n.nextElementSibling) t += ' ' + n.textContent; return { h, titel: norm(h.textContent), worte: norm(t) }; });
 
 // Fewest typos that turn `wort` into some part of `text`; two swapped letters count as one.
 function abstand(wort, text) {
@@ -739,8 +787,30 @@ const kreuz = (farbe) => `<svg viewBox="0 0 36 36" aria-hidden="true"><path fill
 $('kreuze').innerHTML = [['#d90000', 'Rot: schwer verletzt. Auch Patienten der Kategorien Blau und Schwarz zählen als rot.'], ['#d9a400', 'Gelb: mittelschwer verletzt'], ['#2e8b34', 'Grün: leicht verletzt'], ['#8b8b86', 'Grau: niemand an Bord']]
   .map(([f, t]) => `<tr><td>${kreuz(f)}</td><td>${t}</td></tr>`).join('');
 
-// An id that only exists since the lines above: the browser looked for it too early.
-if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+// Stations and tools are pages of their own, the other chapters share one. The address of any heading or vehicle opens its page.
+// A history entry that already has a `y` was visited before: Back and reload return to that spot.
+history.scrollRestoration = 'manual';
+let seite, merken;
+const merke = () => history.replaceState({ y: scrollY }, '');
+function zeigeSeite() {
+  clearTimeout(merken);
+  const ziel = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null, kapitel = ziel?.closest('main > section');
+  const neu = eigeneSeite(kapitel) ? kapitel : null, gewechselt = neu !== seite, y = history.state?.y;
+  if (gewechselt) {
+    seite = neu;
+    for (const s of abschnitte) s.toggleAttribute('data-weg', neu ? s !== neu : eigeneSeite(s));
+    $('titelseite').toggleAttribute('data-weg', !!neu);
+    document.title = (neu ? neu.querySelector('h1').textContent + ' | ' : '') + 'Handbuch Auenburg+';
+    if (neu) markiere(neu.id);
+  }
+  if (y !== undefined) scrollTo({ top: y, behavior: 'instant' });
+  else if (gewechselt && ziel && ziel !== neu) ziel.scrollIntoView({ behavior: 'instant' });
+  else if (gewechselt) scrollTo({ top: 0, behavior: 'instant' });
+  merke();
+}
+addEventListener('hashchange', zeigeSeite);
+addEventListener('scroll', () => { clearTimeout(merken); merken = setTimeout(merke, 150); }, { passive: true });
+zeigeSeite();
 addEventListener('load', () => setTimeout(() => document.documentElement.classList.add('bereit'), 100));
 
 // Same rule as W2Free/W4Free and TakeSpringer in FOXBFE.script.
@@ -789,6 +859,7 @@ let pool = POOLS[2], draussen = {}, besatzung = 4;
 const freie = () => pool.frei - Object.values(draussen).reduce((a, b) => a + b, 0);
 function planer() {
   const frei = freie(), stufe = $('stufe').checked;
+  $('pooltitel').textContent = pool.name; $('pooltext').textContent = pool.poolText;
   $('poolwahl').innerHTML = knoepfe(POOLS.map((w) => 'Wache ' + w.id), POOLS.indexOf(pool));
   if (!stufe && $('plaetze').querySelectorAll('i').length === pool.frei) $('plaetze').lastElementChild.textContent = `${frei} von ${pool.frei} Springern frei`;
   else $('plaetze').innerHTML = stufe ? '<span style="margin:0">Alle Fahrzeuge können ausrücken.</span>'
@@ -797,17 +868,17 @@ function planer() {
   $('planer').innerHTML = pool.fz.filter((f) => pool.springer.includes(f[0])).map(([ruf, b, crew]) => {
     const weg = draussen[ruf], geht = stufe || frei >= 2, waehlbar = crew === WAHL && (stufe || frei >= 4);
     const text = weg ? `Ausgerückt mit ${weg}` : !geht ? 'Kein Personal frei' : waehlbar
-      ? `<label>Besatzung <select>${[4, 2].map((n) => `<option ${n === besatzung ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : 'Bereit, fährt mit 2';
+      ? `<span class="stufen" role="group" aria-label="Besatzung">Besatzung ${[4, 2].map((n) => `<button data-besatzung="${n}" aria-pressed="${n === besatzung}">${n}</button>`).join('')}</span>` : 'Bereit, fährt mit 2';
     return `<div class="zeile">${bild(b)}<b>${ruf}</b><span>${text}</span><button data-r="${ruf}" data-n="${waehlbar ? besatzung : 2}" aria-pressed="${!!weg}" ${weg || geht ? '' : 'disabled'}>${weg ? 'Einrücken' : 'Alarmieren'}</button></div>`;
   }).join('');
 }
 $('planer').onclick = (e) => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.besatzung) { besatzung = Number(b.dataset.besatzung); planer(); return $('planer').querySelector(`[data-besatzung="${besatzung}"]`).focus(); }
   const { r, n } = b.dataset;
   if (draussen[r]) delete draussen[r]; else draussen[r] = Number(n);
   planer(); $('planer').querySelector(`[data-r="${r}"]`).focus();
 };
-$('planer').onchange = (e) => { besatzung = Number(e.target.value); planer(); $('planer').querySelector('select').focus(); };
 const waehlePool = (w) => { pool = w; draussen = {}; planer(); };
 $('poolwahl').onclick = (e) => { const i = e.target.dataset.i; if (i) { waehlePool(POOLS[i]); $('poolwahl').children[i].focus(); } };
 $('stufe').onchange = () => { draussen = {}; planer(); };
