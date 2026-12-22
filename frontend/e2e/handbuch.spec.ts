@@ -77,6 +77,7 @@ test('Handbuch zeigt Bilder groß an', async ({ page }) => {
   await page.goto('/handbuch/index.html#4-VLF-1');
   const gross = page.locator('#gross');
   await page.locator('.fz [data-gross="4-VLF-1"]').click();
+  await expect(gross).toBeVisible();
   await expect(gross.locator('h2')).toHaveText('4-VLF-1');
   await expect(gross).toContainText('Tierrettungsbox');
   await page.keyboard.press('ArrowRight');
@@ -85,4 +86,14 @@ test('Handbuch zeigt Bilder groß an', async ({ page }) => {
   await expect(gross).toBeHidden();
   const fehlend = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-gross]')].map((b) => b.dataset.gross ?? '').filter((id) => !document.getElementById(id)));
   expect(fehlend).toEqual([]);
+});
+
+test('Handbuch markiert das Kapitel in der Navigation', async ({ page }) => {
+  await page.goto('/handbuch/index.html');
+  const aktiv = page.locator('#klappe [aria-current]');
+  await expect(aktiv).toHaveText('Vorwort');
+  if (!(await aktiv.isVisible())) await page.locator('#klappe summary').click();
+  await page.locator('#klappe').getByRole('link', { name: 'Notarztwache 42' }).click();
+  await expect(aktiv).toHaveText('Notarztwache 42');
+  await expect(page.locator('#wache-42 h1')).toBeInViewport();
 });

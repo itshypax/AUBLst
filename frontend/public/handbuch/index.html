@@ -15,12 +15,14 @@ document.documentElement.dataset.farbe = farbwahl ?? (matchMedia('(prefers-color
 :root {
   --rot: #d90000; --rotgrund: #d90000; --logo: #ff0000; --grund: #fff; --text: #1d1e20; --leise: #5b5d62; --linie: #d5d5d1; --rand: #8b8b86; --flaeche: #f2f2f0; --rotflaeche: #fdeceb;
   font-family: Aptos, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; font-size: 16px; line-height: 1.55; color: var(--text);
-  scroll-padding-top: 88px;
+  scroll-padding-top: 80px;
 }
 @media screen {
+  :root { --rahmen: #272a30; --seite: #f0f0ec; }
   :root[data-farbe=dunkel] {
     color-scheme: dark;
-    --rot: #ff756c; --rotgrund: #b81414; --grund: #131417; --text: #e9eaec; --leise: #a5a8ae; --linie: #33363b; --rand: #6b6f77; --flaeche: #1f2125; --rotflaeche: #3d2021;
+    --rahmen: #30343c; --seite: #101113;
+    --rot: #ff756c; --rotgrund: #b81414; --grund: #17181b; --text: #e9eaec; --leise: #a5a8ae; --linie: #33363b; --rand: #6b6f77; --flaeche: #222429; --rotflaeche: #3d2021;
   }
 }
 * { box-sizing: border-box; }
@@ -30,17 +32,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 [hidden] { display: none !important; }
 
-.kopf { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 24px; height: 64px; background: var(--grund); border-bottom: 1px solid var(--linie); }
+.kopf { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 24px; height: 64px; color: #fff; background: var(--rahmen); }
+.kopf :is(a, .farbe, input):focus-visible, .titelseite a:focus-visible, main > section > h1 a:focus-visible { outline-color: #fff; }
 .kopf::before { content: ""; width: 32px; height: 16px; background: var(--logo); flex: none; }
-.kopf > a { color: var(--text); text-decoration: none; margin-left: -8px; white-space: nowrap; }
+.kopf > a { color: inherit; text-decoration: none; margin-left: -8px; white-space: nowrap; }
 .kopf img { height: 64px; width: 64px; display: block; }
 .suche { position: relative; margin-left: auto; width: min(400px, 45vw); }
-.farbe { width: 40px; height: 40px; padding: 9px; background: none; border: 1px solid var(--rand); border-radius: 4px; flex: none; }
-.farbe:hover { background: var(--flaeche); }
+.farbe { width: 40px; height: 40px; padding: 9px; background: none; border: 1px solid #878b94; border-radius: 4px; flex: none; }
+.farbe:hover { background: #454a54; }
 .farbe svg { display: block; } .farbe .mond, [data-farbe=dunkel] .farbe .sonne { display: none; } [data-farbe=dunkel] .farbe .mond { display: block; }
+.fa { width: 16px; height: 16px; flex: none; fill: currentColor; }
 .farbe svg, .marke svg, .gross svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.suche input { width: 100%; height: 40px; padding: 0 12px; font: inherit; border: 1px solid var(--rand); border-radius: 4px; background: var(--grund); }
-.treffer { position: absolute; top: 44px; left: 0; right: 0; max-height: 60vh; overflow: auto; margin: 0; padding: 4px 0; list-style: none; background: var(--grund); border: 1px solid var(--rand); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.suche input { width: 100%; height: 40px; padding: 0 12px; font: inherit; color: var(--text); border: 1px solid var(--rand); border-radius: 4px; background: var(--grund); }
+.treffer { color: var(--text); position: absolute; top: 44px; left: 0; right: 0; max-height: 60vh; overflow: auto; margin: 0; padding: 4px 0; list-style: none; background: var(--grund); border: 1px solid var(--rand); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
 .treffer button { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: center; width: 100%; padding: 6px 12px; text-align: left; background: none; border: 0; }
 .treffer button:hover, .treffer button:focus-visible { background: var(--flaeche); outline-offset: -3px; }
 .treffer img { width: 72px; height: 40px; object-fit: contain; }
@@ -48,19 +52,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .treffer span { font-size: 14px; color: var(--leise); }
 .treffer p { margin: 8px 12px; color: var(--leise); font-size: 15px; }
 
-.rahmen { display: grid; grid-template-columns: 248px minmax(0, 1fr); max-width: 1320px; }
-.inhalt { position: sticky; top: 64px; align-self: start; max-height: calc(100vh - 64px); overflow: auto; padding: 32px 16px 32px 32px; }
+.rahmen { display: grid; grid-template-columns: 264px minmax(0, 1fr); max-width: 1560px; }
+.inhalt { position: sticky; top: 64px; align-self: start; max-height: calc(100vh - 64px); overflow: auto; scrollbar-width: thin; padding: 20px 8px 24px 24px; font-size: 14px; }
 .inhalt ul { list-style: none; margin: 0; padding: 0; }
-.inhalt ul ul { padding-left: 16px; }
-.inhalt li > a { display: block; padding: 4px 0; font-size: 15px; line-height: 1.35; }
-.inhalt li > a { color: var(--text); text-decoration: none; }
-.inhalt li > a:hover { text-decoration: underline; text-decoration-color: var(--rot); text-underline-offset: 4px; }
-.inhalt li > a[aria-current] { color: var(--rot); font-weight: 600; }
-.inhalt .werkzeuge { margin: 20px 0 4px; padding-top: 16px; border-top: 1px solid var(--linie); font-size: 15px; font-weight: 600; }
+.inhalt p { margin: 14px 0 2px; padding: 0 10px; font-weight: 600; color: var(--leise); } .inhalt summary + p { margin-top: 0; }
+.inhalt a { display: flex; align-items: center; gap: 10px; padding: 3px 10px; line-height: 20px; color: var(--text); text-decoration: none; border-radius: 3px; }
+.inhalt a:hover { background: color-mix(in srgb, var(--seite), var(--text) 8%); }
+.inhalt a[aria-current] { font-weight: 600; background: var(--grund); box-shadow: inset 3px 0 var(--rotgrund); }
+.inhalt .fa { width: 26px; height: 14px; color: var(--rot); }
+.inhalt [data-nr]::before { content: attr(data-nr); content: attr(data-nr) / ""; width: 26px; flex: none; font-size: 12px; font-weight: 700; text-align: center; color: #fff; background: var(--rotgrund); border-radius: 2px; }
+.inhalt ul:has([data-nr]) a:not([data-nr]) { padding-left: 46px; }
 .inhalt summary { display: none; }
-.inhalt .pdf { display: block; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--linie); font-size: 15px; }
-main { padding: 32px 32px 96px; min-width: 0; }
-section + section { margin-top: 56px; padding-top: 48px; border-top: 1px solid var(--linie); scroll-margin-top: -40px; }
+.inhalt .pdf { margin-top: 12px; }
+main { padding: 20px 24px 80px 16px; min-width: 0; }
 h1 { margin: 0 0 12px; font-size: 30px; line-height: 1.2; color: var(--rot); }
 h2 { margin: 36px 0 12px; font-size: 21px; line-height: 1.3; }
 .marke { display: inline-block; padding: 4px; margin-left: 4px; line-height: 0; vertical-align: middle; color: var(--leise); opacity: 0; }
@@ -158,12 +162,26 @@ code { font-family: Consolas, monospace; font-size: .94em; }
 .druckliste b { color: var(--rot); }
 
 @media screen {
-  .titelseite { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.3fr); align-items: center; max-width: 1320px; padding: 24px 32px 0; }
-  .titelseite::after { content: ""; grid-column: 1 / 3; height: 10px; background: var(--logo); }
-  .titelseite .zeichen { display: none; } .titelseite .foto { width: 100%; height: 300px; object-fit: contain; object-position: right bottom; }
-  .titelseite h1 { margin: 0; font-size: 56px; line-height: 1.1; } .titelseite p { margin: 4px 0 0; font-size: 20px; } .titelseite .stand { font-size: 16px; color: var(--leise); }
-  .titelseite .pdf-link { display: inline-block; margin: 24px 0; padding: 9px 16px; font-size: 16px; font-weight: 600; color: #fff; background: var(--rotgrund); border-radius: 4px; text-decoration: none; }
+  body { font-size: 15px; background: var(--seite); }
+  .titelseite { padding: 0 max(24px, calc((100vw - 1560px) / 2 + 24px)) 0 24px; min-height: 184px; color: #fff; background: var(--rahmen); border-bottom: 8px solid var(--logo); }
+  .titelseite { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+  .titelseite .zeichen { display: none; } .titelseite .foto { width: 300px; height: 184px; margin-bottom: -28px; object-fit: contain; object-position: right bottom; }
+  .titelseite h1 { margin: 0; font-size: 38px; line-height: 1.1; color: inherit; } .titelseite p { margin: 4px 0 0; font-size: 17px; } .titelseite .stand { font-size: 15px; color: #c3c6cc; }
+  .titelseite .pdf-link { display: inline-flex; align-items: center; gap: 10px; margin: 14px 0 18px; padding: 7px 14px; font-weight: 600; color: #fff; background: var(--rotgrund); border-radius: 4px; text-decoration: none; }
   .titelseite .pdf-link:hover { background: #a00000; }
+
+  /* The title is the tab of the city map's frame. It hangs above the panel, so jumps have to leave room for it. */
+  main > section { position: relative; margin-top: 68px; padding: 14px 20px 8px; background: var(--grund); border: 1px solid var(--linie); border-top: 6px solid var(--rahmen); border-radius: 0 4px 4px 4px; scroll-margin-top: 44px; }
+  main > section:first-child { margin-top: 40px; }
+  main > section > h1 { position: absolute; left: -1px; bottom: 100%; max-width: calc(100% + 2px); margin: 0; padding: 8px 8px 4px 20px; font-size: 20px; color: #fff; background: var(--rahmen); border-radius: 5px 5px 0 0; }
+  main > section > h1 .marke, main > section > h1 .marke:hover { padding: 2px 4px; color: #fff; }
+  main h2 { margin: 24px 0 8px; font-size: 18px; } main p { margin-bottom: 10px; max-width: 84ch; }
+  .gebaeude { width: 260px; height: 160px; margin: 0 0 8px 24px; }
+  main table { margin: 0 0 14px; border-spacing: 0; }
+  main th { padding: 5px 10px; color: var(--leise); background: none; border-bottom: 1px solid var(--rand); }
+  main td { padding: 4px 10px; background: none; border-bottom: 1px solid var(--linie); }
+  .fz th:nth-child(1) { width: 124px; } .fz th:nth-child(2) { width: 112px; } .fz td img { width: 92px; height: 46px; }
+  .fz .extra span { display: inline; } .fz .extra span:not(:last-child)::after { content: ", "; }
 }
 @media screen and (prefers-reduced-motion: no-preference) {
   :root { --raus: cubic-bezier(.23, 1, .32, 1); --hin: cubic-bezier(.77, 0, .175, 1); }
@@ -172,7 +190,7 @@ code { font-family: Consolas, monospace; font-size: .94em; }
   button, .pdf-link { transition: transform 160ms var(--raus), background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
   button:active, .titelseite .pdf-link:active { transform: scale(.97); }
   .plan button:active { transform: translate(-50%, -50%) scale(.94); }
-  .marke { transition: opacity 150ms ease, color 150ms ease; } .inhalt li > a, .ruf { transition: color 150ms ease; }
+  .marke { transition: opacity 150ms ease, color 150ms ease; } .inhalt a, .ruf { transition: color 150ms ease; }
   td, .funde a, .plaetze i { transition: background-color 200ms ease; }
   .treffer, .meldung { transition: opacity 180ms var(--raus), transform 180ms var(--raus), display 180ms allow-discrete; }
   .treffer { transform-origin: top; } .treffer[hidden] { opacity: 0; transform: scale(.98); } .meldung[hidden] { opacity: 0; transform: translate(-50%, 8px); }
@@ -186,25 +204,22 @@ code { font-family: Consolas, monospace; font-size: .94em; }
 @keyframes kreis { from { clip-path: circle(0 at var(--x) var(--y)); } to { clip-path: circle(var(--r) at var(--x) var(--y)); } }
 @media (max-width: 1000px) {
   .rahmen { display: block; }
-  .inhalt { top: 64px; z-index: 9; padding: 0 16px; background: var(--grund); border-bottom: 1px solid var(--linie); }
+  .inhalt { top: 64px; z-index: 9; padding: 0 16px; font-size: 15px; background: var(--seite); border-bottom: 1px solid var(--linie); } .inhalt a { padding: 7px 10px; } main { padding: 20px 24px 64px; }
   .inhalt summary { display: block; padding: 10px 0; font-weight: 600; cursor: pointer; } .inhalt summary::before { content: "+"; display: inline-block; width: 20px; color: var(--rot); } details[open] > summary::before { content: "\2212"; }
-  .inhalt details[open] { padding-bottom: 16px; } :root { scroll-padding-top: 124px; }
+  .inhalt details[open] { padding-bottom: 16px; } :root { scroll-padding-top: 120px; }
   .gross-bild { height: 46vh; padding: 64px 12px 12px; } .karte { grid-template-columns: minmax(0, 1fr); } .plan { position: relative; top: 0; }
-}
-@media screen and (max-width: 1180px) {
-  .fz td { font-size: 15px; } .fz th:nth-child(2) { width: 132px; } .fz td img { width: 108px; }
 }
 @media screen and (max-width: 760px) {
   .liste { table-layout: auto; } .liste th, .liste td { padding: 8px; } .liste th:nth-child(n), .liste.pool th:nth-child(n) { width: auto; } .pool td:first-child { white-space: nowrap; }
-  .titelseite { grid-template-columns: minmax(0, 1fr); padding: 24px 16px 0; } .titelseite::after { grid-column: 1; } .titelseite h1 { font-size: 42px; } .titelseite .foto { height: 200px; object-position: left bottom; } .titelseite .pdf-link { margin: 16px 0; }
+  .titelseite { min-height: 0; padding: 12px 16px 0; } .titelseite h1 { font-size: 32px; } .titelseite .foto { display: none; }
   .kopf > img { display: none; } .farbe { margin-right: 16px; }
   .kopf { gap: 12px; } .kopf::before { width: 12px; } .kopf > a { margin: 0; } .kopf > a span { display: none; }
-  main { padding: 24px 16px 64px; } h1 { font-size: 25px; } .gebaeude { float: none; display: block; width: 100%; height: 240px; margin: 0 0 16px; object-position: left; }
+  main { padding: 16px 8px 64px; } main > section { padding: 12px 12px 4px; } main > section > h1 { padding-left: 12px; font-size: 17px; } .gebaeude { float: none; display: block; width: 100%; height: 200px; margin: 0 0 12px; object-position: center; }
   .plan button { min-width: 28px; height: 26px; padding: 0 5px; font-size: 14px; }
   .fz thead { display: none; } .fz, .fz tbody { display: block; }
   .fz tr { display: grid; grid-template-columns: 112px 1fr; margin-bottom: 2px; background: var(--flaeche); padding: 8px; column-gap: 12px; }
   .fz tr:target { background: var(--rotflaeche); }
-  .fz td { padding: 0; background: none !important; }
+  .fz td { padding: 0; background: none !important; border: 0; }
   .fz td:nth-child(2) { grid-column: 1; grid-row: 1 / 4; align-self: center; } .fz td img { width: 112px; height: 60px; }
   .fz td:not(:nth-child(2)) { grid-column: 2; } .fz td:nth-child(3) { padding-bottom: 6px; }
   .folge li { grid-template-columns: 1fr; gap: 0; } .funde { grid-template-columns: 1fr 1fr; }
@@ -262,17 +277,24 @@ code { font-family: Consolas, monospace; font-size: .94em; }
     <h1>Handbuch</h1>
     <p><b>AUENBURG+ SUBMOD</b> für Emergency 4</p>
     <p class="stand" id="stand"></p>
-    <a class="pdf-link nur-web" href="Handbuch-Auenburg-Plus.pdf">Als PDF herunterladen</a>
+    <a class="pdf-link nur-web" href="Handbuch-Auenburg-Plus.pdf"><svg class="fa" viewBox="0 0 576 512" aria-hidden="true"><path d="M96 0C60.7 0 32 28.7 32 64l0 384c0 35.3 28.7 64 64 64l80 0 0-112c0-35.3 28.7-64 64-64l176 0 0-165.5c0-17-6.7-33.3-18.7-45.3L290.7 18.7C278.7 6.7 262.5 0 245.5 0L96 0zM357.5 176L264 176c-13.3 0-24-10.7-24-24L240 58.5 357.5 176zM240 380c-11 0-20 9-20 20l0 128c0 11 9 20 20 20s20-9 20-20l0-28 12 0c33.1 0 60-26.9 60-60s-26.9-60-60-60l-32 0zm32 80l-12 0 0-40 12 0c11 0 20 9 20 20s-9 20-20 20zm96-80c-11 0-20 9-20 20l0 128c0 11 9 20 20 20l32 0c28.7 0 52-23.3 52-52l0-64c0-28.7-23.3-52-52-52l-32 0zm20 128l0-88 12 0c6.6 0 12 5.4 12 12l0 64c0 6.6-5.4 12-12 12l-12 0zm88-108l0 128c0 11 9 20 20 20s20-9 20-20l0-44 28 0c11 0 20-9 20-20s-9-20-20-20l-28 0 0-24 28 0c11 0 20-9 20-20s-9-20-20-20l-48 0c-11 0-20 9-20 20z"/></svg><span>Als PDF herunterladen</span></a>
   </div>
   <img class="foto" src="bilder/Wache-4-Neustadt.webp" alt="">
 </div>
 <div class="druckinhalt"><h1>Inhalt</h1><ul id="druckinhalt"></ul></div>
 
 <div class="rahmen">
-  <nav class="inhalt" aria-label="Inhalt"><details id="klappe" open><summary>Inhalt</summary><ul id="inhalt"></ul><p class="werkzeuge">Werkzeuge</p><ul>
-    <li><a href="#ausruestung">Ausrüstung finden</a></li><li><a href="#einsatz-zusammenstellen">Einsatz zusammenstellen</a></li><li><a href="#wer-kann-noch-ausruecken-">Springer-Rechner</a></li><li><a href="#was-laesst-sich-gerade-ausloesen-">Alarmstufe prüfen</a></li><li><a href="#vor-der-runde">Checkliste vor der Runde</a></li></ul><a class="pdf pdf-link" href="Handbuch-Auenburg-Plus.pdf">Als PDF herunterladen</a></details></nav>
+  <nav class="inhalt" aria-label="Inhalt"><details id="klappe" open><summary>Inhalt</summary>
+    <!-- Icons: Font Awesome Free, CC BY 4.0, https://fontawesome.com/license/free -->
+    <p>Werkzeuge</p><ul>
+      <li><a href="#ausruestung"><svg class="fa" viewBox="0 0 512 512" aria-hidden="true"><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376C296.3 401.1 253.9 416 208 416 93.1 416 0 322.9 0 208S93.1 0 208 0 416 93.1 416 208zM208 352a144 144 0 1 0 0-288 144 144 0 1 0 0 288z"/></svg>Ausrüstung finden</a></li>
+      <li><a href="#einsatz-zusammenstellen"><svg class="fa" viewBox="0 0 576 512" aria-hidden="true"><path d="M0 96C0 60.7 28.7 32 64 32l288 0c35.3 0 64 28.7 64 64l0 32 50.7 0c17 0 33.3 6.7 45.3 18.7L557.3 192c12 12 18.7 28.3 18.7 45.3L576 384c0 35.3-28.7 64-64 64l-3.3 0c-10.4 36.9-44.4 64-84.7 64s-74.2-27.1-84.7-64l-102.6 0c-10.4 36.9-44.4 64-84.7 64s-74.2-27.1-84.7-64L64 448c-35.3 0-64-28.7-64-64L0 96zM512 288l0-50.7-45.3-45.3-50.7 0 0 96 96 0zM192 424a40 40 0 1 0 -80 0 40 40 0 1 0 80 0zm232 40a40 40 0 1 0 0-80 40 40 0 1 0 0 80z"/></svg>Einsatz zusammenstellen</a></li>
+      <li><a href="#wer-kann-noch-ausruecken-"><svg class="fa" viewBox="0 0 640 512" aria-hidden="true"><path d="M320 16a104 104 0 1 1 0 208 104 104 0 1 1 0-208zM96 88a72 72 0 1 1 0 144 72 72 0 1 1 0-144zM0 416c0-70.7 57.3-128 128-128 12.8 0 25.2 1.9 36.9 5.4-32.9 36.8-52.9 85.4-52.9 138.6l0 16c0 11.4 2.4 22.2 6.7 32L32 480c-17.7 0-32-14.3-32-32l0-32zm521.3 64c4.3-9.8 6.7-20.6 6.7-32l0-16c0-53.2-20-101.8-52.9-138.6 11.7-3.5 24.1-5.4 36.9-5.4 70.7 0 128 57.3 128 128l0 32c0 17.7-14.3 32-32 32l-86.7 0zM472 160a72 72 0 1 1 144 0 72 72 0 1 1 -144 0zM160 432c0-88.4 71.6-160 160-160s160 71.6 160 160l0 16c0 17.7-14.3 32-32 32l-256 0c-17.7 0-32-14.3-32-32l0-16z"/></svg>Springer-Rechner</a></li>
+      <li><a href="#was-laesst-sich-gerade-ausloesen-"><svg class="fa" viewBox="0 0 448 512" aria-hidden="true"><path d="M224 0c-17.7 0-32 14.3-32 32l0 3.2C119 50 64 114.6 64 192l0 21.7c0 48.1-16.4 94.8-46.4 132.4L7.8 358.3C2.7 364.6 0 372.4 0 380.5 0 400.1 15.9 416 35.5 416l376.9 0c19.6 0 35.5-15.9 35.5-35.5 0-8.1-2.7-15.9-7.8-22.2l-9.8-12.2C400.4 308.5 384 261.8 384 213.7l0-21.7c0-77.4-55-142-128-156.8l0-3.2c0-17.7-14.3-32-32-32zM162 464c7.1 27.6 32.2 48 62 48s54.9-20.4 62-48l-124 0z"/></svg>Alarmstufe prüfen</a></li>
+      <li><a href="#vor-der-runde"><svg class="fa" viewBox="0 0 512 512" aria-hidden="true"><path d="M133.8 36.3c10.9 7.6 13.5 22.6 5.9 33.4l-56 80c-4.1 5.8-10.5 9.5-17.6 10.1S52 158 47 153L7 113C-2.3 103.6-2.3 88.4 7 79S31.6 69.7 41 79l19.8 19.8 39.6-56.6c7.6-10.9 22.6-13.5 33.4-5.9zm0 160c10.9 7.6 13.5 22.6 5.9 33.4l-56 80c-4.1 5.8-10.5 9.5-17.6 10.1S52 318 47 313L7 273c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l19.8 19.8 39.6-56.6c7.6-10.9 22.6-13.5 33.4-5.9zM224 96c0-17.7 14.3-32 32-32l224 0c17.7 0 32 14.3 32 32s-14.3 32-32 32l-224 0c-17.7 0-32-14.3-32-32zm0 160c0-17.7 14.3-32 32-32l224 0c17.7 0 32 14.3 32 32s-14.3 32-32 32l-224 0c-17.7 0-32-14.3-32-32zM160 416c0-17.7 14.3-32 32-32l288 0c17.7 0 32 14.3 32 32s-14.3 32-32 32l-288 0c-17.7 0-32-14.3-32-32zM64 376a40 40 0 1 1 0 80 40 40 0 1 1 0-80z"/></svg>Checkliste vor der Runde</a></li>
+    </ul><div id="inhalt"></div><a class="pdf pdf-link" href="Handbuch-Auenburg-Plus.pdf"><svg class="fa" viewBox="0 0 576 512" aria-hidden="true"><path d="M96 0C60.7 0 32 28.7 32 64l0 384c0 35.3 28.7 64 64 64l80 0 0-112c0-35.3 28.7-64 64-64l176 0 0-165.5c0-17-6.7-33.3-18.7-45.3L290.7 18.7C278.7 6.7 262.5 0 245.5 0L96 0zM357.5 176L264 176c-13.3 0-24-10.7-24-24L240 58.5 357.5 176zM240 380c-11 0-20 9-20 20l0 128c0 11 9 20 20 20s20-9 20-20l0-28 12 0c33.1 0 60-26.9 60-60s-26.9-60-60-60l-32 0zm32 80l-12 0 0-40 12 0c11 0 20 9 20 20s-9 20-20 20zm96-80c-11 0-20 9-20 20l0 128c0 11 9 20 20 20l32 0c28.7 0 52-23.3 52-52l0-64c0-28.7-23.3-52-52-52l-32 0zm20 128l0-88 12 0c6.6 0 12 5.4 12 12l0 64c0 6.6-5.4 12-12 12l-12 0zm88-108l0 128c0 11 9 20 20 20s20-9 20-20l0-44 28 0c11 0 20-9 20-20s-9-20-20-20l-28 0 0-24 28 0c11 0 20-9 20-20s-9-20-20-20l-48 0c-11 0-20 9-20 20z"/></svg><span>Als PDF herunterladen</span></a></details></nav>
   <main>
-    <section id="vorwort">
+    <section id="vorwort" data-gruppe="Einstieg">
       <h1>Vorwort</h1>
       <p>Auenburg+ ist eine Submod für die Auenburg-Modifikation (AUBMP V1.1) von OG Experience und läuft nur zusammen mit ihr. Sie bringt eine eigene Web-Leitstelle mit Alarmmonitor mit, dazu neue Wachen und Fahrzeuge, einen organisatorischen Leiter Rettungsdienst und den Hub, der alles installiert und aktuell hält.</p>
       <p>Dieses Handbuch beschreibt nur, was neu oder anders ist. Alles Übrige steht im Handbuch der Auenburg-Modifikation und gilt weiter. Auch die Alarmierung funktioniert wie gewohnt: ohne Leitstelle über die Gruppen 1 bis 6, mit Leitstelle alarmiert der Disponent und jeder Spieler sieht seine Einsätze in Gruppe 6.</p>
@@ -284,7 +306,7 @@ code { font-family: Consolas, monospace; font-size: .94em; }
         <tbody>
           <tr><td>Rettungsdienst der Wache 2 an der Uniklinik</td><td>Notarztwache 21, zum Beispiel 21-NEF-1</td></tr>
           <tr><td>Rettungsdienst der Wache 4</td><td>Rettungswache 41 des ASB</td></tr>
-          <tr><td>Hanseklinik mit Notarztwache 5</td><td>Domenik Hansen Klinik mit Notarztwache 42</td></tr>
+          <tr><td>Hanseklinik mit Notarztwache 4</td><td>Domenik Hansen Klinik mit Notarztwache 42</td></tr>
           <tr><td>Rettungswachen 72 und 74</td><td>Rettungswachen 6 und 7</td></tr>
           <tr><td>Christoph 82</td><td>Christoph Auenburg</td></tr>
           <tr><td>Christoph 84</td><td>Christoph 112</td></tr>
@@ -351,7 +373,7 @@ code { font-family: Consolas, monospace; font-size: .94em; }
       <table class="liste nur-druck-tabelle" id="materialtabelle"></table>
     </section>
 
-    <section id="springer">
+    <section id="springer" data-gruppe="Im Spiel">
       <h1>Springer und Alarmstufe</h1>
       <p>Nicht jedes Fahrzeug hat eine eigene Besatzung. An den Wachen 1, 2 und 4 teilen sich mehrere Fahrzeuge die Springer. Wer zuerst alarmiert wird, bekommt das Personal; kommt ein Fahrzeug zurück, sind seine Springer wieder frei. Ein Fahrzeug kann ausrücken, solange mindestens zwei Springer da sind.</p>
       <table class="liste pool" id="pooltabelle"></table>
@@ -465,7 +487,7 @@ code { font-family: Consolas, monospace; font-size: .94em; }
       </table>
     </section>
 
-    <section id="technik">
+    <section id="technik" data-gruppe="Hilfe">
       <h1>Technische Hinweise</h1>
       <h2>Speicher-Patch und GUI</h2>
       <p>Ohne Patch nutzt Emergency 4 höchstens 2 GB Arbeitsspeicher. Für Auenburg+ sollte der 4-GB-Patch eingerichtet sein, sonst kann das Spiel abstürzen. Ob er fehlt, zeigt der Hub im Tab „Spiel“ und verlinkt das Programm dafür. Dort steht auch, ob die Oberfläche aus dem Ordner <code>2_GUI</code> installiert ist (<code>gui_installer_11.exe</code>).</p>
@@ -532,7 +554,7 @@ const auf = (s) => s.map((p) => `<p>${p}</p>`).join('');
 
 $('ausruestung').insertAdjacentHTML('beforebegin', WACHEN.map((w) => {
   const pool = w.fz.filter((f) => w.springer?.includes(f[0])), stamm = w.fz.filter((f) => !pool.includes(f));
-  return `<section id="${w.anker}" class="station${['42', 'WF'].includes(w.id) ? ' kurz' : ''}" data-kurz="${w.name.replace('Feuer- und Rettungswache', 'Wache')}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}"><h1>${w.name}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}</h1>${w.bild ? grossbild(w.bild, w.name, w.anker, 'gebaeude') : ''}${auf(w.text)}
+  return `<section id="${w.anker}" class="station${['42', 'WF'].includes(w.id) ? ' kurz' : ''}"${w.id ? ` data-nr="${w.id}"` : ''}${w === WACHEN[0] ? ' data-gruppe="Wachen und Fahrzeuge"' : ''} data-kurz="${w.name.replace('Feuer- und Rettungswache', 'Wache')}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}"><h1>${w.name}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}</h1>${w.bild ? grossbild(w.bild, w.name, w.anker, 'gebaeude') : ''}${auf(w.text)}
     ${pool.length ? '<h2>Fest besetzte Fahrzeuge</h2>' : w.poolText ? `<p>${w.poolText}</p>` : ''}${tabelle(stamm)}
     ${pool.length ? `<div class="paar"><h2>Fahrzeuge mit Springern</h2><p>${w.poolText} <a class="nur-web" href="#springer" data-pool="${w.id}">Im Springer-Rechner ausprobieren</a></p>${tabelle(pool)}</div>` : ''}
     ${w.ab ? `<div class="paar"><h2>Abrollbehälter</h2>${tabelle(w.ab, true)}</div>` : ''}</section>`;
@@ -570,23 +592,32 @@ $('farbe').setAttribute('aria-pressed', document.documentElement.dataset.farbe =
 // The release script writes the PDF. Builds without a browser lack it, there the print dialog makes the same one.
 const pdfLinks = document.querySelectorAll('.pdf-link');
 fetch(pdfLinks[0].href, { method: 'HEAD' }).then((a) => a.ok && a.headers.get('content-type')?.includes('pdf'), () => true).then((da) => {
-  if (!da) pdfLinks.forEach((a) => { a.textContent = 'Drucken oder als PDF speichern'; a.onclick = (e) => { e.preventDefault(); print(); }; });
+  if (!da) pdfLinks.forEach((a) => { a.lastElementChild.textContent = 'Drucken oder als PDF speichern'; a.onclick = (e) => { e.preventDefault(); print(); }; });
 });
 
 // handbuch-pdf.mjs fills the empty <i> with page numbers.
 const abschnitte = [...document.querySelectorAll('main > section')], stationen = abschnitte.filter((s) => s.classList.contains('station'));
 const eintrag = (s, t, unter = '') => `<li><a href="#${s.id}">${t ?? s.dataset.kurz ?? s.querySelector('h1').textContent}<i></i></a>${unter}</li>`;
-$('inhalt').innerHTML = $('druckinhalt').innerHTML = abschnitte.map((s) => (s === stationen[0]
+$('druckinhalt').innerHTML = abschnitte.map((s) => (s === stationen[0]
   ? eintrag(s, 'Wachen und Fahrzeuge', `<ul>${stationen.map((x) => eintrag(x)).join('')}</ul>`) : stationen.includes(s) ? '' : eintrag(s))).join('');
+// On screen `data-gruppe` starts a new group. The equipment chapter already stands under the tools.
+$('inhalt').innerHTML = abschnitte.filter((s) => s.id !== 'ausruestung').map((s) =>
+  `${s.dataset.gruppe ? `${s === abschnitte[0] ? '' : '</ul>'}<p>${s.dataset.gruppe}</p><ul>` : ''}<li><a href="#${s.id}"${s.dataset.nr ? ` data-nr="${s.dataset.nr}"` : ''}>${s.dataset.kurz ?? s.querySelector('h1').textContent}</a></li>`).join('') + '</ul>';
 const schmal = matchMedia('(max-width: 1000px)');
 const richteKlappe = () => { $('klappe').open = !schmal.matches; };
 schmal.onchange = richteKlappe; richteKlappe();
 $('klappe').onclick = (e) => { if (schmal.matches && e.target.closest('a')) $('klappe').open = false; };
 const beobachter = new IntersectionObserver((es) => {
   const e = es.find((x) => x.isIntersecting); if (!e) return;
-  $('inhalt').querySelectorAll('a').forEach((a) => (a.hash === '#' + e.target.id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+  for (const a of $('klappe').querySelectorAll('a')) {
+    if (a.hash !== '#' + (e.target.id || 'vorwort')) { a.removeAttribute('aria-current'); continue; }
+    a.setAttribute('aria-current', 'true');
+    // scrollIntoView would also move the page and stop its smooth scrolling.
+    const leiste = $('klappe').parentElement, k = a.getBoundingClientRect(), l = leiste.getBoundingClientRect();
+    if (k.top < l.top || k.bottom > l.bottom) leiste.scrollTop += k.top - l.top - l.height / 2;
+  }
 }, { rootMargin: '-20% 0px -75%' });
-document.querySelectorAll('main > section').forEach((s) => beobachter.observe(s));
+document.querySelectorAll('.titelseite, main > section').forEach((s) => beobachter.observe(s));
 
 const aufKarte = WACHEN.filter((w) => w.id);
 $('druckliste').innerHTML = aufKarte.map((w) => `<li><b>${w.id}</b><span>${w.name}, ${w.ort}</span></li>`).join('');
