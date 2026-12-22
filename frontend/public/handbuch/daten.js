@@ -1,4 +1,4 @@
-// Karte, Tabellen, Suche, Ausrüstungsliste und PDF lesen alle hier. VERSION und DATUM bei jedem Release der Submod anpassen.
+// Karte, Tabellen, Suche und Ausrüstungsliste lesen alle hier. VERSION und DATUM bei jedem Release der Submod anpassen.
 // Fahrzeug: [Rufname, Bild, Besatzung, Besonderheiten]. ", " trennt Einträge, Mengen stehen vorn ("4 Atemschutzgeräte").
 const VERSION = '0.5.6', DATUM = '21. Dezember 2026';
 const RTW = '2 Notfallsanitäter', NEF = '1 Notarzt, 1 Notfallsanitäter', RTH = '1 Pilot, 1 Notarzt, 1 Notfallsanitäter';
