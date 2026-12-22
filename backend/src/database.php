@@ -90,11 +90,16 @@ function cleanup_expired_data(PDO $pdo): array {
 }
 
 const SESSION_LOG_KEEP_SECONDS = 86400;
+const SESSION_CRASH_KEEP_SECONDS = 14 * 86400;
 
+// Das Log einer abgestürzten Sitzung bleibt so lange wie ihr Absturz-Log.
 // Grenze in PHP gerechnet statt per NOW(), damit der Test sie mit SQLite prüfen kann.
 function delete_expired_session_log(PDO $pdo, DateTimeImmutable $now): int {
-    $cutoff = $now->setTimezone(app_time_zone())->modify('-' . SESSION_LOG_KEEP_SECONDS . ' seconds');
-    $stmt = $pdo->prepare('DELETE FROM session_log WHERE created_at < ?');
-    $stmt->execute([$cutoff->format('Y-m-d H:i:s')]);
+    $cutoff = static fn(int $seconds): string => $now->setTimezone(app_time_zone())->modify("-$seconds seconds")->format('Y-m-d H:i:s');
+    $crash_cutoff = $cutoff(SESSION_CRASH_KEEP_SECONDS);
+    $pdo->prepare('DELETE FROM session_crashes WHERE created_at < ?')->execute([$crash_cutoff]);
+    $stmt = $pdo->prepare('DELETE FROM session_log WHERE created_at < ?
+        AND (created_at < ? OR session_id NOT IN (SELECT session_id FROM session_crashes))');
+    $stmt->execute([$cutoff(SESSION_LOG_KEEP_SECONDS), $crash_cutoff]);
     return $stmt->rowCount();
 }

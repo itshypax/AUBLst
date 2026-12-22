@@ -88,6 +88,7 @@ test_case('Mod-Übersicht nennt die Datei vor der Datenbank', static function ()
 test_case('Sitzungs-Log wird nach 24 Stunden gelöscht', static function (): void {
     $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $pdo->exec('CREATE TABLE session_log (id INTEGER PRIMARY KEY, session_id INT, created_at TEXT, level TEXT, text TEXT)');
+    $pdo->exec('CREATE TABLE session_crashes (id INTEGER PRIMARY KEY, session_id INT, created_at TEXT, size INT, log BLOB)');
     $now = new DateTimeImmutable('2026-11-14 12:00:00', app_time_zone());
     $insert = $pdo->prepare("INSERT INTO session_log (session_id, created_at, level, text) VALUES (1, ?, 'info', ?)");
     foreach (['-25 hours' => 'alt', '-24 hours -1 second' => 'knapp alt', '-23 hours' => 'frisch', '-1 minute' => 'neu'] as $age => $text) {
@@ -95,6 +96,49 @@ test_case('Sitzungs-Log wird nach 24 Stunden gelöscht', static function (): voi
     }
     expect_same(2, delete_expired_session_log($pdo, $now));
     expect_same(['frisch', 'neu'], $pdo->query('SELECT text FROM session_log ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
+});
+
+test_case('Absturz-Log hält das Log seiner Sitzung 14 Tage', static function (): void {
+    $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $pdo->exec('CREATE TABLE session_log (id INTEGER PRIMARY KEY, session_id INT, created_at TEXT, level TEXT, text TEXT)');
+    $pdo->exec('CREATE TABLE session_crashes (id INTEGER PRIMARY KEY, session_id INT, created_at TEXT, size INT, log BLOB)');
+    $now = new DateTimeImmutable('2026-12-22 12:00:00', app_time_zone());
+    $at = static fn(string $age): string => $now->modify($age)->format('Y-m-d H:i:s');
+    $insert = $pdo->prepare("INSERT INTO session_log (session_id, created_at, level, text) VALUES (?, ?, 'info', ?)");
+    $insert->execute([1, $at('-3 days'), 'ohne Absturz']);
+    $insert->execute([2, $at('-3 days'), 'mit Absturz']);
+    $insert->execute([3, $at('-15 days'), 'Absturz abgelaufen']);
+    $insert->execute([4, $at('-1 hour'), 'heute']);
+    $log = crash_log_payload(base64_encode((string)gzencode("Zeile ä\n")));
+    expect_true(store_crash_log($pdo, 2, $at('-3 days'), $log));
+    expect_true(store_crash_log($pdo, 3, $at('-15 days'), $log));
+
+    expect_same(2, delete_expired_session_log($pdo, $now));
+    $list = session_log_list($pdo, 5000);
+    expect_same(['heute', 'mit Absturz'], array_column($list['entries'], 'text'));
+    expect_same([['id' => 1, 'session_id' => 2, 'created_at' => $at('-3 days'), 'size' => 9]], $list['crashes']);
+    expect_same([false, 14], [$list['limited'], $list['crash_keep_days']]);
+    expect_same("Zeile ä\n", gzdecode($pdo->query('SELECT log FROM session_crashes')->fetchColumn()));
+
+    $insert->execute([4, $at('-1 minute'), 'neuer']);
+    $short = session_log_list($pdo, 1);
+    expect_same(['neuer', 'mit Absturz'], array_column($short['entries'], 'text'), 'Beide Gruppen haben ihre eigene Grenze');
+    expect_true($short['limited']);
+});
+
+test_case('Absturz-Log nimmt nur gepackten Text und begrenzt Größe und Anzahl', static function (): void {
+    $pack = static fn(string $text): string => base64_encode((string)gzencode($text));
+    foreach ([null, ['x'], '', 'kein Base64!', base64_encode('nicht gepackt'), $pack(''), $pack("\xff\xfe"),
+        $pack(str_repeat('a', SESSION_CRASH_MAX_BYTES + 1))] as $bad) {
+        expect_same(null, crash_log_payload($bad));
+    }
+    expect_same(SESSION_CRASH_MAX_BYTES, crash_log_payload($pack(str_repeat('a', SESSION_CRASH_MAX_BYTES)))[1]);
+
+    $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $pdo->exec('CREATE TABLE session_crashes (id INTEGER PRIMARY KEY, session_id INT, created_at TEXT, size INT, log BLOB)');
+    for ($i = 0; $i < SESSION_CRASH_MAX_PER_SESSION; $i++) expect_true(store_crash_log($pdo, 1, '2026-12-22 12:00:00', ['x', 1]));
+    expect_true(!store_crash_log($pdo, 1, '2026-12-22 12:00:00', ['x', 1]));
+    expect_true(store_crash_log($pdo, 2, '2026-12-22 12:00:00', ['x', 1]), 'Die Grenze gilt je Sitzung');
 });
 
 test_case('Adapter-Log nimmt nur gültige Einträge und begrenzt Text und Zeit', static function (): void {

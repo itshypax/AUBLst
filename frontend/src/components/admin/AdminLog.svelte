@@ -1,19 +1,22 @@
 <script lang="ts">
   import {
+    fetchSessionCrash,
     fetchSessionLog,
+    formatBytes,
     formatLogTime,
     groupSessionLog,
     LOG_LEVEL_LABELS,
     type LogLevel,
-    type SessionLogEntry,
+    type SessionCrash,
+    type SessionLog,
   } from '../../lib/admin';
 
   const { key }: { key: string } = $props();
 
-  let log = $state<{ entries: SessionLogEntry[]; limit: number } | null>(null);
+  let log = $state<SessionLog | null>(null);
   let error = $state('');
   let level = $state<LogLevel | ''>('');
-  const groups = $derived(log ? groupSessionLog(log.entries, level) : []);
+  const groups = $derived(log ? groupSessionLog(log.entries, level, log.crashes) : []);
 
   $effect(() => {
     void load(key);
@@ -27,6 +30,25 @@
       error = (cause as Error).message;
     }
   }
+
+  async function download(crash: SessionCrash): Promise<void> {
+    try {
+      const url = URL.createObjectURL(new Blob([await fetchSessionCrash(key, crash.id)], { type: 'text/plain' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `absturz-sitzung-${crash.session_id}-${crash.created_at.replace(/\D/g, '')}.txt`;
+      link.click();
+      URL.revokeObjectURL(url);
+      error = '';
+    } catch (cause) {
+      error = (cause as Error).message;
+    }
+  }
+
+  function keptUntil(crash: SessionCrash, days: number): string {
+    const [year, month, day] = crash.created_at.slice(0, 10).split('-').map(Number);
+    return new Date(year, month - 1, day + days).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+  }
 </script>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -34,7 +56,7 @@
 {#if log}
   <section class="log">
     <div class="log-head">
-      <h2>Adapter-Log der letzten 24 Stunden</h2>
+      <h2>Adapter-Log der letzten 24 Stunden{log.crashKeepDays ? `, mit Absturz ${log.crashKeepDays} Tage` : ''}</h2>
       <label>
         <span>Level</span>
         <select bind:value={level}>
@@ -52,12 +74,20 @@
       <details>
         <summary>
           <strong>Sitzung {group.sessionId}</strong>
+          {#if group.crashes.length}<span class="crashed">Abgestürzt</span>{/if}
           <span class="hint">
             {formatLogTime(group.entries[0].created_at)} bis {formatLogTime(group.entries[group.entries.length - 1].created_at)},
             {group.entries.length}
             {group.entries.length === 1 ? 'Eintrag' : 'Einträge'}{#if group.problems}, {group.problems} mit Warnung oder Fehler{/if}
           </span>
         </summary>
+        {#each group.crashes as crash (crash.id)}
+          <div class="crash">
+            <strong>Absturz-Log vom {formatLogTime(crash.created_at)}</strong>
+            <span class="hint">{formatBytes(crash.size)}, verfügbar bis {keptUntil(crash, log.crashKeepDays)}</span>
+            <button class="ghost" onclick={() => download(crash)}>Herunterladen</button>
+          </div>
+        {/each}
         <ol>
           {#each group.entries as entry (entry.id)}
             <li class={entry.level}>
@@ -69,8 +99,8 @@
         </ol>
       </details>
     {/each}
-    {#if log.limit && log.entries.length >= log.limit}
-      <p class="hint">Gezeigt werden nur die neuesten {log.limit} Einträge.</p>
+    {#if log.limited}
+      <p class="hint">Gezeigt werden nur die neuesten {log.limit} Einträge, die abgestürzter Sitzungen zählen für sich.</p>
     {/if}
   </section>
 {:else if !error}
@@ -124,6 +154,28 @@
   }
   details[open] > summary::before {
     content: '▾';
+  }
+  .crashed {
+    padding: 2px 8px;
+    border: 1px solid var(--danger-text);
+    border-radius: var(--radius);
+    font-size: 12px;
+    color: var(--danger-text);
+  }
+  .crash {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-top: 10px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    font-size: 13px;
+  }
+  .crash .hint {
+    margin-right: auto;
   }
   ol {
     margin: 8px 0 0;

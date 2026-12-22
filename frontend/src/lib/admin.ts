@@ -106,7 +106,7 @@ export async function fetchMetricsSummary(key: string): Promise<MetricsSummary> 
   };
 }
 
-// Adapter-Log der letzten 24 Stunden aus session_log, gleicher Schlüssel.
+// Adapter-Log aus session_log, gleicher Schlüssel: 24 Stunden, nach einem Absturz länger.
 export const LOG_LEVEL_LABELS = { info: 'Info', good: 'OK', warn: 'Warnung', bad: 'Fehler' } as const;
 
 export type LogLevel = keyof typeof LOG_LEVEL_LABELS;
@@ -119,25 +119,62 @@ export interface SessionLogEntry {
   text: string;
 }
 
+export interface SessionCrash {
+  id: number;
+  session_id: number;
+  created_at: string;
+  size: number;
+}
+
+export interface SessionLog {
+  entries: SessionLogEntry[];
+  limit: number;
+  limited: boolean;
+  crashes: SessionCrash[];
+  crashKeepDays: number;
+}
+
 export interface SessionLogGroup {
   sessionId: number;
   entries: SessionLogEntry[];
+  crashes: SessionCrash[];
   problems: number;
 }
 
-export async function fetchSessionLog(key: string): Promise<{ entries: SessionLogEntry[]; limit: number }> {
-  const data = await operatorPost<{ entries?: SessionLogEntry[]; limit?: number }>('session_log_list', key);
-  return { entries: Array.isArray(data.entries) ? data.entries : [], limit: Number(data.limit ?? 0) };
+export async function fetchSessionLog(key: string): Promise<SessionLog> {
+  const data = await operatorPost<{
+    entries?: SessionLogEntry[];
+    limit?: number;
+    limited?: boolean;
+    crashes?: SessionCrash[];
+    crash_keep_days?: number;
+  }>('session_log_list', key);
+  return {
+    entries: Array.isArray(data.entries) ? data.entries : [],
+    limit: Number(data.limit ?? 0),
+    limited: Boolean(data.limited),
+    crashes: Array.isArray(data.crashes) ? data.crashes : [],
+    crashKeepDays: Number(data.crash_keep_days ?? 0),
+  };
+}
+
+export async function fetchSessionCrash(key: string, id: number): Promise<string> {
+  return (await operatorPost<{ log: string }>('session_crash_get', key, { id })).log;
 }
 
 // Neueste Sitzung zuerst, Einträge darin in zeitlicher Folge. Sitzungen ohne
 // Treffer für das gewählte Level fallen weg.
-export function groupSessionLog(entries: SessionLogEntry[], level: LogLevel | ''): SessionLogGroup[] {
+export function groupSessionLog(entries: SessionLogEntry[], level: LogLevel | '', crashes: SessionCrash[] = []): SessionLogGroup[] {
   const groups = new Map<number, SessionLogGroup>();
   for (const entry of [...entries].sort((a, b) => a.id - b.id)) {
     if (level && entry.level !== level) continue;
     let group = groups.get(entry.session_id);
-    if (!group) groups.set(entry.session_id, (group = { sessionId: entry.session_id, entries: [], problems: 0 }));
+    if (!group) groups.set(entry.session_id, (group = {
+      sessionId: entry.session_id,
+      entries: [],
+      crashes: crashes.filter((crash) => crash.session_id === entry.session_id),
+      problems: 0,
+    }));
     group.entries.push(entry);
     if (entry.level === 'warn' || entry.level === 'bad') group.problems++;
   }
