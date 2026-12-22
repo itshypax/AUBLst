@@ -14,6 +14,14 @@ function valid_vehicle_lanes($lanes): bool {
     return is_string($lanes) && preg_match('/^[0-3]{2}$/', $lanes) === 1;
 }
 
+// Der Modus, auf dem das Fahrzeug im Spiel steht (geladener AB, Besatzung des ITW).
+// Leer heißt ohne, etwa ein WLF ohne Container. Fehlt das Feld, gilt der letzte Stand.
+function vehicle_mode($saved, array $vehicle): ?string {
+    if (!is_string($vehicle['mode'] ?? null)) return $saved['mode'] ?? null;
+    $mode = mb_substr(trim($vehicle['mode']), 0, 255);
+    return $mode === '' ? null : $mode;
+}
+
 function normalized_vehicle_markers(array $vehicle): array {
     return array_map(
         static fn($value): string => strtoupper(trim((string)$value)),
@@ -124,7 +132,14 @@ function is_rescue_incident_vehicle(array $vehicle): bool {
     return false;
 }
 
+// Der ITW kann ohne Notarzt ausrücken und zählt dann wie ein RTW.
+function itw_without_physician(array $vehicle): bool {
+    return vehicle_has_incident_type($vehicle, 'ITW')
+        && in_array($vehicle['mode'] ?? null, ['Ohne Notarzt', 'Without Doctor'], true);
+}
+
 function is_physician_staffed_incident_vehicle(array $vehicle): bool {
+    if (itw_without_physician($vehicle)) return false;
     foreach (['NEF', 'NAW', 'ITW', 'RTH', 'ITH', 'CHRISTOPH'] as $type) {
         if (vehicle_has_incident_type($vehicle, $type)) return true;
     }
@@ -138,10 +153,8 @@ function select_medical_incident_leader(array $vehicles): ?int {
             && in_array((int)($vehicle['status'] ?? -1), [3, 4], true)
             && !empty($vehicle['first_status_4_at'])) return (int)$vehicle['id'];
     }
-    $rtwCount = count(array_filter(
-        $vehicles,
-        static fn(array $vehicle): bool => vehicle_has_incident_type($vehicle, 'RTW')
-    ));
+    $isRtw = static fn(array $vehicle): bool => vehicle_has_incident_type($vehicle, 'RTW') || itw_without_physician($vehicle);
+    $rtwCount = count(array_filter($vehicles, $isRtw));
     $physicianCount = count(array_filter($vehicles, 'is_physician_staffed_incident_vehicle'));
     if ($rtwCount < 3 && $physicianCount < 2) return null;
 
@@ -158,7 +171,7 @@ function select_medical_incident_leader(array $vehicles): ?int {
         if (is_physician_staffed_incident_vehicle($vehicle)) return (int)$vehicle['id'];
     }
     foreach ($eligible as $vehicle) {
-        if (vehicle_has_incident_type($vehicle, 'RTW')) return (int)$vehicle['id'];
+        if ($isRtw($vehicle)) return (int)$vehicle['id'];
     }
     return null;
 }
@@ -202,7 +215,7 @@ function vehicle_change_kinds($saved, array $row): array {
     if (!$saved) return ['positions' => true, 'data' => true];
     $positions = (float)$saved['x'] !== (float)$row['x'] || (float)$saved['y'] !== (float)$row['y'];
     $data = (int)$saved['status'] !== (int)$row['status'];
-    foreach (['name', 'type', 'modes', 'lanes'] as $field) {
+    foreach (['name', 'type', 'modes', 'mode', 'lanes'] as $field) {
         if ((string)($saved[$field] ?? '') !== (string)($row[$field] ?? '')) $data = true;
     }
     return ['positions' => $positions, 'data' => $data];

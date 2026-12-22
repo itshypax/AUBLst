@@ -155,6 +155,30 @@ describe('Aktueller Einsatz', () => {
     });
   });
 
+  it('behält beim ITW die letzte Wahl, wie das Spiel sie meldet', async () => {
+    app.assignments = [];
+    app.vehicles = [{ ...app.vehicles[0], game_vehicle_id: '42_ITW_1', name: '42-ITW-1', type: 'ITW', status: 2, modes: 'Mit Notarzt,Ohne Notarzt', mode: 'Mit Notarzt' }];
+    app.dispatchVehicleIds = [4];
+    mocks.api.mockImplementation(async (action: string) => (action === 'state' ? { vehicles: app.vehicles } : { feedback: [] }));
+    render(CurrentEventPanel);
+    const mode = () => screen.getByRole<HTMLSelectElement>('combobox', { name: /^Ausrückmodus/ });
+    expect(mode().value).toBe('Mit Notarzt');
+
+    await fireEvent.change(mode(), { target: { value: 'Ohne Notarzt' } });
+    await fireEvent.click(screen.getByRole('button', { name: /^Alarmieren/ }));
+
+    await waitFor(() =>
+      expect(mocks.api).toHaveBeenCalledWith('events_assign', expect.objectContaining({ modes: { 4: 'Ohne Notarzt' } })),
+    );
+    await waitFor(() => expect(app.dispatchVehicleIds).toEqual([]));
+    app.vehicles = [{ ...app.vehicles[0], mode: 'Ohne Notarzt' }];
+    app.dispatchVehicleIds = [4];
+    await waitFor(() => expect(mode().value).toBe('Ohne Notarzt'));
+    // Im Spiel wieder auf mit Notarzt gestellt.
+    app.vehicles = [{ ...app.vehicles[0], mode: 'Mit Notarzt' }];
+    await waitFor(() => expect(mode().value).toBe('Mit Notarzt'));
+  });
+
   it('zeigt ohne Suchtext alle verfügbaren Fahrzeuge im Dropdown', async () => {
     app.assignments = [];
     app.vehicles = Array.from({ length: 12 }, (_, index) => ({

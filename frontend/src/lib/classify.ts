@@ -61,6 +61,12 @@ export function isHiddenUnit(v: Pick<Vehicle, 'game_vehicle_id'>): boolean {
   return HIDDEN_IDS.has(idOf(v));
 }
 
+// Vorauswahl des Ausrückmodus: was das Spiel meldet, sonst der zuletzt alarmierte, sonst der erste.
+export function defaultMode(v: Pick<Vehicle, 'modes' | 'mode'>, remembered?: string): string {
+  const options = v.modes?.split(',') ?? [];
+  return [v.mode, remembered].find((mode) => mode && options.includes(mode)) ?? options[0] ?? '';
+}
+
 export function alarmVehicleCount(v: Pick<Vehicle, 'game_vehicle_id' | 'modes'>, mode?: string): number {
   if (!isHiddenUnit(v)) return 1;
   const value = Number((mode || v.modes?.split(',')[0] || '').trim());
