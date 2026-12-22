@@ -87,8 +87,6 @@ p { margin: 0 0 14px; max-width: 72ch; }
 [data-gross] { cursor: zoom-in; }
 .karte { display: grid; grid-template-columns: minmax(0, 760px) minmax(300px, 1fr); gap: 32px; margin-top: 20px; }
 .plan { position: sticky; top: 84px; align-self: start; }
-/* The picture has a white strip next to the tab at its top edge. */
-.karte-gross img, [data-farbe=dunkel] .plan img { clip-path: polygon(0 0, 23.4% 0, 23.4% 2.3%, 100% 2.3%, 100% 100%, 0 100%); }
 .plan > img { display: block; width: 100%; height: auto; }
 .plan button { position: absolute; transform: translate(-50%, -50%); min-width: 40px; height: 34px; padding: 0 8px; font-weight: 700; font-size: 18px; line-height: 1; color: #fff; background: var(--rotgrund); border: 2px solid #fff; border-radius: 3px; }
 .plan button:hover { background: #a80000; }

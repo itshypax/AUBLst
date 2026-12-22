@@ -10,7 +10,7 @@ const ELW = 'Alarmstufe erhöhen, Rettungsmittelknappheit, Notarztbegleitung red
 
 // x und y: Lage auf dem Stadtplan in Prozent. springer: Fahrzeuge aus dem Pool, frei: Größe des Pools.
 const WACHEN = [
-  { id: '1', anker: 'wache-1', name: 'Feuer- und Rettungswache 1', ort: 'Innenstadt', bild: 'Wache-1-Innenstadt', x: 39.7, y: 80.1,
+  { id: '1', anker: 'wache-1', name: 'Feuer- und Rettungswache 1', ort: 'Innenstadt', bild: 'Wache-1-Innenstadt', x: 38.8, y: 80.1,
     text: ['Die Wache 1 liegt im Süden der Karte. Zum Löschzug gehören hier zwei HLF: Das erste fährt mit sechs Kräften, das zweite mit vier und hat die Tierrettungsbox dabei.',
       'Der KdoW ist mit dem B-Dienst besetzt. Er steht zu Beginn jeder Runde an der Wache oder an einem festen Ort in der Stadt, aber nie am selben wie der OrgL.'],
     poolText: 'GW-AS und GW-SAN teilen sich zwei Springer. Solange eins der beiden Fahrzeuge unterwegs ist, bleibt das andere stehen. Erst bei erhöhter Alarmstufe rücken beide aus.',
@@ -23,7 +23,7 @@ const WACHEN = [
     ['1-RTW-1', '1-RTW-1', RTW, ''],
     ['1-GW-AS-1', '1-GW-AS-1', '2 Feuerwehrleute', '20 Atemschutzgeräte, 10 CSA Form III, 10 CSA Form II'],
     ['1-GW-SAN-1', '1-GW-SAN-1', '2 Feuerwehrleute', 'Zelt, 5 Spineboards']] },
-  { id: '2', anker: 'wache-2', name: 'Feuer- und Rettungswache 2', ort: 'Bahnstadt', bild: 'Wache-2', x: 17.9, y: 19.4,
+  { id: '2', anker: 'wache-2', name: 'Feuer- und Rettungswache 2', ort: 'Bahnstadt', bild: 'Wache-2', x: 18.6, y: 19.8,
     text: ['Die Wache 2 steht in der Bahnstadt im Nordwesten. Sie ist für schwere technische Hilfe zuständig: Rüstwagen, Wechsellader mit Kran und der Abrollbehälter Rüst sind hier untergebracht. Das zweite Löschfahrzeug im Zug ist das TLF.',
       'Der Intensivtransportwagen 2-ITW-9 fährt nur bei erhöhter Alarmstufe. Er rückt mit einer Kraft aus und holt Notarzt und Notfallsanitäter unterwegs ab.'],
     poolText: 'RW, TLF und der zweite RTW teilen sich vier Springer. Der RW lässt sich vor der Alarmierung auf vier oder zwei Kräfte stellen. Sind keine vier frei, fährt er mit zwei.',
@@ -40,7 +40,7 @@ const WACHEN = [
     ab: [['AB-Rüst', 'AB-Ruest', '', 'Rettungsplattform, Rüsthölzer, Eingleiswerkzeug'],
       ['AB-Pumpe', 'AB-Pumpe', '', 'Wasser aus offenem Gewässer'],
       ['AB-Dekon-P', 'AB-Dekon-P', '', 'Dekontamination für Unverletzte']] },
-  { id: '3', anker: 'wache-3', name: 'Feuer- und Rettungswache 3', ort: 'Hafen', bild: 'Wache-3', x: 62.6, y: 18,
+  { id: '3', anker: 'wache-3', name: 'Feuer- und Rettungswache 3', ort: 'Hafen', bild: 'Wache-3', x: 62.9, y: 15.6,
     text: ['Die Wache 3 im Hafen ist ein Neubau. Beide RTW stehen in einer eigenen Halle und fahren seitlich auf den Förstermoor aus. Statt einer Drehleiter gibt es hier das Teleskopmastfahrzeug. Ihr Schwerpunkt sind Gefahrgut und Wasserrettung.',
       'Auf dem ELW fährt der U-Dienst. Er kann ausgetretene Gefahrstoffe erkunden. Kleinlöschboot und Feuerlöschboot liegen am Anleger im Hafen und werden vom Personal der Wache besetzt.'],
     poolText: 'Einen Springerpool hat die Wache nicht. Nur beim GW-W gibt es eine Wahl: mit Tauchern und D-Dienst zu viert oder ohne Taucher zu zweit.',
@@ -57,7 +57,7 @@ const WACHEN = [
     ab: [['AB-Gefahrgut', 'AB-Gefahrgut', '', '2 CSA Form III, 2 CSA Form II, 10 Sack Bindemittel, Abdichtmaterial, Fässer'],
       ['AB-Mulde', 'AB-Mulde', '', '6000 l Wasser, ausgebrannte Elektroautos, 42 Plätze für Holzkisten'],
       ['AB-Bindemittel', 'AB-Bindemittel', '', 'Bindemittel für Gewässer']] },
-  { id: '4', anker: 'wache-4', name: 'Feuerwache 4', ort: 'Neustadt', bild: 'Wache-4-Neustadt', x: 94, y: 43,
+  { id: '4', anker: 'wache-4', name: 'Feuerwache 4', ort: 'Neustadt', bild: 'Wache-4-Neustadt', x: 92, y: 44.2,
     text: ['Die Feuerwache 4 liegt am östlichen Kartenrand in der Neustadt. Neben ELW, HLF und Drehleiter stehen hier das VLF und die Sonderfahrzeuge für Personensuche und Kampfmittelbeseitigung. Auch die Leitstelle Florian Auenburg hat hier ihren Sitz.',
       'Der organisatorische Leiter Rettungsdienst (OrgL) gehört zur Wache, muss dort aber nicht sein: Zu Beginn jeder Runde steht das Fahrzeug an einem von sechs Orten, fünf davon in der Stadt. Was der OrgL kann, steht im Kapitel <a href="#orgl">Rettungsdienst und OrgL</a>.'],
     poolText: 'Vier Springer teilen sich VLF, GW-RH und KMB. Das VLF lässt sich vor der Alarmierung auf vier oder zwei Kräfte stellen. Mit zwei bleibt Personal für GW-RH oder KMB übrig. Sind keine vier Springer frei, fährt es mit zwei.',
@@ -84,7 +84,7 @@ const WACHEN = [
     text: ['Die Domenik Hansen Klinik im Süden hieß in der Grundmod Hanseklinik. Dort stehen ein Notarzteinsatzfahrzeug und der Intensivtransportwagen. Weil die Besatzung aus dem Klinikbetrieb kommt, dauert das Ausrücken länger: 20 bis 40 Sekunden beim NEF und 60 bis 90 Sekunden beim ITW.'], fz: [
     ['42-NEF-1', '42-NEF-1', NEF, ''],
     ['42-ITW-1', '42-ITW-1', '1 Notarzt, 2 Notfallsanitäter', 'Infektionstransport']] },
-  { id: '21', anker: 'wache-21', name: 'Notarztwache 21', ort: 'Universitätsklinikum', bild: 'Notarztwache-21-Uniklinik', x: 22.6, y: 12.4,
+  { id: '21', anker: 'wache-21', name: 'Notarztwache 21', ort: 'Universitätsklinikum', bild: 'Notarztwache-21-Uniklinik', x: 20.4, y: 9.3,
     text: ['Das NEF der Uniklinik steht in einer Garage unter dem Hubschrauberlandeplatz. Oben ist Christoph Auenburg stationiert, eine H145 des ADAC, die in der Grundmod Christoph 82 hieß. Der Hubschrauber startet 90 bis 149 Sekunden nach dem Alarm, aber nur zwischen 8 und 18 Uhr.'], fz: [
     ['21-NEF-1', '21-NEF-1', NEF, ''],
     ['Christoph Auenburg', 'Christoph-82', RTH, 'nur von 8 bis 18 Uhr, nicht bei Unwetter']] },
