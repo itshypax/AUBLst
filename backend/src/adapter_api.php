@@ -12,6 +12,7 @@ const ADAPTER_ROUTES = [
     'GET /v1/session/commands' => ['commands_pending', true],
     'POST /v1/session/commands/ack' => ['commands_ack', true],
     'POST /v1/session/log' => ['adapter_log', true],
+    'POST /v1/session/crash' => ['crash_log', true],
     // Mod-Download für den Hub, ohne Sitzung.
     'POST /v1/mods/catalog' => ['mod_catalog', false],
     'POST /v1/mods/{mod_id}/versions/{version}/manifest' => ['mod_manifest', false],
@@ -27,6 +28,7 @@ const ADAPTER_ROUTES = [
     // v2: ein Takt pro Sekunde statt sync, Befehle, Ack und Log einzeln.
     'POST /v2/sessions' => ['session_create', false],
     'POST /v2/session/tick' => ['session_tick', true],
+    'POST /v2/session/crash' => ['crash_log', true],
 ];
 
 // Nur diese Mods sprechen v2, alle anderen bleiben bei v1.

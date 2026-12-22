@@ -341,6 +341,16 @@ CREATE TABLE IF NOT EXISTS session_log (
   INDEX idx_session_log_created (created_at)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS session_crashes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  session_id INT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  size INT NOT NULL,
+  log MEDIUMBLOB NOT NULL,
+  INDEX idx_session_crash_session (session_id),
+  INDEX idx_session_crash_created (created_at)
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS stat_sessions (
   session_id INT PRIMARY KEY,
   mod_id VARCHAR(255) NULL,

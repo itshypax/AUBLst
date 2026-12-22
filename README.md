@@ -208,10 +208,15 @@ Eigene Kürzel kommen in eine `groups.json` neben der `index.html`
   Sitzung). Der Adapter kürzt vorher Benutzerpfade zu `~` und ersetzt
   IP-Adressen; PIN, Spielernamen und Zeilen aus der `logfile.txt` schickt er
   nicht mit. Die Einträge bleiben 24 Stunden, auch wenn die Sitzung früher
-  verfällt. Ab Adapter 1.5 kommt alle fünf Sekunden ein Aufruf, auch ohne
+  verfällt, mit einem Absturz-Log 14 Tage. Ab Adapter 1.5 kommt alle fünf Sekunden ein Aufruf, auch ohne
   Einträge, mit `status: {game, round, version}`: ob `Em4.exe` läuft und die
   Mod in einer Runde ist. Die Leitstelle zeigt das in der Kopfzeile und meldet
   den Adapter nach 15 Sekunden ohne Aufruf als offline.
+- `POST api.php?action=crash_log`: das Ende der `logfile.txt`, nachdem das Spiel
+  abgestürzt ist (`{time, log}`, `log` mit gzip gepackt und in Base64, entpackt
+  höchstens 3 MB, 5 je Sitzung). Der Hub schickt höchstens die letzten 2 MB und
+  nimmt Benutzerpfade, IP-Adressen und Spielernamen vorher heraus. Der Server
+  hebt es 14 Tage auf.
 
 Ab Adapter 1.5 gibt es dieselben Aufrufe auch als Adapter-API v1 unter
 `backend/adapter.php/v1/…`, beschrieben in `backend/adapter-api.yaml`
@@ -225,13 +230,15 @@ Ab Adapter 1.5 gibt es dieselben Aufrufe auch als Adapter-API v1 unter
 | `GET /v1/session/commands?last_id=0` | `commands_pending` |
 | `POST /v1/session/commands/ack` | `commands_ack` |
 | `POST /v1/session/log` | `adapter_log` |
+| `POST /v1/session/crash` | `crash_log` |
 
 `capabilities` meldet die API mit `adapter_api` (1 oder 2). Fehlt das Feld, bleibt der
 Adapter bei den `?action=`-Aufrufen oben, die weiter unverändert gelten.
 
 Für Auenburg+ (Mod-ID `AUBPlus`) gibt es zusätzlich v2. Der Hub schickt dann
 statt Sync, Befehlsabruf, Quittung und Log nur noch einen Takt an
-`POST /v2/session/tick` (Sitzung anlegen über `POST /v2/sessions`). Die Antwort
+`POST /v2/session/tick` (Sitzung anlegen über `POST /v2/sessions`, Absturz-Log
+über `POST /v2/session/crash`). Die Antwort
 bringt die neuen Befehle. Fehler kommen unter `/v2/` als Objekt mit `code`,
 `message` und `retry`. Bei `retry: true` (etwa Datenbank nicht erreichbar) hebt
 der Hub die Spieldaten auf, statt sie nach einigen Versuchen zu verwerfen.
@@ -253,8 +260,11 @@ Hubs, die v2 nicht kennen, und alle anderen Mods bleiben bei v1.
 - `POST api.php?action=metrics_summary` – Tagesaggregate der letzten 30 Tage
   für die Zentrale; braucht `operator_key` (siehe `OPERATOR_KEY`).
 - `POST api.php?action=session_log_list`: die neuesten 5000 Adapter-Log-Einträge
-  der letzten 24 Stunden, je Sitzung gruppiert und nach Level filterbar;
-  braucht ebenfalls `operator_key`.
+  der letzten 24 Stunden, je Sitzung gruppiert und nach Level filterbar, dazu
+  noch einmal so viele von Sitzungen mit Absturz-Log; braucht ebenfalls
+  `operator_key`.
+- `POST api.php?action=session_crash_get`: ein Absturz-Log (`{id}`) als Text,
+  ebenfalls mit `operator_key`.
 - `POST api.php?action=admin_mods` / `mods_put` – Mods auflisten und Name oder
   Kartenbild setzen; `mods_put` ohne `image_base64` ändert nur den Namen.
 - `POST api.php?action=admin_sessions` / `admin_session_delete` – laufende

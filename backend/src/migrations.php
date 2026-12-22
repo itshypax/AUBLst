@@ -396,8 +396,23 @@ function migration_definitions(): array {
             if (!database_index_exists($pdo, 'mod_versions', 'uniq_mod_channel_version')) $changes[] = 'ADD UNIQUE KEY uniq_mod_channel_version (channel_id, version)';
             if ($changes) $pdo->exec('ALTER TABLE mod_versions ' . implode(', ', $changes));
         },
+        '2026122201_session_crashes' => static function (PDO $pdo): void {
+            $pdo->exec(SESSION_CRASHES_TABLE);
+        },
     ];
 }
+
+// Steht auch so in schema.sql. Kein Fremdschlüssel, wie bei session_log: Das Absturz-Log
+// überlebt seine Sitzung. log ist mit gzip gepackt, size die Länge davor.
+const SESSION_CRASHES_TABLE = "CREATE TABLE IF NOT EXISTS session_crashes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    session_id INT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    size INT NOT NULL,
+    log MEDIUMBLOB NOT NULL,
+    INDEX idx_session_crash_session (session_id),
+    INDEX idx_session_crash_created (created_at)
+) ENGINE=InnoDB";
 
 // Steht auch so in schema.sql.
 const MOD_CHANNEL_CODES_TABLE = "CREATE TABLE IF NOT EXISTS mod_channel_codes (

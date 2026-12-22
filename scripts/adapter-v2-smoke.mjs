@@ -1,5 +1,7 @@
 // Prüft die Adapter-API v2 gegen einen laufenden Server mit Datenbank:
 // Takt mit Sync, Ack und Befehlen, Fehlerformat, und dass v1 unverändert antwortet.
+import { gzipSync } from "node:zlib";
+
 const apiBase = process.argv[2] ?? "http://127.0.0.1:8080/backend/api.php";
 const adapterBase = apiBase.replace(/api\.php$/, "adapter.php");
 
@@ -79,6 +81,12 @@ const otherMod = await request(`${adapterBase}/v2/session/tick`, {
 check(otherMod.status === 422 && otherMod.data.error?.field === "mod_id", "Fremde Mod wird nicht abgewiesen");
 const noToken = await request(`${adapterBase}/v2/session/tick`, { body: {} });
 check(noToken.status === 401 && noToken.data.error?.code === "unauthorized", "v2 ohne Code nicht 401 mit Fehlerobjekt");
+
+const crash = (body) => request(`${adapterBase}/v2/session/crash`, { token, body });
+const crashed = await crash({ log: gzipSync("!GameLoop : 1 seconds\n").toString("base64"), time: new Date().toISOString() });
+check(crashed.status === 200 && crashed.data.ok === true, `Absturz-Log: ${JSON.stringify(crashed.data)}`);
+const unpacked = await crash({ log: "GameLoop" });
+check(unpacked.status === 400 && unpacked.data.error?.retry === false, "Ungepacktes Absturz-Log wird nicht abgewiesen");
 
 // v1 bleibt beim Text-Fehler und nimmt den Sync wie bisher.
 const v1Error = await request(`${adapterBase}/v1/session/sync`, { body: {} });

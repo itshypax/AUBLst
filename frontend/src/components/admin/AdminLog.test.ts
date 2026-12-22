@@ -38,5 +38,35 @@ describe('Adapter-Log in der Zentrale', () => {
     expect([...document.querySelectorAll('li .text')].map((cell) => cell.textContent)).toEqual(['Logdatei ~/Spiele/logfile.txt fehlt']);
     await fireEvent.change(screen.getByLabelText('Level'), { target: { value: 'warn' } });
     expect(screen.getByText('Keine Einträge mit diesem Level.')).toBeTruthy();
+    expect(screen.queryByText('Abgestürzt')).toBeNull();
+  });
+
+  it('markiert abgestürzte Sitzungen und lädt ihr Spiel-Log', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, {
+      limit: 5000,
+      limited: false,
+      entries: [
+        { id: 2, session_id: 8, created_at: '2026-12-21 23:10:00', level: 'info', text: 'Ohne Absturz' },
+        { id: 1, session_id: 7, created_at: '2026-12-21 23:07:59', level: 'warn', text: 'Das Spiel ist abgestürzt.' },
+      ],
+      crashes: [{ id: 3, session_id: 7, created_at: '2026-12-21 23:07:58', size: 2097152 }],
+      crash_keep_days: 14,
+    }));
+    const names: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    render(AdminLog, { key: 'geheim' });
+
+    expect((await screen.findByText('Abgestürzt')).closest('summary')?.textContent).toContain('Sitzung 7');
+    expect(screen.getAllByText('Abgestürzt')).toHaveLength(1);
+    expect(screen.getByText(/verfügbar bis 04\.01\./)).toBeTruthy();
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { log: '!GameLoop : 1 seconds' }));
+    await fireEvent.click(screen.getByText('Herunterladen'));
+    await vi.waitFor(() => expect(names).toEqual(['absturz-sitzung-7-20261221230758.txt']));
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ operator_key: 'geheim', id: 3 });
+    expect((vi.mocked(URL.createObjectURL).mock.lastCall?.[0] as Blob).size).toBe(21);
+    click.mockRestore();
   });
 });
