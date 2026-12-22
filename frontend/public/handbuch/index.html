@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handbuch Auenburg+</title>
+<meta name="description" content="Handbuch zur EMERGENCY-4-Submod Auenburg+: Wachen, Fahrzeuge, Springer, OrgL, Hub und Web-Leitstelle.">
+<link rel="icon" href="bilder/logo.png">
+<style>
+:root {
+  --rot: #d90000; --logo: #ff0000; --text: #1d1e20; --leise: #5b5d62; --linie: #d5d5d1; --flaeche: #f2f2f0; --rotflaeche: #fdeceb;
+  font-family: Aptos, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; font-size: 16px; line-height: 1.55; color: var(--text);
+  scroll-padding-top: 88px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; }
+a { color: var(--rot); }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid #1d1e20; outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.kopf { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 24px; height: 64px; background: #fff; border-bottom: 1px solid var(--linie); }
+.kopf::before { content: ""; width: 32px; height: 16px; background: var(--logo); flex: none; }
+.kopf > a { color: var(--text); text-decoration: none; margin-left: -8px; white-space: nowrap; }
+.kopf img { height: 64px; width: 64px; display: block; }
+.suche { position: relative; margin-left: auto; width: min(400px, 45vw); }
+.suche input { width: 100%; height: 40px; padding: 0 12px; font: inherit; border: 1px solid #8b8b86; border-radius: 4px; background: #fff; }
+.treffer { position: absolute; top: 44px; left: 0; right: 0; max-height: 60vh; overflow: auto; margin: 0; padding: 4px 0; list-style: none; background: #fff; border: 1px solid #8b8b86; border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.treffer button { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: center; width: 100%; padding: 6px 12px; text-align: left; background: none; border: 0; }
+.treffer button:hover, .treffer button:focus-visible { background: var(--flaeche); outline-offset: -3px; }
+.treffer img { width: 72px; height: 40px; object-fit: contain; }
+.treffer b, .treffer span { display: block; line-height: 1.3; }
+.treffer span { font-size: 14px; color: var(--leise); }
+.treffer p { margin: 8px 12px; }
+
+.rahmen { display: grid; grid-template-columns: 248px minmax(0, 1fr); max-width: 1320px; }
+.inhalt { position: sticky; top: 64px; align-self: start; max-height: calc(100vh - 64px); overflow: auto; padding: 32px 16px 32px 32px; }
+.inhalt ul { list-style: none; margin: 0; padding: 0; }
+.inhalt ul ul { padding-left: 16px; }
+.inhalt li > a { display: block; padding: 4px 0; font-size: 15px; line-height: 1.35; }
+.inhalt li > a { color: var(--text); text-decoration: none; }
+.inhalt li > a:hover { text-decoration: underline; text-decoration-color: var(--rot); text-underline-offset: 4px; }
+.inhalt li > a[aria-current] { color: var(--rot); font-weight: 600; }
+.inhalt summary { display: none; }
+.inhalt .pdf { display: block; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--linie); font-size: 15px; }
+main { padding: 32px 32px 96px; min-width: 0; }
+section + section { margin-top: 72px; }
+h1 { margin: 0 0 12px; font-size: 30px; line-height: 1.2; color: var(--rot); }
+h2 { margin: 36px 0 12px; font-size: 21px; line-height: 1.3; }
+p { margin: 0 0 14px; max-width: 72ch; }
+
+.karte { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: 24px; margin-top: 20px; }
+.plan { position: sticky; top: 84px; align-self: start; }
+.plan > img { display: block; width: 100%; height: auto; }
+.plan button { position: absolute; transform: translate(-50%, -50%); min-width: 40px; height: 34px; padding: 0 8px; font-weight: 700; font-size: 18px; line-height: 1; color: #fff; background: var(--rot); border: 2px solid #fff; border-radius: 3px; }
+.plan button:hover { background: #a80000; }
+.plan button[aria-pressed=true] { background: #1d1e20; }
+.wache > img { display: block; width: 100%; height: 190px; object-fit: contain; object-position: left center; }
+.wache h2 { margin: 12px 0 0; }
+.wache > p { margin: 0 0 8px; color: var(--leise); }
+.wache ul { list-style: none; margin: 0 0 12px; padding: 0; }
+.wache li { display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--linie); line-height: 1.3; }
+.wache li.ziel { background: var(--rotflaeche); }
+.wache li img { width: 76px; height: 42px; object-fit: contain; }
+.wache li span { display: block; font-size: 14px; color: var(--leise); }
+
+.gebaeude { float: right; width: 34%; height: 270px; object-fit: contain; object-position: right top; margin: -40px 0 0 32px; }
+section h2, section table { clear: right; }
+table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 2px; margin: 0 -2px 16px; }
+th { padding: 8px 12px; background: var(--rot); color: #fff; text-align: left; }
+th:nth-child(1) { width: 132px; } th:nth-child(2) { width: 172px; } th:nth-child(3) { width: 32%; }
+td { padding: 8px 12px; background: var(--flaeche); vertical-align: middle; }
+td:first-child { font-weight: 600; }
+td:first-child b { white-space: nowrap; }
+.fz td span { display: block; } .fz.ab th:nth-child(3) { width: auto; }
+
+td img { display: block; width: 144px; height: 76px; object-fit: contain; }
+tr:target td, tr.ziel td { background: var(--rotflaeche); }
+
+.springer { border: 1px solid var(--linie); border-left: 8px solid var(--rot); padding: 16px 20px; margin: 20px 0; }
+.springer h3 { margin: 0 0 4px; font-size: 17px; }
+.plaetze { display: flex; align-items: center; gap: 6px; margin: 12px 0; }
+.plaetze i { width: 28px; height: 28px; border: 2px solid var(--rot); border-radius: 3px; }
+.plaetze i.frei { background: var(--rot); }
+.plaetze span { margin-left: 8px; }
+.wahl { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.wahl button { min-height: 36px; padding: 0 12px; font-size: 15px; background: #fff; border: 1px solid #8b8b86; border-radius: 4px; }
+.wahl button:hover { background: var(--flaeche); }
+.wahl button[aria-pressed=true] { background: var(--rot); border-color: var(--rot); color: #fff; }
+.funde { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px; margin: 0; padding: 0; list-style: none; }
+.funde a { display: block; height: 100%; padding: 10px 12px; background: var(--flaeche); color: var(--text); text-decoration: none; line-height: 1.35; }
+.funde a:hover { background: var(--rotflaeche); }
+.funde img { display: block; width: 100%; height: 84px; object-fit: contain; margin-bottom: 8px; }
+.funde b, .funde span { display: block; } .funde span { font-size: 15px; }
+.lage { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 12px 0; }
+.lage label { display: grid; gap: 4px; }
+.lage input { width: 100%; height: 36px; padding: 0 10px; font: inherit; border: 1px solid #8b8b86; border-radius: 4px; }
+.folge { margin: 0; padding: 0; list-style: none; }
+.folge li { display: grid; grid-template-columns: 220px 1fr; gap: 16px; padding: 8px 0; border-top: 1px solid var(--linie); }
+.folge li.ja b { color: var(--rot); }
+.liste th:nth-child(n), .liste td:nth-child(n) { width: auto; } .liste th:first-child { width: 34%; }
+.liste.pool th:nth-child(1) { width: 24%; } .liste.pool th:nth-child(2) { width: 18%; }
+.liste td { vertical-align: top; }
+.liste td img, .liste td svg { width: 36px; height: 36px; display: block; }
+.symbole th:first-child { width: 96px; }
+main ul.punkte, main ol { margin: 0 0 14px; padding-left: 24px; max-width: 72ch; } .punkte li, ol li { margin-bottom: 6px; }
+code { font-family: Consolas, monospace; font-size: .94em; }
+.titelseite, .druckinhalt { display: none; }
+.zeile { display: grid; grid-template-columns: 96px 120px 1fr auto; gap: 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--linie); }
+.zeile img { width: 96px; height: 50px; object-fit: contain; }
+.zeile button, .zeile select, .springer label { font-size: 15px; }
+.zeile select { height: 32px; margin-left: 6px; }
+.zeile button { min-width: 116px; height: 36px; border: 1px solid var(--rot); border-radius: 4px; background: #fff; color: var(--rot); font-weight: 600; }
+.zeile button[aria-pressed=true] { background: var(--rot); color: #fff; }
+.zeile button:disabled { border-color: #b9b9b4; color: var(--leise); cursor: not-allowed; }
+.nur-druck, .nur-druck-tabelle { display: none; }
+.druckliste { columns: 2; column-gap: 8mm; margin: 6mm 0 0; padding: 0; list-style: none; }
+.druckliste li { display: grid; grid-template-columns: 9mm 1fr; padding: 1mm 0; break-inside: avoid; }
+.druckliste b { color: var(--rot); }
+
+@media (max-width: 1000px) {
+  .rahmen { display: block; }
+  .inhalt { top: 64px; z-index: 9; padding: 0 16px; background: #fff; border-bottom: 1px solid var(--linie); }
+  .inhalt summary { display: block; padding: 10px 0; font-weight: 600; cursor: pointer; } .inhalt summary::before { content: "+"; display: inline-block; width: 20px; color: var(--rot); } details[open] > summary::before { content: "\2212"; }
+  .inhalt details[open] { padding-bottom: 16px; } :root { scroll-padding-top: 124px; }
+  .karte { grid-template-columns: minmax(0, 1fr); } .plan { position: relative; top: 0; }
+}
+@media screen and (max-width: 1180px) {
+  .fz td { font-size: 15px; } .fz th:nth-child(2) { width: 132px; } .fz td img { width: 108px; }
+}
+@media screen and (max-width: 760px) {
+  .liste { table-layout: auto; } .liste th, .liste td { padding: 8px; } .liste th:nth-child(n), .liste.pool th:nth-child(n) { width: auto; } .pool td:first-child { white-space: nowrap; }
+  .kopf { gap: 12px; } .kopf::before { width: 12px; } .kopf > a { margin: 0; } .kopf > a span { display: none; } .kopf img { width: 48px; height: 48px; margin-right: 8px; }
+  main { padding: 24px 16px 64px; } h1 { font-size: 25px; } .gebaeude { float: none; display: block; width: 100%; height: 240px; margin: 0 0 16px; object-position: left; }
+  .plan button { min-width: 28px; height: 26px; padding: 0 5px; font-size: 14px; }
+  .fz thead { display: none; } .fz, .fz tbody { display: block; }
+  .fz tr { display: grid; grid-template-columns: 112px 1fr; margin-bottom: 2px; background: var(--flaeche); padding: 8px; column-gap: 12px; }
+  .fz tr:target, .fz tr.ziel { background: var(--rotflaeche); }
+  .fz td { padding: 0; background: none !important; }
+  .fz td:nth-child(2) { grid-column: 1; grid-row: 1 / 4; align-self: center; } .fz td img { width: 112px; height: 60px; }
+  .fz td:not(:nth-child(2)) { grid-column: 2; } .fz td:nth-child(3) { padding-bottom: 6px; }
+  .folge li { grid-template-columns: 1fr; gap: 0; } .funde { grid-template-columns: 1fr 1fr; }
+  .zeile { grid-template-columns: 72px 1fr auto; gap: 10px; } .zeile img { width: 72px; grid-row: 1 / 3; } .zeile > span { grid-column: 2 / 4; grid-row: 2; } .zeile button { min-width: 100px; }
+}
+
+@page {
+  size: A4; margin: 28mm 18mm 20mm;
+  @top-left-corner { content: ""; background: linear-gradient(#f00, #f00) 0 50% / 13mm 5mm no-repeat; }
+  @top-left { content: "AUENBURG+ SUBMOD für Emergency 4"; font: 9pt Aptos, "Segoe UI", sans-serif; }
+  @top-right { content: ""; width: 16mm; background: url(bilder/logo.png) 100% 50% / 16mm 16mm no-repeat; }
+  @bottom-right-corner { content: counter(page); font: 9pt Aptos, "Segoe UI", sans-serif; color: #fff; text-align: center; background: linear-gradient(#f00, #f00) 100% 40% / 11mm 8mm no-repeat; padding-left: 7mm; padding-bottom: 4mm; }
+}
+@page titel { margin: 0; @top-left-corner { content: none; background: none; } @top-left { content: none; } @top-right { content: none; background: none; } @bottom-right-corner { content: none; background: none; } }
+@media print {
+  :root { font-size: 10.5pt; line-height: 1.4; }
+  * { print-color-adjust: exact; }
+  .kopf, .inhalt, .nur-web, .wache { display: none !important; }
+  .nur-druck { display: block; } .nur-druck-tabelle { display: table; }
+  .rahmen, .karte { display: block; } main { padding: 0; }
+  section { margin: 0 !important; break-before: page; } section.kurz { break-before: auto; break-inside: avoid; margin-top: 12mm !important; } a { color: inherit; text-decoration: none; }
+  h1 { font-size: 16pt; } h2 { font-size: 12.5pt; margin: 14pt 0 6pt; break-after: avoid; } p { max-width: none; margin-bottom: 7pt; }
+  .plan { position: relative; top: 0; width: 146mm; margin: 0 auto; } .plan button { min-width: 8mm; height: 6.5mm; font-size: 10pt; border-width: 1pt; padding: 0 1mm; background: var(--rot) !important; }
+  .gebaeude { float: right; width: 58mm; height: 44mm; margin: -8mm 0 0 6mm; }
+  tr { break-inside: avoid; } th, td { padding: 3pt 6pt; } td img { height: 13mm; width: 28mm; } th:nth-child(1) { width: 32mm; } th:nth-child(2) { width: 34mm; } th:nth-child(3) { width: 46mm; }
+ .springer { border: 0; padding: 0; margin: 0; }
+  .titelseite { display: block; page: titel; break-after: page; height: 296mm; padding: 24mm 22mm 0; position: relative; }
+  .titelseite img { display: block; } .titelseite .zeichen { width: 58mm; height: 58mm; }
+  .titelseite h1 { font-size: 40pt; margin: 12mm 0 2mm; } .titelseite p { font-size: 15pt; margin: 0; } .titelseite .stand { font-size: 11pt; margin-top: 8mm; color: var(--leise); }
+  .titelseite .foto { position: absolute; right: 14mm; bottom: 34mm; width: 138mm; } .titelseite::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 22mm; background: var(--logo); }
+  .druckinhalt { display: block; } .druckinhalt ul { list-style: none; margin: 0; padding: 0; } .druckinhalt ul ul { padding-left: 8mm; }
+  .druckinhalt a { display: flex; gap: 3mm; padding: 1.3mm 0; } .druckinhalt a::before { content: ""; order: 1; flex: 1; border-bottom: 1px dotted #8b8b86; margin-bottom: 1.4mm; } .druckinhalt i { order: 2; font-style: normal; }
+  main ul.punkte, main ol { max-width: none; } .fz .extra span { display: inline; } .fz .extra span:not(:last-child)::after { content: ", "; }
+  h2, h1 { break-after: avoid; } .paar { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<header class="kopf">
+  <a href="#vorwort"><b>AUENBURG+</b> <span>Handbuch für Emergency 4</span></a>
+  <div class="suche" role="search">
+    <input id="suche" type="search" placeholder="Fahrzeug, Ausrüstung oder Thema suchen" aria-label="Fahrzeug, Ausrüstung oder Thema suchen" autocomplete="off">
+    <ul class="treffer" id="treffer" hidden></ul>
+  </div>
+  <img src="bilder/logo.png" alt="">
+</header>
+
+<div class="titelseite">
+  <img class="zeichen" src="bilder/logo.png" alt="">
+  <h1>Handbuch</h1>
+  <p><b>AUENBURG+ SUBMOD</b> für Emergency 4</p>
+  <p class="stand" id="stand"></p>
+  <img class="foto" src="bilder/Wache-4-Neustadt.webp" alt="">
+</div>
+<div class="druckinhalt"><h1>Inhalt</h1><ul id="druckinhalt"></ul></div>
+
+<div class="rahmen">
+  <nav class="inhalt" aria-label="Inhalt"><details id="klappe" open><summary>Inhalt</summary><ul id="inhalt"></ul><a class="pdf" href="Handbuch-Auenburg-Plus.pdf">Als PDF herunterladen</a></details></nav>
+  <main>
+    <section id="vorwort">
+      <h1>Vorwort</h1>
+      <p>Auenburg+ ist eine Submod für die Auenburg-Modifikation (AUBMP V1.1) von OG Experience und läuft nur zusammen mit ihr. Sie bringt eine eigene Web-Leitstelle mit Alarmmonitor mit, dazu neue Wachen und Fahrzeuge, einen organisatorischen Leiter Rettungsdienst und den Hub, der alles installiert und aktuell hält.</p>
+      <p>Dieses Handbuch beschreibt nur, was neu oder anders ist. Alles Übrige steht im Handbuch der Auenburg-Modifikation und gilt weiter. Auch die Alarmierung funktioniert wie gewohnt: ohne Leitstelle über die Gruppen 1 bis 6, mit Leitstelle alarmiert der Disponent und jeder Spieler sieht seine Einsätze in Gruppe 6.</p>
+      <p id="versionstext"></p>
+      <h2>Neue Namen</h2>
+      <p>Einige Wachen und Fahrzeuge heißen anders als in der Grundmod:</p>
+      <table class="liste">
+        <thead><tr><th>Grundmod</th><th>Auenburg+</th></tr></thead>
+        <tbody>
+          <tr><td>Rettungsdienst der Wache 2 an der Uniklinik</td><td>Notarztwache 21, zum Beispiel 21-NEF-1</td></tr>
+          <tr><td>Rettungsdienst der Wache 4</td><td>Rettungswache 41 des ASB</td></tr>
+          <tr><td>Hanseklinik mit Notarztwache 5</td><td>Domenik Hansen Klinik mit Notarztwache 42</td></tr>
+          <tr><td>Rettungswachen 72 und 74</td><td>Rettungswachen 6 und 7</td></tr>
+          <tr><td>Christoph 82</td><td>Christoph Auenburg</td></tr>
+          <tr><td>Christoph 84</td><td>Christoph 112</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="installation">
+      <h1>Installation mit dem Hub</h1>
+      <p>Installiert und aktualisiert wird die Submod über den Auenburg+ Hub. Er stellt auch die Verbindung zwischen Spiel und Leitstelle her. Der Hub ist eine einzelne Datei, <code>AUBPlusHub.exe</code>, und muss selbst nicht installiert werden.</p>
+      <ol>
+        <li>Zuerst die Auenburg-Modifikation V1.1 installieren, wie es in ihrem Handbuch steht. Im Ordner <code>Mods</code> muss danach der Ordner <code>AUBMP</code> liegen.</li>
+        <li><code>AUBPlusHub.exe</code> von <a href="https://github.com/itshypax/AUBLstAdapter/releases/latest">github.com/itshypax/AUBLstAdapter</a> laden und starten. Der Hub sucht den Spielordner selbst. Findet er ihn nicht, lässt er sich von Hand auswählen.</li>
+        <li>Im Tab „Submod“ auf „Installieren“ klicken. Kanäle, die nicht öffentlich sind, erscheinen dort erst nach der Anmeldung mit Discord oder über „Mit Code hinzufügen“.</li>
+        <li>Das Spiel über „Spiel starten“ öffnen. Der Hub lädt die Mod dabei gleich mit.</li>
+      </ol>
+      <p>Für den Mehrspieler müssen alle Mitspieler dieselbe Version haben.</p>
+      <h2>Die Tabs im Hub</h2>
+      <table class="liste">
+        <thead><tr><th>Tab</th><th>Was dort geht</th></tr></thead>
+        <tbody>
+          <tr><td>Leitstelle</td><td>Code für die Web-Leitstelle anfordern, auf Wunsch mit PIN, Link kopieren oder im Browser öffnen</td></tr>
+          <tr><td>Submod</td><td>Auenburg+ installieren, aktualisieren und reparieren</td></tr>
+          <tr><td>Spiel</td><td>Auflösung, Grafik und Ton aus der <code>em4.cfg</code> ändern, solange das Spiel geschlossen ist. Außerdem steht hier, ob Speicher-Patch und GUI eingerichtet sind.</td></tr>
+          <tr><td>Neuigkeiten</td><td>Änderungen der letzten Versionen</td></tr>
+        </tbody>
+      </table>
+      <h2>Aktualisieren und reparieren</h2>
+      <p>Gibt es eine neue Version, steht im Tab „Submod“ statt „Installieren“ der Knopf „Aktualisieren“. Geladen wird nur, was sich geändert hat. Stimmt etwas mit den Dateien nicht, stellt „Reparieren“ den veröffentlichten Stand wieder her. Den Ordner <code>Mods\AUBPlus</code> sollte man deshalb nicht von Hand ändern. Sich selbst aktualisiert der Hub beim Start.</p>
+    </section>
+
+    <section id="standorte">
+      <h1>Standorte der Wachen und Kliniken</h1>
+      <p>Auf der Karte liegen vier Wachen der Berufsfeuerwehr, die Rettungswache 41 des ASB, die Notarztwachen 21 und 42 an den beiden Kliniken und die Werkfeuerwehr der Vereinigten Auenburger Werke im Hafen. <span class="nur-web">Ein Klick auf eine Nummer zeigt die Fahrzeuge der Wache.</span></p>
+      <p>Von außerhalb kommen die Freiwilligen Feuerwehren 11 und 31, die Rettungswachen 6 und 7 und Christoph 112. Patienten können auch in die Kliniken Berg und Lichtenau gebracht werden.</p>
+      <div class="karte">
+        <div class="plan" id="plan"><img src="bilder/karte.webp" width="1600" height="1636" alt="Stadtplan von Auenburg"></div>
+        <div class="wache" id="wache" aria-live="polite"></div>
+      </div>
+      <ul class="nur-druck druckliste" id="druckliste"></ul>
+    </section>
+
+    <section id="ausruestung">
+      <h1>Ausrüstung finden</h1>
+      <p>Wo liegt was? <span class="nur-web">Material anklicken, dann erscheinen die Fahrzeuge, die es dabeihaben. Ein Klick auf ein Fahrzeug führt zu seiner Wache.</span> Aufgeführt ist die Beladung, die Auenburg+ zählt oder an bestimmte Fahrzeuge bindet. Atemschutzgeräte, CSA und Bindemittel werden bei jeder Entnahme weniger und auf der Wache wieder aufgefüllt.</p>
+      <div class="nur-web"><div class="wahl" id="material"></div><ul class="funde" id="funde" aria-live="polite"></ul></div>
+      <table class="liste nur-druck-tabelle" id="materialtabelle"></table>
+    </section>
+
+    <section id="springer">
+      <h1>Springer und Alarmstufe</h1>
+      <p>Nicht jedes Fahrzeug hat eine eigene Besatzung. An den Wachen 1, 2 und 4 teilen sich mehrere Fahrzeuge die Springer. Wer zuerst alarmiert wird, bekommt das Personal; kommt ein Fahrzeug zurück, sind seine Springer wieder frei. Ein Fahrzeug kann ausrücken, solange mindestens zwei Springer da sind.</p>
+      <table class="liste pool" id="pooltabelle"></table>
+      <div class="springer nur-web">
+        <h3>Wer kann noch ausrücken?</h3>
+        <div class="wahl" id="poolwahl"></div>
+        <div class="plaetze" id="plaetze" role="status"></div>
+        <div id="planer"></div>
+        <label><input type="checkbox" id="stufe"> Alarmstufe erhöht</label>
+      </div>
+      <h2>Alarmstufe erhöhen</h2>
+      <p>Bei erhöhter Alarmstufe kommt Personal aus der Reserve in die Wachen. Die Springer sind dann nicht mehr begrenzt, und 2-ITW-9 und 41-RTW-9 werden besetzt. Auslösen lässt sie sich am KdoW oder an einem aufgebauten ELW, solange jemand darin sitzt und mindestens eine dieser Bedingungen zutrifft:</p>
+      <ul class="punkte">
+        <li>mehr als 6 Verletzte insgesamt oder mehr als 2 verletzte Einsatzkräfte</li>
+        <li>mehr als 3 brennende Gebäude oder mehr als 20 brennende Objekte</li>
+        <li>mehr als 1 kontaminierte Person</li>
+        <li>mehr als 1 tote Einsatzkraft</li>
+      </ul>
+      <p>Trifft davon nichts mehr zu, endet die Alarmstufe, sobald ein ELW oder der KdoW wieder auf der Wache ist.</p>
+      <h2>Zwei Stufen für den Rettungsdienst</h2>
+      <p>Ab dem neunten Verletzten kann ein aufgebauter ELW oder der OrgL in seinem Fahrzeug die Rettungsmittelknappheit ausrufen. Alle RTW fahren dann mit Sondersignal ins Krankenhaus und stehen dort kürzer. Ab dem elften Verletzten lässt sich zusätzlich die Notarztbegleitung reduzieren: Ein Notarzt muss nur noch bei intensivpflichtigen Patienten mitfahren. Beides endet, wenn die Zahl der Verletzten wieder gesunken und das Führungsfahrzeug eingerückt ist.</p>
+      <div class="springer nur-web">
+        <h3>Was lässt sich gerade auslösen?</h3>
+        <div class="lage" id="lage">
+          <label>Verletzte insgesamt <input type="number" min="0" value="7" id="l-verletzt"></label>
+          <label>davon Einsatzkräfte <input type="number" min="0" value="0" id="l-kraft"></label>
+          <label>brennende Gebäude <input type="number" min="0" value="0" id="l-haus"></label>
+          <label>kontaminierte Personen <input type="number" min="0" value="0" id="l-konta"></label>
+        </div>
+        <ul class="folge" id="folge" aria-live="polite"></ul>
+      </div>
+    </section>
+
+    <section id="rettungsdienst">
+      <h1>Rettungsdienst und OrgL</h1>
+      <h2 id="orgl">Organisatorischer Leiter Rettungsdienst</h2>
+      <p>Der OrgL behält bei vielen Verletzten den Überblick und fährt allein im 4-ORGL-1. Im Mehrspieler gehört das Fahrzeug zum Rettungsdienst-Spieler; gibt es keinen, bekommt es der Spieler der Wache 4. An der Einsatzstelle kann der OrgL</p>
+      <ul class="punkte">
+        <li>eine Patientenablage und eine Verletztensammelstelle einrichten,</li>
+        <li>Patienten sichten und den Notfallrucksack holen,</li>
+        <li>die freien Betten aller Kliniken ansehen,</li>
+        <li>einem beladenen RTW oder ITW in der Nähe eine der vier Kliniken zuweisen.</li>
+      </ul>
+      <p>Die Klinik vergibt er nur, wenn die Leitstelle die Klinikzuweisung eingeschaltet hat und gerade Rettungsmittelknappheit oder eine erhöhte Alarmstufe gilt. Sonst weist die Leitstelle zu.</p>
+      <h2>Kliniken und Transport</h2>
+      <p>Mit Leitstelle bestimmt der Disponent, welche Klinik ein beladener RTW oder ITW anfährt. Hubschrauber und Krankentransportwagen suchen sich ihr Ziel selbst. Ohne Leitstelle wählt man die Klinik wie in der Grundmod am Fahrzeug.</p>
+      <p>Einen infizierten Patienten darf nur ein ITW mitnehmen. RTW kommen erst infrage, wenn an der Einsatzstelle mindestens zwei Infizierte liegen oder ein ITW schon jemanden transportiert.</p>
+      <div class="paar">
+      <h2>Farben des Krankenhaussymbols</h2>
+      <p>Das Kreuz, mit dem ein Fahrzeug zur Klinik geschickt wird, zeigt den Zustand der Patienten an Bord. Sind es mehrere, zählt der schwerste Fall.</p>
+      <table class="liste symbole">
+        <thead><tr><th>Symbol</th><th>Bedeutung</th></tr></thead>
+        <tbody id="kreuze"></tbody>
+      </table>
+      </div>
+      <h2>Hubschrauber</h2>
+      <p>Christoph Auenburg an der Uniklinik startet 90 bis 149 Sekunden nach dem Alarm und fliegt nur zwischen 8 und 18 Uhr. Christoph 112 kommt von außerhalb. Bei Unwetter bleiben beide am Boden, und die Leitstelle gibt eine laufende Alarmierung wieder frei.</p>
+    </section>
+
+    <section id="funktionen">
+      <h1>Weitere Spielfunktionen</h1>
+      <h2>Ausrücken im Zug</h2>
+      <p>Werden ELW, HLF, Drehleiter und zweites Löschfahrzeug einer Wache gemeinsam alarmiert, fahren sie zuerst vor ihre Tore und warten dort aufeinander. Dann rücken sie in fester Reihenfolge mit drei Sekunden Abstand aus. Ein einzeln alarmiertes Fahrzeug fährt sofort los.</p>
+      <h2>Alarm ohne Sondersignal</h2>
+      <p>Die Leitstelle kann Fahrzeuge ohne Sondersignal alarmieren. Die Besatzung lässt sich dann 10 bis 20 Sekunden mehr Zeit.</p>
+      <h2>Anruf und Status 0</h2>
+      <p>Streifenwagen haben mit Leitstelle einen eigenen Knopf mit Telefonhörer (blaue 5). Damit rufen sie an, und in der Leitstelle steht „Anruf“ statt eines Sprechwunschs. Alle anderen Fahrzeuge nutzen weiter Status 5. Ist es dringend, senden sie Status 0, der in der Leitstelle hervorgehoben wird.</p>
+      <h2>Wasserversorgung</h2>
+      <p>Der erste B-Schlauch zwischen Hydrant und Fahrzeug kostet nichts. Jeder weitere nimmt 10 % der Wassermenge weg. Überflurhydranten liefern mehr als Unterflurhydranten.</p>
+      <h2>Rettungsleitern am Kai</h2>
+      <p>Im Hafen gibt es vier feste Leitern an der Kaimauer. Taucher und Strömungsretter steigen darüber ins Wasser und wieder heraus, auch mit einer geretteten Person.</p>
+      <h2>Höhenrettung im Hafen</h2>
+      <p>Der Einsatz Höhenrettung kann auch im Hafen vorkommen. Die verletzte Person liegt dann auf einer der beiden Containerbrücken oder oben auf einem Containerstapel, knapp acht Meter über dem Kai.</p>
+      <h2>Holzkisten verladen</h2>
+      <p>WLF-K und Bauhof-Kran können verschlossene Holzkisten anheben und auf der Pritsche des Bauhof-Krans (10 Plätze) oder im AB-Mulde (42 Plätze) absetzen. Gehört eine Kiste zu einem laufenden Einsatz, lässt sie sich nicht verladen.</p>
+      <h2>Verkehr sperren</h2>
+      <p>Bahn, Autobahn und Schiffsverkehr kann die Leitstelle sperren und wieder freigeben. Ohne Leitstelle sperrt ein aufgebauter ELW den Bahn-, Tram- und Schiffsverkehr.</p>
+      <h2>Debug: Feuer und Ölspuren</h2>
+      <p>Bleibt ein Einsatz hängen, helfen zwei Schalter in Gruppe 6. Sie funktionieren nur mit gedrückter Strg-Taste. „Alle Feuer löschen“ gab es schon, neu ist daneben ein Schalter, der alle sichtbaren Ölspuren entfernt. Danach schließt sich der Einsatz.</p>
+    </section>
+
+    <section id="leitstelle">
+      <h1>Web-Leitstelle</h1>
+      <p>Die Leitstelle läuft im Browser unter <a href="https://game.aublst.de">game.aublst.de</a>. Installieren muss nur der Host etwas, nämlich den Hub. Disponent und Mitspieler brauchen den Code.</p>
+      <ol>
+        <li>Der Host klickt im Hub auf „Code anfordern“. Wer nicht möchte, dass Fremde disponieren, trägt vorher eine PIN ein.</li>
+        <li>Der vierstellige Code oder der kopierte Link geht an die Mitspieler. Ist eine PIN gesetzt, können alle ohne PIN nur zuschauen.</li>
+        <li>Der Host startet das Spiel über den Hub und lässt den Hub offen, bis die Runde vorbei ist.</li>
+      </ol>
+      <h2>Bedienung</h2>
+      <p>Karte, Fahrzeuge, Einsätze, FMS-Log, Sprechwünsche, Krankenhäuser und Brandmeldeanlagen sind eigene Fenster. Über „Anordnung bearbeiten“ lassen sie sich verschieben, vergrößern, entfernen und mehrfach öffnen. Eine Ansicht kann auf dem Server gespeichert und über einen sechsstelligen Code weitergegeben werden.</p>
+      <table class="liste">
+        <thead><tr><th>Aktion</th><th>Ergebnis</th></tr></thead>
+        <tbody>
+          <tr><td>Rechtsklick auf die Karte</td><td>Einsatz an dieser Stelle anlegen</td></tr>
+          <tr><td>Rechtsklick auf ein Fahrzeug</td><td>Auf der Karte zeigen, Klinik zuweisen, einrücken lassen, außer Dienst nehmen (Status 6)</td></tr>
+          <tr><td>Besatzung wählen</td><td>VLF mit oder ohne Springer, RW mit oder ohne Angriffstrupp, GW-W mit oder ohne Taucher. Mit sind es vier Kräfte, ohne zwei.</td></tr>
+          <tr><td>Abrollbehälter wählen</td><td>Jeder Wechsellader kann jeden Abrollbehälter bringen, auch den einer anderen Wache</td></tr>
+          <tr><td>Strg + Enter</td><td>Ausgewählte Fahrzeuge alarmieren</td></tr>
+        </tbody>
+      </table>
+      <h2>Alarmmonitor</h2>
+      <p>Unter <a href="https://game.aublst.de/monitor">game.aublst.de/monitor</a> gibt es für jeden Spieler einen Alarmmonitor, zum Beispiel für den zweiten Bildschirm oder ein Tablet. Er braucht nur den Code und zeigt die Einsätze der gewählten Wachen (1 bis 4 oder RD). Hat ein eigener Spieler den Rettungsdienst, blendet „Ohne Rettungsdienst“ RTW, NEF und KTW aus.</p>
+      <table class="liste">
+        <thead><tr><th>Anzeige am Fahrzeug</th><th>Bedeutung</th></tr></thead>
+        <tbody>
+          <tr><td>2C</td><td>Alarmiert, davor stand das Fahrzeug im Status 2</td></tr>
+          <tr><td>3J</td><td>Sprechaufforderung: Die Leitstelle hat den Sprechwunsch angenommen</td></tr>
+          <tr><td>Name einer Klinik</td><td>Von der Leitstelle zugewiesenes Ziel</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="technik">
+      <h1>Technische Hinweise</h1>
+      <h2>Speicher-Patch und GUI</h2>
+      <p>Ohne Patch nutzt Emergency 4 höchstens 2 GB Arbeitsspeicher. Für Auenburg+ sollte der 4-GB-Patch eingerichtet sein, sonst kann das Spiel abstürzen. Ob er fehlt, zeigt der Hub im Tab „Spiel“ und verlinkt das Programm dafür. Dort steht auch, ob die Oberfläche aus dem Ordner <code>2_GUI</code> installiert ist (<code>gui_installer_11.exe</code>).</p>
+      <h2>Mehrspieler</h2>
+      <p>Im Router und in der Firewall müssen dieselben Ports offen sein wie bei der Grundmod: 80, 58282 (TCP), 54321 (TCP und UDP) und 12345 (UDP). Ruckelt das Spiel beim Host, merken es alle. Dann zuerst Schatten und Grafikdetails herunterstellen, das geht auch im Hub.</p>
+      <h2>Wenn die Leitstelle nichts anzeigt</h2>
+      <ul class="punkte">
+        <li>Läuft der Hub noch, und hat er einen Code? Wird er während der Runde geschlossen, bekommt die Leitstelle keine Daten mehr.</li>
+        <li>Hat die Runde schon begonnen? Vorher meldet die Mod keine Fahrzeuge.</li>
+        <li>Der Status im Tab „Leitstelle“ sagt kurz, was fehlt. Einzelheiten stehen im Log darunter.</li>
+      </ul>
+      <h2>Abstürze melden</h2>
+      <p>Stürzt das Spiel ab, legt der Hub dessen Log als <code>absturz-logfile.txt</code> neben seine eigene Datei. Diese Datei gehört zu jeder Fehlermeldung. Läuft gerade eine Leitstellensitzung, schickt der Hub sein Protokoll und nach einem Absturz den letzten Teil des Spiel-Logs auch an den Server. Benutzernamen in Pfaden, IP-Adressen und Spielernamen entfernt er vorher.</p>
+    </section>
+
+    <section id="mitwirkende">
+      <h1>Mitwirkende</h1>
+      <p>Die Autoren der Grundmod stehen im Handbuch der Auenburg-Modifikation. Zu Auenburg+ haben beigetragen:</p>
+      <table class="liste">
+        <thead><tr><th>Bereich</th><th>Von</th></tr></thead>
+        <tbody>
+          <tr><td>Beklebungen von Rettungsdienst, KdoW, VLF und WLF-K</td><td>Hypax</td></tr>
+          <tr><td>Skins der Wache 3 mit ihren Abrollbehältern und des KLB</td><td>@realmuffin und @mrsylt</td></tr>
+          <tr><td>Minimap</td><td>Antonym</td></tr>
+          <tr><td>Busbahnhof am Hauptbahnhof und Tankstelle</td><td>Mirco (@nobrainmirco)</td></tr>
+          <tr><td>VLF, WLF-K, OrgL, NEF, mehrere RTW, Streifenwagen 1 und 6, Uniklinikum</td><td>Modelle aus der Fuchsburg-Modifikation (FUBMP), Lichter vieler Fahrzeuge überarbeitet von GreenCookie</td></tr>
+          <tr><td>PKW der Werkfeuerwehr und Bauhof-Kran</td><td>BFEMP-Team</td></tr>
+          <tr><td>KLF der Werkfeuerwehr</td><td>BFERF-Team</td></tr>
+          <tr><td>41-RTW-1, 41-RTW-2</td><td>Teile aus der AUBMP Luki Edition (OG Experience, Gaming Gruppe, hypax, sQuetch), Autor des WAS-Modells unbekannt</td></tr>
+          <tr><td>Hub</td><td>Fork des EMLstAdapter von Floko122, Symbole von Phosphor Icons</td></tr>
+          <tr><td>Handbuch</td><td>realmuffin und mrsylt</td></tr>
+        </tbody>
+      </table>
+      <p>Die Fahrzeuge aus der Fuchsburg-Modifikation werden nach deren Lizenz genutzt: Namensnennung, nur für Emergency 4, nicht kommerziell, Weitergabe unter gleichen Bedingungen. Alle Autoren der einzelnen Modelle stehen in <code>1_README\Credits.txt</code> im Mod-Ordner.</p>
+    </section>
+  </main>
+</div>
+<script src="daten.js?v=0.5.6"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const anker = (ruf) => ruf.replace(/\W+/g, '-');
+const bild = (n, alt = '') => `<img src="bilder/${n}.webp" alt="${alt}">`;
+const fest = (s) => s.replace(/CSA Form /g, 'CSA\u00a0Form\u00a0').replace(/(\d) (l )?/g, (_, z, l) => z + '\u00a0' + (l ? 'l\u00a0' : ''));
+const komma = (s) => s.split(', ').map((x) => `<span>${fest(x)}</span>`).join('');
+const name = (ruf) => (ruf.includes(' ') ? ruf : `<b>${ruf}</b>`);
+const knoepfe = (namen, an) => namen.map((n, i) => `<button data-i="${i}" aria-pressed="${i === an}">${n}</button>`).join('');
+
+const zeile = ([ruf, b, crew, extra], ab) => `<tr id="${anker(ruf)}"><td>${name(ruf)}</td><td>${bild(b)}</td>${ab ? '' : `<td>${komma(crew)}</td>`}<td class="extra">${komma(extra)}</td></tr>`;
+const tabelle = (fz, ab) => `<table class="fz${ab ? ' ab' : ''}"><thead><tr><th>Einheit</th><th>Bild</th>${ab ? '' : '<th>Personal</th>'}<th>Besonderheit</th></tr></thead><tbody>${fz.map((f) => zeile(f, ab)).join('')}</tbody></table>`;
+const auf = (s) => s.map((p) => `<p>${p}</p>`).join('');
+
+$('ausruestung').insertAdjacentHTML('beforebegin', WACHEN.map((w) => {
+  const pool = w.fz.filter((f) => w.springer?.includes(f[0])), stamm = w.fz.filter((f) => !pool.includes(f));
+  return `<section id="${w.anker}"${['42', 'WF'].includes(w.id) ? ' class="kurz"' : ''}><h1>${w.name}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}</h1>${w.bild ? `<img class="gebaeude" src="bilder/${w.bild}.webp" alt="${w.name}">` : ''}${auf(w.text)}
+    ${pool.length ? '<h2>Fest besetzte Fahrzeuge</h2>' : w.poolText ? `<p>${w.poolText}</p>` : ''}${tabelle(stamm)}
+    ${pool.length ? `<div class="paar"><h2>Fahrzeuge mit Springern</h2><p>${w.poolText} <a class="nur-web" href="#springer" data-pool="${w.id}">Im Springer-Rechner ausprobieren</a></p>${tabelle(pool)}</div>` : ''}
+    ${w.ab ? `<div class="paar"><h2>Abrollbehälter</h2>${tabelle(w.ab, true)}</div>` : ''}</section>`;
+}).join(''));
+
+$('stand').textContent = `Version ${VERSION}, Stand ${DATUM}`;
+$('versionstext').textContent = `Beschrieben ist Version ${VERSION} vom ${DATUM}.`;
+
+// The PDF is printed twice: ?s=3,4,... fills in the page numbers found in the first run.
+const seiten = (new URLSearchParams(location.search).get('s') ?? '').split(',');
+let nr = 0;
+const punkte = (k, druck) => k.map(([t, ziel, unter]) => `<li><a href="${ziel}">${t}${druck ? `<i>${seiten[nr++] ?? ''}</i>` : ''}</a>${unter ? `<ul>${punkte(unter, druck)}</ul>` : ''}</li>`).join('');
+$('inhalt').innerHTML = punkte(KAPITEL);
+$('druckinhalt').innerHTML = punkte(KAPITEL, true);
+const schmal = matchMedia('(max-width: 1000px)');
+const richteKlappe = () => { $('klappe').open = !schmal.matches; };
+schmal.onchange = richteKlappe; richteKlappe();
+$('inhalt').onclick = (e) => { if (schmal.matches && e.target.closest('a')) $('klappe').open = false; };
+const beobachter = new IntersectionObserver((es) => {
+  const e = es.find((x) => x.isIntersecting); if (!e) return;
+  $('inhalt').querySelectorAll('a').forEach((a) => (a.hash === '#' + e.target.id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+}, { rootMargin: '-20% 0px -75%' });
+document.querySelectorAll('main > section').forEach((s) => beobachter.observe(s));
+
+const aufKarte = WACHEN.filter((w) => w.id);
+$('druckliste').innerHTML = aufKarte.map((w) => `<li><b>${w.id}</b><span>${w.name}, ${w.ort}</span></li>`).join('');
+function zeigeWache(id) {
+  const w = aufKarte.find((x) => x.id === id);
+  $('wache').innerHTML = `${bild(w.bild, w.name)}<h2>${w.name}</h2><p>${w.ort}</p><ul>${w.fz.map(([r, b, c]) =>
+    `<li>${bild(b)}<div><b>${r}</b><span>${c}</span></div></li>`).join('')}</ul><a href="#${w.anker}">Zur Seite der Wache</a>`;
+  for (const b of $('plan').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.id === id);
+}
+$('plan').insertAdjacentHTML('beforeend', aufKarte.map((w) =>
+  `<button data-id="${w.id}" style="left:${w.x}%;top:${w.y}%" title="${w.name}" aria-label="${w.name}">${w.id}</button>`).join(''));
+$('plan').onclick = (e) => { const b = e.target.closest('button'); if (b) zeigeWache(b.dataset.id); };
+zeigeWache('4');
+
+function zeigeFahrzeug(ruf) {
+  document.querySelectorAll('tr.ziel').forEach((t) => t.classList.remove('ziel'));
+  const z = $(anker(ruf)); z.classList.add('ziel'); z.scrollIntoView({ block: 'center' });
+}
+const alle = WACHEN.flatMap((w) => [...w.fz, ...(w.ab ?? [])].map((f) => ({ w, f, text: [...f, w.name, w.ort].join(' ').toLowerCase() })));
+const themen = [...document.querySelectorAll('main h2')].filter((h) => !h.closest('.wache') && !/^(Fest besetzte|Fahrzeuge mit|Abrollbeh)/.test(h.textContent))
+  .map((h) => { let t = h.textContent; for (let n = h.nextElementSibling; n && n.tagName !== 'H2'; n = n.nextElementSibling) t += ' ' + n.textContent; return { h, text: t.toLowerCase() }; });
+$('suche').oninput = () => {
+  const worte = $('suche').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const passt = (a) => worte.length && worte.every((x) => a.text.includes(x));
+  const html = themen.map((t, i) => (passt(t) ? `<li><button data-t="${i}"><i></i><div><b>${t.h.textContent}</b><span>${t.h.closest('section').querySelector('h1').textContent}</span></div></button></li>` : '')).join('')
+    + alle.filter(passt).map(({ w, f }) => `<li><button data-r="${f[0]}">${bild(f[1])}<div><b>${f[0]}</b><span>${[w.name, f[3]].filter(Boolean).join('. ')}</span></div></button></li>`).join('');
+  $('treffer').hidden = !worte.length;
+  $('treffer').innerHTML = html || '<li><p>Nichts gefunden.</p></li>';
+};
+$('treffer').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  $('treffer').hidden = true;
+  if (b.dataset.t) themen[b.dataset.t].h.scrollIntoView(); else zeigeFahrzeug(b.dataset.r);
+};
+addEventListener('keydown', (e) => { if (e.key === 'Escape') $('treffer').hidden = true; });
+addEventListener('click', (e) => { if (!e.target.closest('.suche')) $('treffer').hidden = true; });
+
+const MATERIAL = ['Atemschutzgeräte', 'CSA Form II', 'CSA Form III', 'l Wasser', 'l Schaummittel', 'Sack Bindemittel', 'Sprungpolster', 'Tierrettungsbox', 'Rettungsplattform', 'Unterbaumaterial', 'Eingleiswerkzeug', 'Kaminkehrerwerkzeug', 'Zelt', 'Spineboards', 'Kran', 'Wasser aus offenem Gewässer', 'Gewässer-Ölsperre', 'Infektionstransport'].map((m) => {
+  const funde = alle.flatMap(({ f }) => f[3].split(', ').filter((e) => e === m || e.endsWith(' ' + m)).map((e) => ({ f, e, n: parseInt(e) || 0 })));
+  return { m: m.replace(/^l /, '').replace('Sack ', ''), funde: funde.sort((a, b) => b.n - a.n) };
+});
+$('materialtabelle').innerHTML = `<thead><tr><th>Material</th><th>Fahrzeuge</th></tr></thead><tbody>${MATERIAL.map(({ m, funde }) =>
+  `<tr><td>${m}</td><td>${funde.map(({ f, e, n }) => f[0].replace(/-/g, '\u2011') + (n ? `\u00a0(${fest(e.replace(/ (Atem|CSA|Sack|Sätze|Spine|Wasser|Schaum).*/, ''))})` : '')).join(', ')}</td></tr>`).join('')}</tbody>`;
+function zeigeMaterial(i) {
+  $('material').innerHTML = knoepfe(MATERIAL.map((x) => x.m), i);
+  $('funde').innerHTML = MATERIAL[i].funde.map(({ f, e }) => `<li><a href="#${anker(f[0])}" data-r="${f[0]}">${bild(f[1])}<b>${f[0]}</b><span>${e}</span></a></li>`).join('');
+}
+$('material').onclick = (e) => { const i = e.target.dataset.i; if (i) { zeigeMaterial(Number(i)); $('material').children[i].focus(); } };
+$('funde').onclick = (e) => { const a = e.target.closest('a'); if (a) { e.preventDefault(); zeigeFahrzeug(a.dataset.r); } };
+zeigeMaterial(0);
+
+const kreuz = (farbe) => `<svg viewBox="0 0 36 36" aria-hidden="true"><path fill="${farbe}" d="M13 3h10v10h10v10H23v10H13V23H3V13h10z"/></svg>`;
+$('kreuze').innerHTML = [['#d90000', 'Rot: schwer verletzt. Auch Patienten der Kategorien Blau und Schwarz zählen als rot.'], ['#d9a400', 'Gelb: mittelschwer verletzt'], ['#2e8b34', 'Grün: leicht verletzt'], ['#8b8b86', 'Grau: niemand an Bord']]
+  .map(([f, t]) => `<tr><td>${kreuz(f)}</td><td>${t}</td></tr>`).join('');
+
+// Same rule as W2Free/W4Free and TakeSpringer in FOXBFE.script.
+const POOLS = WACHEN.filter((w) => w.frei);
+$('pooltabelle').innerHTML = `<thead><tr><th>Wache</th><th>Springer</th><th>Fahrzeuge</th></tr></thead><tbody>${POOLS.map((w) => `<tr><td>Wache ${w.id}</td><td>${w.frei}</td><td>${w.fz.filter((f) => w.springer.includes(f[0])).map((f) => f[0].replace(/-/g, '\u2011') + (f[2] === WAHL ? '\u00a0(4 oder\u00a02)' : '\u00a0(2)')).join(', ')}</td></tr>`).join('')}</tbody>`;
+let pool = POOLS[2], draussen = {}, besatzung = 4;
+const freie = () => pool.frei - Object.values(draussen).reduce((a, b) => a + b, 0);
+function planer() {
+  const frei = freie(), stufe = $('stufe').checked;
+  $('poolwahl').innerHTML = knoepfe(POOLS.map((w) => 'Wache ' + w.id), POOLS.indexOf(pool));
+  $('plaetze').innerHTML = stufe ? '<span style="margin:0">Alle Fahrzeuge können ausrücken.</span>'
+    : Array.from({ length: pool.frei }, (_, i) => `<i class="${i < frei ? 'frei' : ''}"></i>`).join('') + `<span>${frei} von ${pool.frei} Springern frei</span>`;
+  $('planer').innerHTML = pool.fz.filter((f) => pool.springer.includes(f[0])).map(([ruf, b, crew]) => {
+    const weg = draussen[ruf], geht = stufe || frei >= 2, waehlbar = crew === WAHL && (stufe || frei >= 4);
+    const text = weg ? `Ausgerückt mit ${weg}` : !geht ? 'Kein Personal frei' : waehlbar
+      ? `<label>Besatzung <select>${[4, 2].map((n) => `<option ${n === besatzung ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : 'Bereit, fährt mit 2';
+    return `<div class="zeile">${bild(b)}<b>${ruf}</b><span>${text}</span><button data-r="${ruf}" data-n="${waehlbar ? besatzung : 2}" aria-pressed="${!!weg}" ${weg || geht ? '' : 'disabled'}>${weg ? 'Einrücken' : 'Alarmieren'}</button></div>`;
+  }).join('');
+}
+$('planer').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const { r, n } = b.dataset;
+  if (draussen[r]) delete draussen[r]; else draussen[r] = Number(n);
+  planer(); $('planer').querySelector(`[data-r="${r}"]`).focus();
+};
+$('planer').onchange = (e) => { besatzung = Number(e.target.value); planer(); $('planer').querySelector('select').focus(); };
+const waehlePool = (w) => { pool = w; draussen = {}; planer(); };
+$('poolwahl').onclick = (e) => { const i = e.target.dataset.i; if (i) { waehlePool(POOLS[i]); $('poolwahl').children[i].focus(); } };
+$('stufe').onchange = () => { draussen = {}; planer(); };
+document.querySelectorAll('[data-pool]').forEach((a) => { a.onclick = () => waehlePool(POOLS.find((w) => w.id === a.dataset.pool)); });
+planer();
+
+// Limits from Alarmstufe_FW, AUBRettMittKnapp and FOXNAAufheben, each "more than".
+function lage() {
+  const z = (id) => Number($('l-' + id).value) || 0;
+  const v = z('verletzt');
+  $('folge').innerHTML = [
+    ['Alarmstufe', v > 6 || z('kraft') > 2 || z('haus') > 3 || z('konta') > 1, 'am KdoW oder an einem aufgebauten ELW'],
+    ['Rettungsmittelknappheit', v > 8, 'an einem aufgebauten ELW oder am Fahrzeug des OrgL'],
+    ['Notarztbegleitung reduzieren', v > 10, 'an einem aufgebauten ELW oder am Fahrzeug des OrgL'],
+  ].map(([t, ja, wer]) => `<li class="${ja ? 'ja' : ''}"><b>${t}</b><span>${ja ? `möglich, ${wer}` : 'noch nicht möglich'}</span></li>`).join('');
+}
+$('lage').oninput = lage; lage();
+</script>
+</body>
+</html>
