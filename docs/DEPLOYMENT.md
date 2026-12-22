@@ -20,6 +20,24 @@ docker compose pull
 docker compose up -d --build
 ```
 
+### Update ohne Unterbrechung
+
+`docker compose up -d --build` ersetzt den Container, dabei ist die Leitstelle einige Sekunden weg. Hinter Caddy geht es ohne Pause:
+
+```bash
+APP_VERSION=$(git rev-parse --short=8 HEAD) sh docker/rollout.sh
+```
+
+Das Skript startet die neue Version als `app-next` neben der alten, ersetzt dann `app` und entfernt `app-next` wieder. Das dauert bis zu zweieinhalb Minuten, weil beide Male offene Live-Verbindungen auslaufen. Startet die neue Version nicht, bleibt die alte in Betrieb.
+
+Dafür muss Caddy selbst als Container im Docker-Netz der Leitstelle laufen und beide Container kennen, eine Vorlage liegt in `docker/Caddyfile.example`. Über veröffentlichte Ports wie `127.0.0.1:8080` klappt der Wechsel nicht: Docker nimmt dort Verbindungen auch dann noch an, wenn Apache schon keine mehr annimmt.
+
+Die alte Version läuft weiter, während die neue ihre Migrationen einspielt. Migrationen dürfen deshalb nur ergänzen. Entfernt oder ändert eine etwas, das die alte Version noch braucht, das Update mit `docker compose up -d --build` in einer spielfreien Zeit einspielen.
+
+Antwortet gar kein Container, liefert Caddy mit der Vorlage `deployment/wartung.html` aus. Die Datei gehört dafür nach `/srv/aublst/` im Caddy-Container. Der Hub bekommt in dieser Zeit eine Antwort mit `retry: true` und hebt seine Daten auf.
+
+Offene Leitstellen merken innerhalb einer Minute, dass es eine neue Version gibt, und bieten das Neuladen an. Der Alarmmonitor lädt in Chrome und Edge von selbst neu, sobald kein Alarm mehr steht, im Vollbild zeigt er nur den Hinweis.
+
 ## Plesk oder klassisches Webhosting
 
 Für Plesk bleibt `scripts/build-release.ps1` der kürzeste Weg. Das ZIP wird direkt ins Document Root entpackt. Es enthält den Frontend-Build auf oberster Ebene, `backend/`, die Weiterleitungsregeln und eine kleine `/frontend/`-Rückfallseite. `backend/config.local.php` und Tests werden ausgelassen.

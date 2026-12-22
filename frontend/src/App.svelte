@@ -11,8 +11,10 @@
   import VehicleContextMenu from './components/VehicleContextMenu.svelte';
   import WorkspaceEditBar from './components/WorkspaceEditBar.svelte';
   import WorkspaceGrid from './components/WorkspaceGrid.svelte';
+  import NewBuildBanner from './components/NewBuildBanner.svelte';
   import NoticeToast from './components/NoticeToast.svelte';
   import { loadGroupOverrides } from './lib/classify';
+  import { watchForNewBuild } from './lib/new-build';
   import { startPolling } from './lib/polling';
   import { configureSounds, loadSoundManifest } from './lib/sounds';
   import {
@@ -88,6 +90,10 @@
   const hasCurrentEventPanel = $derived(activePanelTypes.includes('current_event'));
   const showSessionGate = $derived(app.lastSuccessfulSync === null && !app.stateHealthy);
   const connectionLost = $derived(app.lastSuccessfulSync !== null && !app.stateHealthy);
+
+  let newBuild = $state(false);
+  let newBuildDismissed = $state(false);
+  onDestroy(watchForNewBuild(() => (newBuild = true)));
 
   $effect(() => {
     if (app.actionsOpen && !ActionsComponent) {
@@ -210,7 +216,8 @@
 {#if routingEditorRequested}
   {#if RoutingEditorComponent}<RoutingEditorComponent modId={routingEditorModId} />{/if}
 {:else if monitorRequested}
-  {#if AlarmMonitorComponent}<AlarmMonitorComponent />{/if}
+  {#if newBuild && !newBuildDismissed}<NewBuildBanner onDismiss={() => (newBuildDismissed = true)} />{/if}
+  {#if AlarmMonitorComponent}<AlarmMonitorComponent {newBuild} />{/if}
 {:else}
   <Topbar
     onResetLayout={resetLayout}
@@ -219,6 +226,7 @@
     workspaceName={activeWorkspace.name}
   />
 
+  {#if newBuild && !newBuildDismissed}<NewBuildBanner onDismiss={() => (newBuildDismissed = true)} />{/if}
   {#if showSessionGate}
     <SessionGate />
   {:else}

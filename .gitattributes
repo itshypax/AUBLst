@@ -1,0 +1,2 @@
+# Mit CRLF findet Linux den Interpreter in der ersten Zeile nicht.
+*.sh text eol=lf

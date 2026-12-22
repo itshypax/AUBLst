@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- Liefert Caddy aus, solange kein Container antwortet. Muss deshalb ohne weitere Dateien auskommen. -->
+<html lang="de" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Update läuft | AUBLst</title>
+<style>
+:root{--bg:#101113;--bg-raised:#17181b;--panel:#151619;--panel-header:#1b1d20;--border:#2a2c30;--border-strong:#3b3e44;--text:#e9eaec;--text-dim:#9a9da4;--warn-text:#ffc36b;--good-text:#62d9ad}
+:root[data-theme=light]{color-scheme:light;--bg:#ecece8;--bg-raised:#e4e4df;--panel:#f7f7f4;--panel-header:#e8e8e3;--border:#cecec7;--border-strong:#a6a69e;--text:#1d1e20;--text-dim:#5f6166;--warn-text:#7e5012;--good-text:#126249}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:14px/1.45 'Segoe UI Variable','Segoe UI',system-ui,Roboto,Helvetica,Arial,sans-serif;font-variant-numeric:tabular-nums}
+.topbar{display:flex;align-items:center;gap:8px;min-height:54px;padding:8px 14px;background:var(--bg-raised);border-bottom:1px solid var(--border)}
+.topbar img{width:26px;height:26px;border-radius:4px}.name{font-size:17px;font-weight:700;letter-spacing:.03em}.name span{font-weight:300;color:var(--text-dim)}
+.conn{margin-left:auto;font-size:12px;color:var(--warn-text)}.ok .conn{color:var(--good-text)}
+main{flex:1;min-height:0;display:grid;place-items:center;padding:24px 16px 10vh}
+.panel{width:min(31em,100%);font-size:clamp(14px,1.02vw,24px);border:1px solid var(--border-strong);border-radius:4px;background:var(--panel);overflow:hidden}
+h1{margin:0;padding:.85em 1.05em;font-size:1.15em;line-height:1.3;font-weight:650;background:var(--panel-header);border-bottom:1px solid var(--border)}
+p{margin:0;padding:1.15em 1.2em 1.25em;text-wrap:pretty}
+.row{display:flex;align-items:center;gap:.75em;padding:.75em 1.2em;border-top:1px solid var(--border);color:var(--text-dim)}
+.badge{display:grid;place-items:center;min-width:1.75em;height:1.6em;font-weight:700;color:#fff;background:#4b5563;box-shadow:inset 0 0 0 1px rgba(0,0,0,.35)}.ok .badge{background:#087b70}
+.row b{font-weight:600;color:var(--text)}.time{margin-left:auto}
+</style></head><body id="page">
+<header class="topbar"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAIAAAB7GkOtAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAydpVFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDEwLjAtYzAwMCA3OS5kMjBlNDY2MzAsIDIwMjUvMTIvMDktMDI6MTE6MjMgICAgICAgICI+IDxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+IDxyZGY6RGVzY3JpcHRpb24gcmRmOmFib3V0PSIiIHhtbG5zOnhtcD0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLyIgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5cGUvUmVzb3VyY2VSZWYjIiB4bXA6Q3JlYXRvclRvb2w9IkFkb2JlIFBob3Rvc2hvcCAyNy44IChXaW5kb3dzKSIgeG1wTU06SW5zdGFuY2VJRD0ieG1wLmlpZDozMERFQTRFNTkzRkQxMUYxOUQzQTg5NDVGNkE4N0I4MyIgeG1wTU06RG9jdW1lbnRJRD0ieG1wLmRpZDozMERFQTRFNjkzRkQxMUYxOUQzQTg5NDVGNkE4N0I4MyI+IDx4bXBNTTpEZXJpdmVkRnJvbSBzdFJlZjppbnN0YW5jZUlEPSJ4bXAuaWlkOjMwREVBNEUzOTNGRDExRjE5RDNBODk0NUY2QTg3QjgzIiBzdFJlZjpkb2N1bWVudElEPSJ4bXAuZGlkOjMwREVBNEU0OTNGRDExRjE5RDNBODk0NUY2QTg3QjgzIi8+IDwvcmRmOkRlc2NyaXB0aW9uPiA8L3JkZjpSREY+IDwveDp4bXBtZXRhPiA8P3hwYWNrZXQgZW5kPSJyIj8+uUoQ8QAAEG1JREFUeNrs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AAIAgAAAIAAACAAAAgCAAAAgAAAIAAACAIAAACAAAAIAgAAAIAAACAAAAgCAAAAgAAAIAAACAIAAACAAAAgAAAIAgAAAIAAACAAAAgCAAAAgAAAIAAACAIAAACAAAAgAgAAAIAAACAAAAgCAAAAgAAAIAAACAIAAACAAAAgAAAIAgAAAIAAACAAAAgCAAAAgAAAIAAACAIAAACAAAAgAgAAAIAAACAAAAgCAAAAgAAAIAAACAIAAACAAAAgAAJUwwCpoUCnLrATAHgAAAgCAAAAgAAAIAAACACAAAAgAAAIAgAAAIAAACAAAAgCAAAAgAAAIAAACAIAAACAAAAgAAAIAgAAAIAAACAAAAgCAAAAgAAAIAAACACAAVgGAAAAgAAAIAAACAIAAACAAAAgAAAIAgAAAIAAACAAAAgCAAAAgAAAIAAACAIAAACAAAAgAAAIAgAAAIAAACACAAAAgAAAIAAACAIAAACAAAAgAAAIAgAAAUFUDWvnJZyl5BQD2AAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABABAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABAAAAQAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABAAAAQAQAAAEAAABAEAAABAAAAQAgAb2LwEGAFbDLFjFvEx+AAAAAElFTkSuQmCC" alt=""><div class="name">AUB<span>LST</span></div><div class="conn" id="c">Getrennt</div></header>
+<main><section class="panel" aria-live="polite"><h1 id="h">Update läuft</h1><p id="p">Die Leitstelle ist gleich wieder da und verbindet sich von selbst. Deine Sitzung bleibt erhalten, im Spiel geht es normal weiter.</p><div class="row"><span class="badge" id="n">6</span><b id="l">Nicht einsatzbereit</b><span class="time" id="s" aria-live="off"></span></div></section></main>
+<script>
+// Dieselbe Einstellung wie in der Leitstelle.
+if (localStorage.getItem('colorMode') === 'light') document.documentElement.dataset.theme = 'light';
+const $ = (id) => document.getElementById(id);
+const start = Date.now();
+const LONG_SECONDS = 180;
+
+function tick() {
+  const seconds = Math.floor((Date.now() - start) / 1000);
+  $('s').textContent = `seit ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} min`;
+  if (seconds !== LONG_SECONDS) return;
+  document.title = 'Nicht erreichbar | AUBLst';
+  $('h').textContent = 'Leitstelle nicht erreichbar';
+  $('p').textContent = 'Das dauert länger als ein Update. Die Seite versucht es weiter und lädt von selbst, sobald der Server wieder antwortet.';
+}
+
+async function check() {
+  try {
+    const response = await fetch('/backend/api.php?action=capabilities', { cache: 'no-store' });
+    if (response.ok) return back();
+  } catch {
+    // Server noch nicht da.
+  }
+  setTimeout(check, 3000);
+}
+
+function back() {
+  clearInterval(timer);
+  $('page').classList.add('ok');
+  $('c').textContent = 'Verbunden';
+  $('h').textContent = 'Update fertig';
+  $('p').textContent = 'Die Leitstelle wird geladen.';
+  $('n').textContent = '2';
+  $('l').textContent = 'Einsatzbereit';
+  $('s').textContent = '';
+  setTimeout(() => location.reload(), 1000);
+}
+
+const timer = setInterval(tick, 1000);
+tick();
+setTimeout(check, 3000);
+</script></body></html>
