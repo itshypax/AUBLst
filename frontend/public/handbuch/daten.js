@@ -1,6 +1,6 @@
 // Karte, Tabellen, Suche und Ausrüstungsliste lesen alle hier. VERSION und DATUM bei jedem Release der Submod anpassen.
 // Fahrzeug: [Rufname, Bild, Besatzung, Besonderheiten]. ", " trennt Einträge, Mengen stehen vorn ("4 Atemschutzgeräte").
-const VERSION = '0.5.6', DATUM = '21. Dezember 2026';
+const VERSION = '0.5.7', DATUM = '23. Dezember 2026';
 const RTW = '2 Notfallsanitäter', NEF = '1 Notarzt, 1 Notfallsanitäter', RTH = '1 Pilot, 1 Notarzt, 1 Notfallsanitäter';
 const HLF = '1 D-Dienst, 1 Maschinist, 4 Feuerwehrleute', LEITER = '1 Maschinist, 1 Feuerwehrmann';
 const WAHL = 'Mit 4: D-Dienst + Maschinist + 2 Feuerwehrleute, Mit 2: Maschinist + 1 Feuerwehrmann';
@@ -81,9 +81,9 @@ const WACHEN = [
     ['41-RTW-2', '41-RTW-2', RTW, ''],
     ['41-RTW-9', '41-RTW-9', RTW, 'nur bei erhöhter Alarmstufe']] },
   { id: '42', anker: 'wache-42', name: 'Notarztwache 42', ort: 'Domenik Hansen Klinik', bild: 'Notarztwache-42', x: 83.4, y: 94.9,
-    text: ['Die Domenik Hansen Klinik im Süden hieß in der Grundmod Hanseklinik. Dort stehen ein Notarzteinsatzfahrzeug und der Intensivtransportwagen. Weil die Besatzung aus dem Klinikbetrieb kommt, dauert das Ausrücken länger: 20 bis 40 Sekunden beim NEF und 60 bis 90 Sekunden beim ITW.'], fz: [
+    text: ['Die Domenik Hansen Klinik im Süden hieß in der Grundmod Hanseklinik. Dort stehen ein Notarzteinsatzfahrzeug und der Intensivtransportwagen. Weil die Besatzung aus dem Klinikbetrieb kommt, dauert das Ausrücken länger: 20 bis 40 Sekunden beim NEF und 75 bis 105 Sekunden beim ITW. Ohne Notarzt ist der ITW nach 30 bis 45 Sekunden unterwegs.'], fz: [
     ['42-NEF-1', '42-NEF-1', NEF, ''],
-    ['42-ITW-1', '42-ITW-1', '1 Notarzt, 2 Notfallsanitäter', 'Infektionstransport']] },
+    ['42-ITW-1', '42-ITW-1', '2 bis 3, davon 2 Notfallsanitäter und auf Wunsch 1 Notarzt', 'Infektionstransport']] },
   { id: '21', anker: 'wache-21', name: 'Notarztwache 21', ort: 'Universitätsklinikum', bild: 'Notarztwache-21-Uniklinik', x: 20.4, y: 9.3,
     text: ['Das NEF der Uniklinik steht in einer Garage unter dem Hubschrauberlandeplatz. Oben ist Christoph Auenburg stationiert, eine H145 des ADAC, die in der Grundmod Christoph 82 hieß. Der Hubschrauber startet 90 bis 149 Sekunden nach dem Alarm, aber nur zwischen 8 und 18 Uhr.'], fz: [
     ['21-NEF-1', '21-NEF-1', NEF, ''],
