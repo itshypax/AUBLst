@@ -192,7 +192,7 @@ describe('Alarmmonitor', () => {
     expect(monitorVehicles(fleet, ['RD']).length).toBe(3);
   });
 
-  it('zeigt die Werkfeuerwehr VAW beim Spieler der Wache 3', () => {
+  it('zeigt die Betriebsfeuerwehr VAW beim Spieler der Wache 3', () => {
     const unit = (id: number, game_vehicle_id: string, type: string): Vehicle => ({
       id,
       game_vehicle_id,

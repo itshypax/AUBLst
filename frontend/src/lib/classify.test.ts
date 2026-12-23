@@ -218,7 +218,7 @@ describe('Fahrzeugliste ohne Tabtrennung', () => {
     expect(ids(loeschzugFor(wache2, () => true))).toEqual(['2_ELW_1']);
   });
 
-  it('stellt die Werkfeuerwehr VAW als eigene Gruppe unter Wache 3', () => {
+  it('stellt die Betriebsfeuerwehr VAW als eigene Gruppe unter Wache 3', () => {
     // Typen wie in der AUBMP.cfg von Auenburg+: Zahlen statt Kürzel.
     const pkw = { ...unit(1, 'VA99_PKW_1'), name: '99-PKW-1', type: '7' };
     const klf = { ...unit(2, 'VA99_KLF_1'), name: '99-KLF-1', type: '200' };
@@ -229,10 +229,10 @@ describe('Fahrzeugliste ohne Tabtrennung', () => {
     expect(mainTab(klf)).toBe('fire');
     expect(station(pkw)).toBe('99');
     const mixed = stationColumnsMixed(fleet)[2];
-    expect(labels(mixed)).toEqual(['Wache 3/fire', 'Wache 3/rescue', 'Wache 31/fire', 'Werkfeuerwehr VAW/fire']);
+    expect(labels(mixed)).toEqual(['Wache 3/fire', 'Wache 3/rescue', 'Wache 31/fire', 'Betriebsfeuerwehr VAW/fire']);
     expect(ids(mixed[3])).toEqual(['VA99_KLF_1', 'VA99_PKW_1']);
-    expect(stationColumns(fleet, 'fire')[2].map((group) => group.label)).toEqual(['Wache 3', 'Wache 31', 'Werkfeuerwehr VAW']);
-    expect(alarmGroups(fleet).map((group) => group.label)).toEqual(['Wache 3', 'Werkfeuerwehr VAW', 'Feuerwehr extern']);
+    expect(stationColumns(fleet, 'fire')[2].map((group) => group.label)).toEqual(['Wache 3', 'Wache 31', 'Betriebsfeuerwehr VAW']);
+    expect(alarmGroups(fleet).map((group) => group.label)).toEqual(['Wache 3', 'Betriebsfeuerwehr VAW', 'Feuerwehr extern']);
   });
 
   it('hängt unbekannte Wachen in der letzten Spalte an', () => {

@@ -43,7 +43,7 @@ export function monitorStationsLabel(stations: readonly MonitorStation[]): strin
 }
 
 // Die Notarztwache 42 (Wache 5 der Submod) hat keinen eigenen Spieler, sie läuft beim Spieler der Wache 4 mit,
-// die Werkfeuerwehr VAW beim Spieler der Wache 3.
+// die Betriebsfeuerwehr VAW beim Spieler der Wache 3.
 const MONITOR_HOME: Record<string, MonitorStation> = { '5': '4', [WORKS_FIRE_STATION]: '3' };
 
 function belongsToStations(vehicle: Vehicle, stations: readonly MonitorStation[]): boolean {
