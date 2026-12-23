@@ -88,9 +88,9 @@ const WACHEN = [
     text: ['Das NEF der Uniklinik steht in einer Garage unter dem Hubschrauberlandeplatz. Oben ist Christoph Auenburg stationiert, eine H145 des ADAC, die in der Grundmod Christoph 82 hieß. Der Hubschrauber startet 90 bis 149 Sekunden nach dem Alarm, aber nur zwischen 8 und 18 Uhr.'], fz: [
     ['21-NEF-1', '21-NEF-1', NEF, ''],
     ['Christoph Auenburg', 'Christoph-82', RTH, 'nur von 8 bis 18 Uhr, nicht bei Unwetter']] },
-  { id: 'WF', anker: 'werkfeuerwehr', name: 'Werkfeuerwehr VAW', ort: 'Vereinigte Auenburger Werke, Hafen', bild: 'Werkfeuerwehr-VAW', x: 79.4, y: 12.8,
+  { id: 'VAW', anker: 'werkfeuerwehr', name: 'Betriebsfeuerwehr VAW', ort: 'Vereinigte Auenburger Werke, Hafen', bild: 'Werkfeuerwehr-VAW', x: 79.4, y: 12.8,
     text: ['Die Vereinigten Auenburger Werke im Hafen haben eine eigene Feuerwehr. Ihre Leute arbeiten im Betrieb. Beim Alarm heult eine Sirene, sie laufen zur Halle, ziehen sich um und steigen ein. Der PKW rückt nach 45 bis 75 Sekunden aus, das KLF nach 55 bis 90 Sekunden.',
-      'Wie viele Leute auf dem KLF mitfahren, ist jedes Mal anders. Im Mehrspieler gehört die Werkfeuerwehr zur Wache 3.'], fz: [
+      'Wie viele Leute auf dem KLF mitfahren, ist jedes Mal anders. Im Mehrspieler gehört die Betriebsfeuerwehr zur Wache 3.'], fz: [
     ['99-PKW-1', 'VA99-PKW-1', '1 U-Dienst', 'Erkundung Gefahrgut'],
     ['99-KLF-1', 'VA99-KLF-1', '2 bis 5, davon 1 Maschinist', '500 l Wasser, 2 Atemschutzgeräte']] },
   { anker: 'extern', name: 'Kräfte von außerhalb', ort: 'außerhalb der Karte',

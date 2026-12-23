@@ -61,6 +61,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .inhalt a[aria-current] { font-weight: 600; background: var(--grund); box-shadow: inset 3px 0 var(--rotgrund); }
 .inhalt .fa { width: 26px; height: 14px; color: var(--rot); }
 .inhalt [data-nr]::before { content: attr(data-nr); content: attr(data-nr) / ""; width: 26px; flex: none; font-size: 12px; font-weight: 700; text-align: center; color: #fff; background: var(--rotgrund); border-radius: 2px; }
+.inhalt [data-nr="VAW"]::before { font-size: 10px; }
 .inhalt ul:has([data-nr]) a:not([data-nr]) { padding-left: 46px; }
 .inhalt summary { display: none; }
 main { padding: 20px 24px 80px 16px; min-width: 0; }
@@ -364,7 +365,7 @@ code { font-family: Consolas, monospace; font-size: .94em; }
 
     <section id="standorte" data-kurz="Standorte">
       <h1>Standorte der Wachen und Kliniken</h1>
-      <p>Auf der Karte liegen vier Wachen der Berufsfeuerwehr, die Rettungswache 41 des ASB, die Notarztwachen 21 und 42 an den beiden Kliniken und die Werkfeuerwehr der Vereinigten Auenburger Werke im Hafen. <span class="nur-web">Ein Klick auf eine Nummer zeigt die Fahrzeuge der Wache.</span></p>
+      <p>Auf der Karte liegen vier Wachen der Berufsfeuerwehr, die Rettungswache 41 des ASB, die Notarztwachen 21 und 42 an den beiden Kliniken und die Betriebsfeuerwehr der Vereinigten Auenburger Werke im Hafen. <span class="nur-web">Ein Klick auf eine Nummer zeigt die Fahrzeuge der Wache.</span></p>
       <p>Von außerhalb kommen die Freiwilligen Feuerwehren 11 und 31, die Rettungswachen 6 und 7 und Christoph 112. Patienten können auch in die Kliniken Berg und Lichtenau gebracht werden.</p>
       <div class="karte">
         <div class="plan" id="plan"><img src="bilder/karte.webp" width="1600" height="1636" alt="Stadtplan von Auenburg" title="Groß anzeigen" role="button" tabindex="0" data-gross="standorte"></div>
@@ -547,8 +548,8 @@ code { font-family: Consolas, monospace; font-size: .94em; }
           <tr><td>Busbahnhof am Hauptbahnhof und Tankstelle</td><td>Mirco (@nobrainmirco)</td></tr>
           <tr><td>Überarbeitung der Sirenen</td><td>@mooo2323</td></tr>
           <tr><td>VLF, WLF-K, OrgL, NEF, mehrere RTW, Streifenwagen 1 und 6, Uniklinikum</td><td>Modelle aus der Fuchsburg-Modifikation (FUBMP), Lichter vieler Fahrzeuge überarbeitet von GreenCookie</td></tr>
-          <tr><td>PKW der Werkfeuerwehr und Bauhof-Kran</td><td>BFEMP-Team</td></tr>
-          <tr><td>KLF der Werkfeuerwehr</td><td>BFERF-Team</td></tr>
+          <tr><td>PKW der Betriebsfeuerwehr und Bauhof-Kran</td><td>BFEMP-Team</td></tr>
+          <tr><td>KLF der Betriebsfeuerwehr</td><td>BFERF-Team</td></tr>
           <tr><td>41-RTW-1, 41-RTW-2</td><td>Teile aus der AUBMP Luki Edition (OG Experience, Gaming Gruppe, hypax, sQuetch), Autor des WAS-Modells unbekannt</td></tr>
           <tr><td>Hub</td><td>Fork des EMLstAdapter von Floko122, Symbole von Phosphor Icons</td></tr>
           <tr><td>Handbuch</td><td>hypax, @mrsylt und @realmuffin</td></tr>
@@ -587,7 +588,7 @@ const auf = (s) => s.map((p) => `<p>${p}</p>`).join('');
 
 $('ausruestung').insertAdjacentHTML('beforebegin', WACHEN.map((w) => {
   const pool = w.fz.filter((f) => w.springer?.includes(f[0])), stamm = w.fz.filter((f) => !pool.includes(f));
-  return `<section id="${w.anker}" class="station${['42', 'WF'].includes(w.id) ? ' kurz' : ''}"${w.id ? ` data-nr="${w.id}"` : ''} data-kurz="${w.name.replace('Feuer- und Rettungswache', 'Wache')}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}"><h1>${w.name}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}</h1>${w.bild ? grossbild(w.bild, w.name, w.anker, 'gebaeude') : ''}<div class="links">${auf(w.text)}
+  return `<section id="${w.anker}" class="station${['42', 'VAW'].includes(w.id) ? ' kurz' : ''}"${w.id ? ` data-nr="${w.id}"` : ''} data-kurz="${w.name.replace('Feuer- und Rettungswache', 'Wache')}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}"><h1>${w.name}${w.id > 0 && w.id < 5 ? ' ' + w.ort : ''}</h1>${w.bild ? grossbild(w.bild, w.name, w.anker, 'gebaeude') : ''}<div class="links">${auf(w.text)}
     ${pool.length ? '<h2>Fest besetzte Fahrzeuge</h2>' : w.poolText ? `<p>${w.poolText}</p>` : ''}${tabelle(stamm)}</div>
     ${pool.length || w.ab ? '<div class="rechts">' : ''}${pool.length ? `<div class="paar"><h2>Fahrzeuge mit Springern</h2><p>${w.poolText} <a class="nur-web" href="#springer-rechner" data-pool="${w.id}">Im Springer-Rechner ausprobieren</a></p>${tabelle(pool)}</div>` : ''}
     ${w.ab ? `<div class="paar"><h2>Abrollbehälter</h2>${tabelle(w.ab, true)}</div>` : ''}${pool.length || w.ab ? '</div>' : ''}</section>`;
